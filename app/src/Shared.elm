@@ -19,6 +19,7 @@ import Data.Wec.Circuits as Circuits exposing (Drawing)
 import Data.Wec.Laps as WecLaps
 import Dict exposing (Dict)
 import Effect exposing (Effect)
+import EventsFeed
 import Generated.Manufacturer.Wec
 import Http
 import Motorsport.Analysis.Energy as Energy
@@ -37,7 +38,6 @@ import Motorsport.Replay as Replay
 import Motorsport.Wec.Era as Era
 import Shared.Msg exposing (Msg(..))
 import Task exposing (Task)
-import View.EventsColumn as EventsColumn
 
 
 
@@ -161,7 +161,7 @@ type alias LoadedRound =
     , energy : Energy.Table
     , track : Tracker.Track
     , timeline : Timeline
-    , eventsSurface : EventsColumn.Surface
+    , eventsSurface : EventsFeed.Surface
     }
 
 
@@ -491,7 +491,7 @@ timelineArrived key events round =
                 Loaded id
                     { loaded
                         | timeline = timeline
-                        , eventsSurface = EventsColumn.surfaceOf loaded.replay.race.cars timeline
+                        , eventsSurface = EventsFeed.surfaceOf loaded.replay.race.cars timeline
                     }
 
             else
@@ -547,7 +547,7 @@ roundFrom summary rawLaps timelineEvents drawing =
     , energy = energy
     , track = trackOf summary.track drawing
     , timeline = timeline
-    , eventsSurface = EventsColumn.surfaceOf replay.race.cars timeline
+    , eventsSurface = EventsFeed.surfaceOf replay.race.cars timeline
     }
 
 
