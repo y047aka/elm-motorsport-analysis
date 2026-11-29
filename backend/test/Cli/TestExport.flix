@@ -26,7 +26,7 @@ pub mod Cli.TestExport {
 
     /// The paths are never reached: `read` decides before anything is written.
     def task(entry: Entry): FileTask.Output =
-        { directory = "", outputPath = "", lapsPath = "", timelinePath = "", entry = entry }
+        { directory = "", outputPath = "", lapsPath = "", timelinePath = "", eventsPath = "", entry = entry }
 
     def readBack(loaded: Entry, wanted: Entry): Result[CliError, Rendered] \ IO =
         TestSupport.onRound(loaded, TestLapRow.sampleLaps(), () -> Export.read(task(wanted)))

@@ -1,0 +1,282 @@
+/// The round's events said as an A2UI surface for the app's events column: one post per event, each arranged out of the components of the app's `EventsFeed.Catalog`.
+///
+/// Which events are posted, what each is called and how each post is arranged are decided here; how a component looks is the app's.
+/// A car is named by its number and a driver by the name the feed spells, and the app looks up the one and formats the other.
+///
+/// The catalog is the app's, so a component or a property this writes that `EventsFeed.Catalog` does not read is a surface the app refuses whole; `catalogId` is where the two agree on which catalog that is.
+pub mod Round.EventsFeed {
+
+    use oj::OrderedJson.Json
+    use oj::OrderedJson.Json.{JObject, JArray, JNumber, JString}
+    use Motorsport.Flag.Flag
+    use Motorsport.Metadata.Metadata
+    use Motorsport.Timeline.{CarEvent, EventType}
+    use Round.Laps.Placed
+    use Round.Timeline.{Detail, Detailed, Rated}
+    use Util.A2ui
+    use Util.A2ui.Component
+    use Util.Duration.Duration
+
+    pub def surfaceId(): String = "events"
+
+    pub def catalogId(): String = "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:3"
+
+    /// How a time reads against the record and the car's own best when it was set.
+    pub enum Rating with Eq {
+        case Fastest
+        case PersonalBest
+        case Standard
+    }
+
+    /// The catalog's components, as this side builds them.
+    pub enum Node with Eq {
+        case Text(String)
+        case Row(List[Node])
+        case Column(List[Node])
+        case Line(List[Node])
+        case CarAvatar(String)
+        case RaceControlAvatar(Option[Flag])
+        case ClassMark(String)
+        case LapTime(Duration, Rating)
+        case Sectors(List[(String, Option[(Duration, Rating)])])
+        case MiniSectors(List[(String, Option[(Duration, Rating)])])
+        case DriverName(String)
+        case Handover(String, String)
+    }
+
+    pub type alias Post = {
+        key      = String,
+        elapsed  = Duration,
+        avatar   = Node,
+        headline = Node,
+        author   = String,
+        body     = Node,
+        stamp    = String
+    }
+
+    /// What a post reads off the round beside its event: the team each car on the grid runs for, and who drove each of a car's laps.
+    pub type alias Field = {
+        teams   = Map[String, String],
+        drivers = Map[(String, Int32), String]
+    }
+
+    pub def field(metadata: Metadata, laps: List[Placed]): Field =
+        {
+            teams = metadata#startingGrid#entries
+                |> List.foldLeft((acc, entry) -> Map.insert(entry#car#carNumber, entry#car#team, acc), Map.empty()),
+            drivers = laps
+                |> List.foldLeft((acc, placed) ->
+                    Map.insert((placed#lap#car#carNumber, placed#lap#lapNumber), placed#lap#driver#name, acc), Map.empty())
+        }
+
+    /// One post per event, in the timeline's order. A post's key is the event's place in it, so a post keeps its key however far the app's clock has run.
+    pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
+        timeline
+            |> List.zipWithIndex
+            |> List.map(match (i, item) -> post(f, i, item))
+
+    def post(f: Field, i: Int32, item: Detailed): Post =
+        let event = item#event;
+        let team = carOf(event#eventType) |> Option.flatMap(n -> Map.get(n, f#teams));
+        let onTheGrid = Option.nonEmpty(team);
+        {
+            key      = Int32.toString(i),
+            elapsed  = event#elapsed,
+            avatar   = avatar(event#eventType, onTheGrid),
+            headline = headline(event#eventType, onTheGrid),
+            author   = Option.getWithDefault("Race Control", team),
+            body     = body(f, item, onTheGrid),
+            stamp    = stamp(event#elapsed, event#lap)
+        }
+
+    /// Which car the event names. The field's own events -- a flag, the start -- name none, and are posted by race control, as is an event of a car the grid has no row for.
+    def carOf(eventType: EventType): Option[String] =
+        match eventType {
+            case EventType.Of(carNumber, _) => Some(carNumber)
+            case _                          => None
+        }
+
+    def avatar(eventType: EventType, onTheGrid: Bool): Node =
+        match (eventType, onTheGrid) {
+            case (EventType.Of(carNumber, _), true) => Node.CarAvatar(carNumber)
+            case (EventType.Flag(flag), _)          => Node.RaceControlAvatar(Some(flag))
+            case _                                  => Node.RaceControlAvatar(None)
+        }
+
+    def headline(eventType: EventType, onTheGrid: Bool): Node =
+        match (eventType, onTheGrid) {
+            case (EventType.Of(carNumber, _), true) => Node.Row(Node.Text("#${carNumber}") :: Node.ClassMark(carNumber) :: Nil)
+            case _                                  => Node.Text("Field")
+        }
+
+    /// A fastest lap is the class's, whether or not it is also the field's -- which is why the post says `Class Fastest Lap`.
+    def body(f: Field, item: Detailed, onTheGrid: Bool): Node =
+        match item#event#eventType {
+            case EventType.Of(carNumber, CarEvent.DriverChange) if onTheGrid =>
+                handover(f, carNumber, item#event#lap)
+                    |> Option.getWithDefault(Node.Text(describe(item#event#eventType)))
+            case EventType.Of(_, CarEvent.FastestLap) =>
+                match item#detail {
+                    case Some(d) => fastestLap(d)
+                    case None    => Node.Text("Class Fastest Lap")
+                }
+            case other => Node.Text(describe(other))
+        }
+
+    /// The driver of the lap the change fell on, and of the car's next: the change is stamped on the last crossing the driver before made.
+    /// Two laps one name drove are no handover, and the post says the generic line.
+    def handover(f: Field, carNumber: String, lap: Option[Int32]): Option[Node] =
+        forM(
+            n        <- lap;
+            before   <- Map.get((carNumber, n), f#drivers);
+            after    <- Map.get((carNumber, n + 1), f#drivers);
+            changed  <- if (before != after) Some(Node.Handover(before, after)) else None
+        ) yield changed
+
+    /// The segments are rated against the records as they stood when the lap was set, not as they stand at the app's clock: a post two hours old would otherwise be recoloured by a sector beaten since.
+    def fastestLap(d: Detail): Node =
+        let time = match d#lap#time {
+            case Some(t) => Node.Text(" · ") :: Node.LapTime(t, Rating.Fastest) :: Nil
+            case None    => Nil
+        };
+        let segments = match d#miniSectors {
+            case Some(minis) =>
+                Node.MiniSectors(minis |> List.map(match (id, rated) -> (Motorsport.MiniSector.csvName(id), rate(rated))))
+            case None =>
+                Node.Sectors(d#sectors |> List.map(match (sector, rated) -> (sectorName(sector), rate(rated))))
+        };
+        Node.Column(
+            Node.Line(Node.Text("Class Fastest Lap · ") :: Node.DriverName(d#driver) :: time) ::
+            segments :: Nil
+        )
+
+    /// `None` where there is no time to rate, which is a segment the lap has none of.
+    def rate(rated: Rated): Option[(Duration, Rating)] =
+        rated#time |> Option.map(t ->
+            if (Some(t) == rated#fastest) (t, Rating.Fastest)
+            else if (Some(t) == rated#personalBest) (t, Rating.PersonalBest)
+            else (t, Rating.Standard))
+
+    /// The name the app's `Motorsport.Sector.toString` gives a sector, which is what its catalog reads a sector's cell by.
+    def sectorName(sector: Motorsport.Sector.Sector): String =
+        match sector {
+            case Motorsport.Sector.Sector.S1 => "S1"
+            case Motorsport.Sector.Sector.S2 => "S2"
+            case Motorsport.Sector.Sector.S3 => "S3"
+        }
+
+    /// What happened, in the words a timing sheet prints it in.
+    def describe(eventType: EventType): String =
+        match eventType {
+            case EventType.RaceStart                          => "Race Start"
+            case EventType.Flag(Flag.FullCourseYellow)        => "Full Course Yellow"
+            case EventType.Flag(Flag.SafetyCar)               => "Safety Car"
+            case EventType.Flag(Flag.RedFlag)                 => "Red Flag"
+            case EventType.Flag(Flag.GreenFlag)               => "Green Flag"
+            case EventType.Of(_, CarEvent.OvertakeForLead)    => "Overtake for Lead"
+            case EventType.Of(_, CarEvent.LeaderInPit)        => "Leader In Pit"
+            case EventType.Of(_, CarEvent.FastestLap)         => "Fastest Lap"
+            case EventType.Of(_, CarEvent.DriverChange)       => "Driver Change"
+            case EventType.Of(_, CarEvent.Retired)            => "Retired"
+            case EventType.Of(_, CarEvent.Finished)           => "Finished"
+        }
+
+    /// The moment the event fell, to the second, and the lap it fell on.
+    def stamp(elapsed: Duration, lap: Option[Int32]): String =
+        let lapPart = match lap {
+            case Some(n) => " · Lap ${n}"
+            case None    => ""
+        };
+        "${toSeconds(elapsed)}${lapPart}"
+
+    /// `4`, `1:05`, `7:06:54`: the app's `Duration.toStringToSeconds`.
+    def toSeconds(elapsed: Duration): String =
+        let seconds = Util.Duration.millis(elapsed) / 1000;
+        let h = seconds / 3600;
+        let m = Int32.remainder(seconds, 3600) / 60;
+        let s = Int32.remainder(seconds, 60);
+        if (seconds < 60) "${seconds}"
+        else if (seconds < 3600) "${seconds / 60}:${pad2(s)}"
+        else "${h}:${pad2(m)}:${pad2(s)}"
+
+    def pad2(n: Int32): String =
+        if (n < 10) "0${n}" else "${n}"
+
+    // WRITING THE SURFACE OUT
+
+    /// The surface as JSON Lines: the surface, its `Feed`, and one `updateComponents` per post, every property a literal.
+    pub def messages(posts: List[Post]): List[Json] =
+        let postIds = posts |> List.zipWithIndex |> List.map(match (i, _) -> "p${i}");
+        A2ui.createSurface(surfaceId(), catalogId()) ::
+        A2ui.updateComponents(surfaceId(), feed(postIds) :: Nil) ::
+        (List.zip(postIds, posts) |> List.map(match (id, p) -> A2ui.updateComponents(surfaceId(), postComponents(id, p))))
+
+    def feed(postIds: List[String]): Component =
+        component("root", "Feed",
+            ("head", JString("Race Timeline")) ::
+            ("empty", JString("Nothing has happened yet")) ::
+            ("end", JString("You have reached the start of the race")) ::
+            ("children", A2ui.ids(postIds)) :: Nil)
+
+    def postComponents(id: String, p: Post): List[Component] =
+        component(id, "Post",
+            ("key", JString(p#key)) ::
+            ("elapsed", ms(p#elapsed)) ::
+            ("author", JString(p#author)) ::
+            ("stamp", JString(p#stamp)) ::
+            ("avatar", JString("${id}.avatar")) ::
+            ("headline", JString("${id}.headline")) ::
+            ("body", JString("${id}.body")) :: Nil) ::
+        nodeComponents("${id}.avatar", p#avatar) :::
+        nodeComponents("${id}.headline", p#headline) :::
+        nodeComponents("${id}.body", p#body)
+
+    def nodeComponents(id: String, node: Node): List[Component] =
+        match node {
+            case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil) :: Nil
+            case Node.Row(children)         => container(id, "Row", children)
+            case Node.Column(children)      => container(id, "Column", children)
+            case Node.Line(children)        => container(id, "Line", children)
+            case Node.CarAvatar(n)          => component(id, "CarAvatar", ("carNumber", JString(n)) :: Nil) :: Nil
+            case Node.RaceControlAvatar(f)  =>
+                component(id, "RaceControlAvatar", match f {
+                    case Some(flag) => ("flag", JString(Motorsport.Flag.toString(flag))) :: Nil
+                    case None       => Nil
+                }) :: Nil
+            case Node.ClassMark(n)          => component(id, "ClassMark", ("carNumber", JString(n)) :: Nil) :: Nil
+            case Node.LapTime(t, r)         =>
+                component(id, "LapTime", ("time", ms(t)) :: ("rating", JString(ratingName(r))) :: Nil) :: Nil
+            case Node.Sectors(cells)        => component(id, "SegmentStrip", ("sectors", cellsJson(cells)) :: Nil) :: Nil
+            case Node.MiniSectors(cells)    => component(id, "SegmentStrip", ("miniSectors", cellsJson(cells)) :: Nil) :: Nil
+            case Node.DriverName(name)      => component(id, "DriverName", ("name", JString(name)) :: Nil) :: Nil
+            case Node.Handover(before, after) =>
+                component(id, "Handover", ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil) :: Nil
+        }
+
+    def container(id: String, name: String, children: List[Node]): List[Component] =
+        let childIds = children |> List.zipWithIndex |> List.map(match (i, _) -> "${id}.${i}");
+        component(id, name, ("children", A2ui.ids(childIds)) :: Nil) ::
+        (List.zip(childIds, children) |> List.flatMap(match (childId, child) -> nodeComponents(childId, child)))
+
+    def cellsJson(cells: List[(String, Option[(Duration, Rating)])]): Json =
+        JArray(cells |> List.map(match (name, rated) ->
+            JObject(("name", JString(name)) :: match rated {
+                case Some((t, r)) => ("time", ms(t)) :: ("rating", JString(ratingName(r))) :: Nil
+                case None         => Nil
+            })) |> List.toVector)
+
+    /// The app's `EventsFeed.Catalog.ratingName`.
+    def ratingName(r: Rating): String =
+        match r {
+            case Rating.Fastest      => "fastest"
+            case Rating.PersonalBest => "personalBest"
+            case Rating.Standard     => "standard"
+        }
+
+    def component(id: String, name: String, properties: List[(String, Json)]): Component =
+        { id = id, component = name, properties = properties }
+
+    def ms(d: Duration): Json =
+        JNumber(Int32.toBigDecimal(Util.Duration.millis(d)))
+
+}

@@ -22,14 +22,15 @@ pub mod Cli.Export {
         errors   = Int32
     }
 
-    /// The three files' worth of a round, held together so the count reported
+    /// The four files' worth of a round, held together so the count reported
     /// is the count of what was written. Nothing outside the export wants all
-    /// three at once: an answer carrying the summary has no use for the laps.
+    /// four at once: an answer carrying the summary has no use for the laps.
     pub type alias Rendered = {
         lapCount     = Int32,
         metadataJson = String,
         lapsJsonl    = String,
-        timelineJsonl = String
+        timelineJsonl = String,
+        eventsJsonl  = String
     }
 
     /// Where the app reads the exported files from, as `/api/wec` is where it
@@ -50,6 +51,7 @@ pub mod Cli.Export {
                     Console.println("${FileTask.label(task)}: Metadata -> ${task#outputPath}");
                     Console.println("${FileTask.label(task)}: Laps     -> ${task#lapsPath}");
                     Console.println("${FileTask.label(task)}: Timeline -> ${task#timelinePath}");
+                    Console.println("${FileTask.label(task)}: Events   -> ${task#eventsPath}");
                     { exported = acc#exported + 1 | acc }
                 case Err(e) =>
                     Console.eprintln("${FileTask.label(task)}: ${e}");
@@ -101,7 +103,8 @@ pub mod Cli.Export {
             lapCount      = List.length(laps),
             metadataJson  = Render.renderSummary(metadata, index),
             lapsJsonl     = Render.renderJsonl(laps),
-            timelineJsonl = Render.renderTimelineJsonl(timeline)
+            timelineJsonl = Render.renderTimelineJsonl(timeline),
+            eventsJsonl   = Render.renderEventsJsonl(Round.EventsFeed.posts(Round.EventsFeed.field(metadata, laps), timeline))
         }
 
     def writeRound(task: FileTask.Output, rendered: Rendered): Result[CliError, Unit] \ IO =
@@ -109,7 +112,8 @@ pub mod Cli.Export {
             _ <- Files.mkDirs(task#directory) |> Result.mapErr(CliError.File);
             _ <- Files.write(task#outputPath, rendered#metadataJson) |> Result.mapErr(CliError.File);
             _ <- Files.write(task#lapsPath, rendered#lapsJsonl) |> Result.mapErr(CliError.File);
-            _ <- Files.write(task#timelinePath, rendered#timelineJsonl) |> Result.mapErr(CliError.File)
+            _ <- Files.write(task#timelinePath, rendered#timelineJsonl) |> Result.mapErr(CliError.File);
+            _ <- Files.write(task#eventsPath, rendered#eventsJsonl) |> Result.mapErr(CliError.File)
         ) yield ()
 
     /// Written once for the export, not once per round, and written even by one

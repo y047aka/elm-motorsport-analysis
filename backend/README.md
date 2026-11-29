@@ -14,6 +14,7 @@ Requests are answered on a pool of eight, and each opens a connection of its own
 `Server.Api` decides nothing about a round and renders none of one: `Server.Api.respond` reads alone (`\ {SqlRead, RawSql}`), runs in one transaction so it reads one state of the database, and makes the same calls `Cli.Export` makes, so what is served and what is written are the same bytes.
 An answer reads only what it is made of, rather than reading a round's laps to throw them away.
 The timeline's answer reads `Round.Index` too and walks every lap, and `Server.flix` computes the `ETag` off the rendered bytes, so even a request that comes back 304 pays for the walk.
+The events' answer reads all of that and the round's laps besides, for who drove either side of each driver change.
 
 A route that reads nothing is answered before connecting at all, under `Sqlitefx.DbTest.runWithRows`: the calendar is `data/wec/calendar.json` read at startup rather than a count of the rows, so a database that is down stops a round being opened and not the app being used.
 
@@ -87,11 +88,13 @@ It also fixes the order events sharing an instant come back in: `List.sortBy` is
 `Motorsport.Timeline.parts` is where the line written out and the row meet; a row that spells no event is `DbErrorKind.Other`.
 
 `Round.Laps` reads where the car stood in the field as it crossed the line with a window beside the lap.
+
+`Round.EventsFeed` says the timeline again as an A2UI surface for the app's events column, arranged out of the components of the app's catalog, `EventsFeed.Catalog`; its header says what has to move with that catalog.
 `Round.Cars` and `Round.Drivers` say when a round is loaded by halves: a car with laps and no `cars` row, or a seat with none in `car_drivers`, is reported rather than written out as a car with no name.
 
 ## Two stages, one database, and the jar
 
-`Cli` runs in two stages: the load reads each round's CSV — of every round `data/wec/calendar.json` lists, under `--csv` — and rebuilds every table off it, and the export writes out of the rows alone, under `--out`, a round's summary `.json`, its laps `_laps.jsonl` one lap per line, its timeline `_timeline.jsonl` one event per line, and `index.json` beside them, in the same season directories.
+`Cli` runs in two stages: the load reads each round's CSV — of every round `data/wec/calendar.json` lists, under `--csv` — and rebuilds every table off it, and the export writes out of the rows alone, under `--out`, a round's summary `.json`, its laps `_laps.jsonl` one lap per line, its timeline `_timeline.jsonl` one event per line, its events column `_events.jsonl` one A2UI message per line, and `index.json` beside them, in the same season directories.
 `--load` and `--export` are those stages singly, and `--export-only <season>/<id>` narrows the writing stage alone, repeated to name more than one; a name no round on the calendar answers to fails the run before anything is written.
 
 The writing stage reads no CSV: the files are an image of the rows, a row corrected in SQL is exported, and re-exporting after a renderer change costs no decoding.
@@ -103,7 +106,7 @@ The file is in the working copy so it can be queried after a run, and the flag i
 
 The server runs as the jar: `flix run` takes the JVM down with `main`, and the server's `main` does not return.
 `flix build-jar` leaves the Maven dependencies out, so the JDBC driver is named on the class path beside the jar.
-`.#serve-api` answers `/api/health`, `/api/wec/index.json`, and a round's `/api/wec/<season>/<id>.json`, `_laps.jsonl` and `_timeline.jsonl`.
+`.#serve-api` answers `/api/health`, `/api/wec/index.json`, and a round's `/api/wec/<season>/<id>.json`, `_laps.jsonl`, `_timeline.jsonl` and `_events.jsonl`.
 
 ## Why SQLite
 

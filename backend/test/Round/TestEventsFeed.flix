@@ -1,0 +1,158 @@
+pub mod Round.TestEventsFeed {
+
+    use csv::Csv.Decode
+    use csv::Csv.Decode.FieldNames
+    use Motorsport.Calendar.Entry
+    use Motorsport.Flag.Flag
+    use Motorsport.Timeline.{CarEvent, EventType}
+    use Motorsport.Wec
+    use Motorsport.Wec.RawLap
+    use Round.Drivers
+    use Round.EventsFeed
+    use Round.EventsFeed.Node
+    use Round.Index
+    use Round.Laps
+    use Round.Render
+    use Round.Summary
+    use Round.TestSupport
+    use Round.Timeline
+    use Util.Duration.Duration
+
+    def noField(): EventsFeed.Field = { teams = Map.empty(), drivers = Map.empty() }
+
+    def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Timeline.Detailed =
+        { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
+
+    def stamps(events: List[Timeline.Detailed]): List[String] =
+        EventsFeed.posts(noField(), events) |> List.map(p -> p#stamp)
+
+    /// The app's `Duration.toStringToSeconds`, and the lap after it.
+    @Test
+    def aStampIsTheMomentToTheSecondAndTheLap(): Unit \ Assert =
+        Assert.assertTrue(stamps(
+            at(4321, EventType.RaceStart, None) ::
+            at(387414, EventType.Of("83", CarEvent.FastestLap), Some(2)) ::
+            at(3620613, EventType.Flag(Flag.RedFlag), None) ::
+            at(25614321, EventType.Of("7", CarEvent.Finished), Some(380)) :: Nil
+        ) == "4" :: "6:27 · Lap 2" :: "1:00:20" :: "7:06:54 · Lap 380" :: Nil)
+
+    /// A key is the event's place in the timeline, so it is the same however far the clock has run.
+    @Test
+    def aPostIsKeyedByItsPlaceInTheTimeline(): Unit \ Assert =
+        let keys = EventsFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil)
+            |> List.map(p -> p#key);
+        Assert.assertTrue(keys == "0" :: "1" :: Nil)
+
+    /// Race control posts the field's own events, and wears the flag it shows.
+    @Test
+    def raceControlWearsTheFlagItShows(): Unit \ Assert =
+        let posts = EventsFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil);
+        Assert.assertTrue(List.map(p -> p#avatar, posts) == Node.RaceControlAvatar(None) :: Node.RaceControlAvatar(Some(Flag.SafetyCar)) :: Nil);
+        Assert.assertTrue(List.map(p -> p#headline, posts) == Node.Text("Field") :: Node.Text("Field") :: Nil);
+        Assert.assertTrue(List.map(p -> p#author, posts) == "Race Control" :: "Race Control" :: Nil)
+
+    /// A car the grid has no row for is posted by race control, as the app would have drawn it with nothing to look it up by.
+    @Test
+    def aCarOffTheGridIsPostedByRaceControl(): Unit \ Assert =
+        match EventsFeed.posts(noField(), at(0, EventType.Of("99", CarEvent.Retired), Some(3)) :: Nil) {
+            case p :: Nil =>
+                Assert.assertTrue(p#avatar == Node.RaceControlAvatar(None));
+                Assert.assertTrue(p#author == "Race Control");
+                Assert.assertTrue(p#body == Node.Text("Retired"))
+            case _ => Assert.assertTrue(false)
+        }
+
+    /// A handover is named only where the two laps either side were driven by two people.
+    @Test
+    def aDriverChangeOneDriverDroveBothSidesOfIsTheGenericLine(): Unit \ Assert =
+        let f = {
+            teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
+            drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty()))
+        };
+        match EventsFeed.posts(f, at(0, EventType.Of("7", CarEvent.DriverChange), Some(1)) :: Nil) {
+            case p :: Nil => Assert.assertTrue(p#body == Node.Text("Driver Change"))
+            case _        => Assert.assertTrue(false)
+        }
+
+    // THROUGH THE ROWS
+
+    def leMans(): Entry = {
+        season  = 2025,
+        id      = "le_mans_24h",
+        date    = "2025-06-14",
+        name    = "24 Hours of Le Mans",
+        circuit = Some(Motorsport.Circuit.Circuit.LeMans)
+    }
+
+    def header(): String =
+        "NUMBER;DRIVER_NUMBER;LAP_NUMBER;LAP_TIME;LAP_IMPROVEMENT;CROSSING_FINISH_LINE_IN_PIT;S1;S1_IMPROVEMENT;S2;S2_IMPROVEMENT;S3;S3_IMPROVEMENT;KPH;ELAPSED;HOUR;S1_LARGE;S2_LARGE;S3_LARGE;TOP_SPEED;DRIVER_NAME;PIT_TIME;CLASS;GROUP;TEAM;MANUFACTURER;FLAG_AT_FL;S1_SECONDS;S2_SECONDS;S3_SECONDS"
+
+    /// `Round.TestRender`'s three rows: car 12 changes from Will STEVENS to Robin FRIJNS and sets the class's fastest lap on the lap it changed onto.
+    def sampleRawLaps(): List[RawLap] =
+        let csv =
+            header() + "\n" +
+            "12;1;1;1:35.365;0;;23.155;0;29.928;0;42.282;0;160.7;1:35.365;11:02:00.000;;;;310.5;Will STEVENS;;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;\n" +
+            "7;1;1;1:33.291;0;;23.119;0;29.188;0;40.984;0;175.0;1:33.291;11:02:00.000;;;;298.6;Kamui KOBAYASHI;;HYPERCAR;H;Toyota Gazoo Racing;Toyota;GF;;;\n" +
+            "12;2;2;1:32.245;1;;22.500;1;29.100;1;40.645;1;165.2;3:07.610;11:03:32.000;;;;312.0;Robin FRIJNS;;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;";
+        match Decode.decodeCustom(
+            {fieldSeparator = ';'},
+            FieldNames.FieldNamesFromFirstRow,
+            Wec.decoder(),
+            csv
+        ) {
+            case Ok(rs) => rs
+            case Err(_) => unreachable!()
+        }
+
+    /// Read off the rows the way `Cli.Export` and `Server.Api` read them.
+    def eventsOf(laps: List[RawLap]): List[String] \ IO =
+        TestSupport.onRound(leMans(), laps, () ->
+            let seats = Drivers.read(leMans());
+            let field = EventsFeed.field(Summary.read(leMans(), seats), Laps.read(leMans(), seats));
+            Render.renderEventsJsonl(EventsFeed.posts(field, Timeline.detailed(leMans(), seats, Index.read(leMans(), seats)))))
+            |> String.splitOn({substr = "\n"})
+            |> List.filter(l -> l != "")
+
+    def lineHolding(fragment: String, lines: List[String]): Bool =
+        List.exists(l -> String.contains({substr = fragment}, l), lines)
+
+    /// The surface, its feed, and a line per event: five events, `Round.TestRender` counts the same five.
+    @Test
+    def theSurfaceComesFirstThenTheFeedThenAPostALine(): Unit \ {Assert, IO} =
+        let lines = eventsOf(sampleRawLaps());
+        Assert.assertTrue(List.length(lines) == 7);
+        Assert.assertTrue(List.head(lines) == Some(
+            "{ \"version\": \"1.0\", \"createSurface\": { \"surfaceId\": \"events\", \"catalogId\": \"urn:elm-motorsport-analysis:a2ui:catalog:events-feed:3\" } }"));
+        Assert.assertTrue(lines |> List.drop(1) |> List.forAll(l ->
+            String.startsWith({prefix = "{ \"version\": \"1.0\", \"updateComponents\": { \"surfaceId\": \"events\", \"components\": ["}, l)));
+        Assert.assertTrue(lineHolding("\"id\": \"root\", \"component\": \"Feed\"", lines))
+
+    @Test
+    def aCarOnTheGridIsPostedByItsTeamAndNamedByItsNumber(): Unit \ {Assert, IO} =
+        let lines = eventsOf(sampleRawLaps());
+        Assert.assertTrue(lineHolding("\"author\": \"Hertz Team JOTA\"", lines));
+        Assert.assertTrue(lineHolding("\"component\": \"CarAvatar\", \"carNumber\": \"12\"", lines));
+        Assert.assertTrue(lineHolding("\"component\": \"Text\", \"text\": \"#12\"", lines))
+
+    /// The two names travel as the feed spells them: how a name is shortened is the app's.
+    @Test
+    def aDriverChangeNamesTheDriversOfTheLapsEitherSide(): Unit \ {Assert, IO} =
+        Assert.assertTrue(lineHolding(
+            "\"component\": \"Handover\", \"handedOver\": \"Will STEVENS\", \"tookOver\": \"Robin FRIJNS\"",
+            eventsOf(sampleRawLaps())))
+
+    @Test
+    def theFastestLapIsTheDriverTheTimeAndTheSegmentsRated(): Unit \ {Assert, IO} =
+        let lines = eventsOf(sampleRawLaps());
+        Assert.assertTrue(lineHolding("\"component\": \"DriverName\", \"name\": \"Robin FRIJNS\"", lines));
+        Assert.assertTrue(lineHolding("\"component\": \"LapTime\", \"time\": 92245, \"rating\": \"fastest\"", lines));
+        Assert.assertTrue(lineHolding("{ \"name\": \"S1\", \"time\": 22500, \"rating\": \"fastest\" }", lines))
+
+    /// A round with no laps has no cars in it, and the race still started.
+    @Test
+    def aRoundWithNoLapsIsTheStartAlone(): Unit \ {Assert, IO} =
+        let lines = eventsOf(Nil);
+        Assert.assertTrue(List.length(lines) == 3);
+        Assert.assertTrue(lineHolding("\"text\": \"Race Start\"", lines))
+
+}

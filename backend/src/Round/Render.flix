@@ -96,6 +96,12 @@ pub mod Round.Render {
             case None     => ""
         })
 
+    /// One A2UI message per line.
+    pub def renderEventsJsonl(posts: List[Round.EventsFeed.Post]): String =
+        Round.EventsFeed.messages(posts)
+            |> List.map(message -> "${Extra.renderOnOneLine(message)}\n")
+            |> List.join("")
+
     pub def renderJsonl(laps: List[Placed]): String =
         laps
             |> List.map(lap -> "${Extra.renderOnOneLine(withPosition(Wec.toJson(lap#lap), lap#position))}\n")

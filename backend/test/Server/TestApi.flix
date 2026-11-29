@@ -43,7 +43,9 @@ pub mod Server.TestApi {
     @Test
     def aRoundIsNamedAsTheExportNamesItsFiles(): Unit \ Assert =
         Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h.json") == Route.Summary(2025, "fuji_6h"));
-        Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h_laps.jsonl") == Route.Laps(2025, "fuji_6h"))
+        Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h_laps.jsonl") == Route.Laps(2025, "fuji_6h"));
+        Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h_timeline.jsonl") == Route.Timeline(2025, "fuji_6h"));
+        Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h_events.jsonl") == Route.Events(2025, "fuji_6h"))
 
     /// The calendar is what says a round exists, so a path naming one it does
     /// not list is no route at all.
@@ -75,7 +77,8 @@ pub mod Server.TestApi {
         Assert.assertTrue(not Api.needsDatabase(Route.Calendar));
         Assert.assertTrue(not Api.needsDatabase(Route.NotFound));
         Assert.assertTrue(Api.needsDatabase(Route.Summary(2025, "fuji_6h")));
-        Assert.assertTrue(Api.needsDatabase(Route.Laps(2025, "fuji_6h")))
+        Assert.assertTrue(Api.needsDatabase(Route.Laps(2025, "fuji_6h")));
+        Assert.assertTrue(Api.needsDatabase(Route.Events(2025, "fuji_6h")))
 
     /// A database that answers, and answers with a failure. `offline` is the
     /// other kind -- nothing behind the request at all.
@@ -137,6 +140,7 @@ pub mod Server.TestApi {
         Assert.assertTrue(String.contains({substr = "\"summary\": \"/api/wec/2025/fuji_6h.json\""}, body));
         Assert.assertTrue(String.contains({substr = "\"laps\": \"/api/wec/2025/fuji_6h_laps.jsonl\""}, body));
         Assert.assertTrue(String.contains({substr = "\"timeline\": \"/api/wec/2025/fuji_6h_timeline.jsonl\""}, body));
+        Assert.assertTrue(String.contains({substr = "\"events\": \"/api/wec/2025/fuji_6h_events.jsonl\""}, body));
         Assert.assertTrue(not String.contains({substr = "/static/"}, body))
 
     /// The round the server answers with is the round the export would write,

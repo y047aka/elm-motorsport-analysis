@@ -34,6 +34,7 @@ pub mod Manifest {
                 ("summary",  JString("${stem}.json")) ::
                 ("laps",     JString("${stem}_laps.jsonl")) ::
                 ("timeline", JString("${stem}_timeline.jsonl")) ::
+                ("events",   JString("${stem}_events.jsonl")) ::
                 Nil
             )
         }
