@@ -256,7 +256,7 @@ carImages =
 
 fresh : Shared.Model
 fresh =
-    Shared.init () |> Tuple.first
+    Shared.init "wec" |> Tuple.first
 
 
 {-| Reached the way a link from the index page reaches it: the calendar was

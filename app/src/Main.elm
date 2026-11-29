@@ -52,7 +52,7 @@ init : Decode.Value -> Url -> Nav.Key -> ( Model, Cmd Msg )
 init flags url key =
     let
         ( shared, sharedEffect ) =
-            Shared.init flags
+            Shared.init (Route.seriesFromUrl url)
 
         ( page, pageCmd ) =
             initPage (Route.fromUrl url)
@@ -75,8 +75,8 @@ initPage maybeRoute =
         Just Route.Index ->
             ( IndexPage, Cmd.none )
 
-        Just (Route.WecEvent params) ->
-            Page.Wec.Event.init params
+        Just (Route.Event { season, event }) ->
+            Page.Wec.Event.init { season = season, event = event }
                 |> Tuple.mapBoth WecEventPage (toPageCmd WecEventMsg)
 
 
