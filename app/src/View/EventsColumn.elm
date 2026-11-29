@@ -110,30 +110,61 @@ posts earlier model cars feed occurred bucket =
 post : Dict String Car -> Int -> Catalog.Post -> Feed.Post msg
 post carsByNumber bucket p =
     { key = p.key
-    , avatar = avatar carsByNumber p.avatar
-    , headline = headline carsByNumber p.headline
+    , avatar = node carsByNumber p.avatar
+    , headline = node carsByNumber p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , author = p.author
-    , body = body p.body
+    , body = node carsByNumber p.body
     , stamp = p.stamp
     }
 
 
-{-| A car the field has no row for wears race control's plain avatar: the agent names cars, and the field is what says how one looks.
+{-| A car the field has no row for wears race control's plain avatar and no class mark: the agent names cars, and the field is what says how one looks.
 -}
-avatar : Dict String Car -> Catalog.Avatar -> Html msg
-avatar carsByNumber a =
-    case a of
-        Catalog.CarAvatar carNumber ->
-            case Dict.get carNumber carsByNumber of
-                Just car ->
-                    CarNumberBadge.viewAvatar car.metadata
+node : Dict String Car -> Catalog.Node -> Html msg
+node carsByNumber n =
+    let
+        car carNumber =
+            Dict.get carNumber carsByNumber
 
-                Nothing ->
-                    raceControl Nothing
+        nodes =
+            List.map (node carsByNumber)
+    in
+    case n of
+        Catalog.Text string ->
+            text string
+
+        Catalog.Row children ->
+            div [ Attributes.class "flex items-center gap-x-1.5" ] (nodes children)
+
+        Catalog.Column children ->
+            div [ Attributes.class "grid gap-y-1" ] (nodes children)
+
+        Catalog.Line children ->
+            span [] (nodes children)
+
+        Catalog.CarAvatar carNumber ->
+            car carNumber
+                |> Maybe.map (.metadata >> CarNumberBadge.viewAvatar)
+                |> Maybe.withDefault (raceControl Nothing)
 
         Catalog.RaceControlAvatar flag ->
             raceControl flag
+
+        Catalog.ClassMark carNumber ->
+            car carNumber
+                |> Maybe.map (.metadata >> .class >> ClassMark.name)
+                |> Maybe.withDefault (text "")
+
+        Catalog.LapTime { time, rating } ->
+            span [ Attributes.style "color" (Performance.textColorOf rating) ]
+                [ text (Duration.toString time) ]
+
+        Catalog.SegmentStrip (Catalog.ByMiniSectors miniSectors) ->
+            SegmentStrip.miniSectorsRated miniSectors
+
+        Catalog.SegmentStrip (Catalog.BySectors sectors) ->
+            SegmentStrip.sectorsRated sectors
 
 
 raceControl : Maybe Flag -> Html msg
@@ -165,47 +196,3 @@ flagColor flag =
 
         Nothing ->
             "bg-muted text-muted-foreground"
-
-
-{-| The line that leads: the number, and the class it runs in.
--}
-headline : Dict String Car -> Maybe String -> Html msg
-headline carsByNumber carNumber =
-    case Maybe.andThen (\number -> Dict.get number carsByNumber) carNumber of
-        Just { metadata } ->
-            div [ Attributes.class "flex items-center gap-x-1.5" ]
-                [ text ("#" ++ metadata.carNumber)
-                , ClassMark.name metadata.class
-                ]
-
-        Nothing ->
-            text "Field"
-
-
-body : Catalog.Body -> Html msg
-body b =
-    case b.fastestLap of
-        Nothing ->
-            text b.text
-
-        Just lap ->
-            div [ Attributes.class "grid gap-y-1" ]
-                [ span [] <|
-                    [ text (b.text ++ " · " ++ lap.driver) ]
-                        ++ Maybe.withDefault []
-                            (Maybe.map
-                                (\t ->
-                                    [ text " · "
-                                    , span [ Attributes.style "color" (Performance.textColorOf Performance.Fastest) ]
-                                        [ text (Duration.toString t) ]
-                                    ]
-                                )
-                                lap.time
-                            )
-                , case lap.segments of
-                    Catalog.ByMiniSectors miniSectors ->
-                        SegmentStrip.miniSectorsRated miniSectors
-
-                    Catalog.BySectors sectors ->
-                        SegmentStrip.sectorsRated sectors
-                ]

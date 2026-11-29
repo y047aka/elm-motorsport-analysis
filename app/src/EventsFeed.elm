@@ -23,14 +23,16 @@ type alias Surface =
     Result String Catalog.Feed
 
 
-{-| The agent's messages, sent over the wire and read back as a renderer would read them: through JSON and the decoder, not handed across as Elm values.
+{-| The agent's messages, read back as a renderer would read them: through the decoder, not handed across as the `Feed` the agent built.
+
+They are handed over as a JSON value rather than a string, which costs the round the printing and parsing; that the printed messages read back the same is `EventsFeedTest`'s.
+
 -}
 surfaceOf : List Car -> Timeline -> Surface
 surfaceOf cars timeline =
     Agent.messages cars timeline
         |> Encode.list A2ui.encode
-        |> Encode.encode 0
-        |> Decode.decodeString (Decode.list A2ui.decoder)
+        |> Decode.decodeValue (Decode.list A2ui.decoder)
         |> Result.mapError Decode.errorToString
         |> Result.andThen (A2ui.surface Agent.surfaceId)
         |> Result.andThen Catalog.fromSurface

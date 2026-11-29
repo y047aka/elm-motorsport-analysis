@@ -1,23 +1,23 @@
-module EventsFeed.Agent exposing (surfaceId, messages)
+module EventsFeed.Agent exposing (surfaceId, feed, messages)
 
 {-| The events column's surface, said in A2UI messages: the side of the protocol a remote agent would speak, run here in the app over the round's own timeline.
 
 The surface is the whole race at once. The clock is not the agent's: the catalog's `Feed` reveals its posts by their `elapsed`, so the messages are sent once per round and never again as the race runs.
 
-Which events are posted, what each is called and which flag colours race control's avatar are decided here; how a post is laid out is the catalog's renderer's.
+Which events are posted, what each is called and how each post is arranged out of the catalog's components are decided here; how a component looks is the renderer's.
 
-@docs surfaceId, messages
+@docs surfaceId, feed, messages
 
 -}
 
-import A2ui exposing (Message, Value(..))
+import A2ui exposing (Message)
 import Array
 import Dict exposing (Dict)
-import EventsFeed.Catalog as Catalog
+import EventsFeed.Catalog as Catalog exposing (Node(..), Segments(..))
 import Motorsport.Driver as Driver
 import Motorsport.Duration as Duration
 import Motorsport.Instant as Instant
-import Motorsport.Lap.Performance as Performance
+import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector as MiniSector
 import Motorsport.Race.Car exposing (Car)
 import Motorsport.Race.Timeline as Timeline exposing (Timeline)
@@ -30,61 +30,38 @@ surfaceId =
     "events"
 
 
-{-| The surface, its components, and the posts as its data model.
-
-A post's key is the event's place in the timeline, so a post keeps its key however far the clock has run.
-
+{-| The surface, created whole in one message.
 -}
 messages : List Car -> Timeline -> List Message
 messages cars timeline =
-    let
-        carsByNumber =
-            List.foldr (\car -> Dict.insert car.metadata.carNumber car) Dict.empty cars
-    in
-    [ A2ui.CreateSurface { surfaceId = surfaceId, catalogId = Catalog.catalogId, components = [], dataModel = Nothing }
-    , A2ui.UpdateComponents { surfaceId = surfaceId, components = components }
-    , A2ui.UpdateDataModel
+    [ A2ui.CreateSurface
         { surfaceId = surfaceId
-        , path = "/posts"
-        , value =
-            Timeline.toList timeline
-                |> List.indexedMap (\id event -> post id event (named event carsByNumber))
-                |> Array.fromList
-                |> JArray
+        , catalogId = Catalog.catalogId
+        , components = Catalog.components (feed cars timeline)
+        , dataModel = Nothing
         }
     ]
 
 
-components : List A2ui.Component
-components =
-    let
-        bound path =
-            object [ ( "@path", JString path ) ]
+{-| The posts, one per event, oldest first.
 
-        component id name properties =
-            { id = id, component = name, properties = Dict.fromList properties }
+A post's key is the event's place in the timeline, so a post keeps its key however far the clock has run.
+
+-}
+feed : List Car -> Timeline -> Catalog.Feed
+feed cars timeline =
+    let
+        carsByNumber =
+            List.foldr (\car -> Dict.insert car.metadata.carNumber car) Dict.empty cars
     in
-    [ component "root"
-        "Feed"
-        [ ( "head", JString "Race Timeline" )
-        , ( "empty", JString "Nothing has happened yet" )
-        , ( "end", JString "You have reached the start of the race" )
-        , ( "children", object [ ( "path", JString "/posts" ), ( "componentId", JString "post" ) ] )
-        ]
-    , component "post"
-        "Post"
-        [ ( "key", bound "key" )
-        , ( "elapsed", bound "elapsed" )
-        , ( "avatar", JString "post-avatar" )
-        , ( "headline", JString "post-headline" )
-        , ( "author", bound "author" )
-        , ( "body", JString "post-body" )
-        , ( "stamp", bound "stamp" )
-        ]
-    , component "post-avatar" "Avatar" [ ( "carNumber", bound "carNumber" ), ( "flag", bound "flag" ) ]
-    , component "post-headline" "Headline" [ ( "carNumber", bound "carNumber" ) ]
-    , component "post-body" "EventBody" [ ( "text", bound "text" ), ( "fastestLap", bound "fastestLap" ) ]
-    ]
+    { head = "Race Timeline"
+    , empty = "Nothing has happened yet"
+    , end = "You have reached the start of the race"
+    , posts =
+        Timeline.toList timeline
+            |> List.indexedMap (\id event -> post id event (named event carsByNumber))
+            |> Array.fromList
+    }
 
 
 {-| Which car the event names. The field's own events -- a flag, the start -- name none, and are posted by race control.
@@ -99,37 +76,49 @@ named event carsByNumber =
             Nothing
 
 
-post : Int -> TimelineEvent -> Maybe Car -> Value
+post : Int -> TimelineEvent -> Maybe Car -> Catalog.Post
 post id event theCar =
-    object
-        ([ ( "key", JString (String.fromInt id) )
-         , ( "elapsed", int (Instant.toDuration event.elapsed) )
-         , ( "author", JString (Maybe.map (.metadata >> .team) theCar |> Maybe.withDefault "Race Control") )
-         , ( "text", JString (text event theCar) )
-         , ( "stamp", JString (stamp event) )
-         ]
-            ++ present "carNumber" (Maybe.map (.metadata >> .carNumber >> JString) theCar)
-            ++ present "flag" (flagOf event.eventType)
-            ++ present "fastestLap" (fastestLap event)
-        )
+    { key = String.fromInt id
+    , elapsed = Instant.toDuration event.elapsed
+    , avatar = avatar event.eventType theCar
+    , headline = headline theCar
+    , author = Maybe.map (.metadata >> .team) theCar |> Maybe.withDefault "Race Control"
+    , body = body event theCar
+    , stamp = stamp event
+    }
 
 
-{-| The flag race control's avatar wears. Every other post's avatar wears none.
+{-| Race control's avatar wears the flag it shows, and no flag for anything else it posts.
 -}
-flagOf : EventType -> Maybe Value
-flagOf eventType =
-    case eventType of
-        Flag flag ->
-            Just (JString (Catalog.flagName flag))
+avatar : EventType -> Maybe Car -> Node
+avatar eventType theCar =
+    case ( theCar, eventType ) of
+        ( Just car, _ ) ->
+            CarAvatar car.metadata.carNumber
 
-        _ ->
-            Nothing
+        ( Nothing, Flag flag ) ->
+            RaceControlAvatar (Just flag)
+
+        ( Nothing, _ ) ->
+            RaceControlAvatar Nothing
+
+
+{-| The line that leads: the number, and the class it runs in.
+-}
+headline : Maybe Car -> Node
+headline theCar =
+    case theCar of
+        Just car ->
+            Row [ Text ("#" ++ car.metadata.carNumber), ClassMark car.metadata.carNumber ]
+
+        Nothing ->
+            Text "Field"
 
 
 {-| What happened. A fastest lap is the class's, whether or not it is also the field's -- which is why the post says `Class Fastest Lap`.
 -}
-text : TimelineEvent -> Maybe Car -> String
-text event theCar =
+body : TimelineEvent -> Maybe Car -> Node
+body event theCar =
     case ( event.eventType, theCar ) of
         -- The one arm that reads the car, for the two names the handover is between.
         -- With no car row it says the generic line.
@@ -137,61 +126,56 @@ text event theCar =
             TimelineEvent.handover car event
                 |> Maybe.map (\( handedOver, tookOver ) -> Driver.handover handedOver tookOver)
                 |> Maybe.withDefault (TimelineEvent.describe event.eventType)
+                |> Text
 
         ( CarEvent _ FastestLap, _ ) ->
-            "Class Fastest Lap"
+            fastestLap event
 
         _ ->
-            TimelineEvent.describe event.eventType
+            Text (TimelineEvent.describe event.eventType)
 
 
-{-| The lap the backend attached to a fastest lap, with its segments rated against the records as they stood when it was set, not as they stand at the clock: a post two hours old would otherwise be recoloured by a sector beaten since.
+{-| The driver, the time, and the segments the lap ran, all off the lap the backend attached to the event, so a lap keeps its strip even where the field has no row for the car.
+
+The segments are rated against the records as they stood when the lap was set, not as they stand at the clock: a post two hours old would otherwise be recoloured by a sector beaten since.
+
 -}
-fastestLap : TimelineEvent -> Maybe Value
+fastestLap : TimelineEvent -> Node
 fastestLap event =
-    case ( event.eventType, event.lap ) of
-        ( CarEvent _ FastestLap, Just lap ) ->
-            Just <|
-                object
-                    (( "driver", JString (Driver.initialsAndSurname lap.driver) )
-                        :: present "time" (Maybe.map int lap.lap.time)
-                        ++ (case lap.miniSectors of
-                                Just miniSectors ->
-                                    [ ( "miniSectors", segments (MiniSector.toList miniSectors) ) ]
+    case event.lap of
+        Nothing ->
+            Text "Class Fastest Lap"
+
+        Just lap ->
+            Column
+                [ Line
+                    (Text ("Class Fastest Lap · " ++ Driver.initialsAndSurname lap.driver)
+                        :: (case lap.lap.time of
+                                Just time ->
+                                    [ Text " · ", LapTime { time = time, rating = Fastest } ]
 
                                 Nothing ->
-                                    [ ( "sectors"
-                                      , segments
-                                            (Sector.toList lap.sectors
-                                                |> List.map (Tuple.mapFirst Sector.toString)
-                                            )
-                                      )
-                                    ]
+                                    []
                            )
                     )
+                , SegmentStrip
+                    (case lap.miniSectors of
+                        Just miniSectors ->
+                            ByMiniSectors (MiniSector.map rate miniSectors)
 
-        _ ->
-            Nothing
-
-
-segments : List ( String, TimelineEvent.Rated ) -> Value
-segments cells =
-    cells
-        |> List.map
-            (\( name, rated ) ->
-                let
-                    rating =
-                        Performance.rateTime rated.fastest
-                            { time = rated.time, personalBest = rated.personalBest }
-                in
-                object
-                    (( "name", JString name )
-                        :: present "time" (Maybe.map (.time >> int) rating)
-                        ++ present "rating" (Maybe.map (.performance >> Catalog.ratingName >> JString) rating)
+                        Nothing ->
+                            BySectors
+                                (Sector.initialize (\sector -> rate (Sector.get sector lap.sectors)))
                     )
-            )
-        |> Array.fromList
-        |> JArray
+                ]
+
+
+{-| `Nothing` where there is no time to rate, which is a segment the lap has none of.
+-}
+rate : TimelineEvent.Rated -> Catalog.Rating
+rate rated =
+    Performance.rateTime rated.fastest
+        { time = rated.time, personalBest = rated.personalBest }
 
 
 {-| The moment the event fell, and the lap it fell on -- one behind the lap a timing sheet has the car on, which is what the event's own line calls it.
@@ -203,18 +187,3 @@ stamp event =
                 |> Maybe.map (\lap -> " · Lap " ++ String.fromInt lap)
                 |> Maybe.withDefault ""
            )
-
-
-object : List ( String, Value ) -> Value
-object =
-    Dict.fromList >> JObject
-
-
-int : Int -> Value
-int =
-    toFloat >> JNumber
-
-
-present : String -> Maybe Value -> List ( String, Value )
-present key =
-    Maybe.map (\value -> [ ( key, value ) ]) >> Maybe.withDefault []

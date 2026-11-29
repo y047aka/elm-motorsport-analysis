@@ -4,21 +4,25 @@ import A2ui exposing (Message(..), Value(..))
 import Array
 import Dict
 import EventsFeed
-import EventsFeed.Catalog as Catalog exposing (Avatar(..), Segments(..))
+import EventsFeed.Agent as Agent
+import EventsFeed.Catalog as Catalog exposing (Node(..), Segments(..))
 import Expect
+import Fuzz exposing (Fuzzer)
+import Json.Decode as Decode
+import Json.Encode as Encode
 import Motorsport.Class as Class
 import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Instant as Instant
 import Motorsport.Lap as Lap exposing (Lap)
-import Motorsport.Lap.Performance exposing (PerformanceLevel(..))
+import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.Manufacturer as Manufacturer
 import Motorsport.Race.Car exposing (Car)
 import Motorsport.Race.Timeline as Timeline exposing (Timeline)
 import Motorsport.Race.TimelineEvent as TimelineEvent
 import Motorsport.Sector as Sector
 import PersonName.Parse exposing (fromUppercasedSurname)
-import Test exposing (Test, describe, test)
+import Test exposing (Test, describe, fuzz, test)
 
 
 {-| Lines of the kept COTA timeline, so the surface is said over what the round itself serves.
@@ -39,11 +43,116 @@ cota =
 suite : Test
 suite =
     describe "EventsFeed"
-        [ surface
+        [ wire
+        , surface
         , withTheCar
         , spellings
-        , refusals
+        , producers
         ]
+
+
+
+-- THE WIRE
+
+
+{-| A feed as the agent's messages print it, parsed back and read by the catalog: the round a remote agent's messages take.
+-}
+printedAndRead : Catalog.Feed -> Result String Catalog.Feed
+printedAndRead f =
+    [ CreateSurface { surfaceId = "events", catalogId = Catalog.catalogId, components = Catalog.components f, dataModel = Nothing } ]
+        |> Encode.list A2ui.encode
+        |> Encode.encode 0
+        |> Decode.decodeString (Decode.list A2ui.decoder)
+        |> Result.mapError Decode.errorToString
+        |> Result.andThen (A2ui.surface "events")
+        |> Result.andThen Catalog.fromSurface
+
+
+{-| `Array`'s `==` compares how the array was built as well as what it holds, so the posts are compared as a list.
+-}
+comparable : Catalog.Feed -> ( ( String, String, String ), List Catalog.Post )
+comparable f =
+    ( ( f.head, f.empty, f.end ), Array.toList f.posts )
+
+
+wire : Test
+wire =
+    describe "the catalog's components"
+        [ fuzz feedFuzzer "read back as the feed they were written from" <|
+            \f ->
+                printedAndRead f
+                    |> Result.map comparable
+                    |> Expect.equal (Ok (comparable f))
+        , test "the surface the column draws is the feed the agent built" <|
+            \_ ->
+                EventsFeed.surfaceOf [ car7 ] car7Timeline
+                    |> Result.map comparable
+                    |> Expect.equal (Ok (comparable (Agent.feed [ car7 ] car7Timeline)))
+        ]
+
+
+ms : Fuzzer Int
+ms =
+    Fuzz.intRange 0 100000000
+
+
+levelFuzzer : Fuzzer PerformanceLevel
+levelFuzzer =
+    Fuzz.oneOfValues [ Fastest, PersonalBest, Standard ]
+
+
+ratingFuzzer : Fuzzer Catalog.Rating
+ratingFuzzer =
+    Fuzz.maybe (Fuzz.map2 Performance.RatedTime ms levelFuzzer)
+
+
+segmentsFuzzer : Fuzzer Segments
+segmentsFuzzer =
+    Fuzz.oneOf
+        [ Fuzz.map3 (\s1 s2 s3 -> BySectors { s1 = s1, s2 = s2, s3 = s3 }) ratingFuzzer ratingFuzzer ratingFuzzer
+        , Fuzz.map ByMiniSectors (Fuzz.listOfLengthBetween 0 4 (Fuzz.map2 (\name value -> { name = name, value = value }) Fuzz.string ratingFuzzer))
+        ]
+
+
+nodeFuzzer : Int -> Fuzzer Node
+nodeFuzzer depth =
+    let
+        leaves =
+            [ Fuzz.map Text Fuzz.string
+            , Fuzz.map CarAvatar Fuzz.string
+            , Fuzz.map RaceControlAvatar (Fuzz.maybe (Fuzz.oneOfValues [ FullCourseYellow, SafetyCar, RedFlag, GreenFlag ]))
+            , Fuzz.map ClassMark Fuzz.string
+            , Fuzz.map2 (\time rating -> LapTime { time = time, rating = rating }) ms levelFuzzer
+            , Fuzz.map SegmentStrip segmentsFuzzer
+            ]
+    in
+    if depth <= 0 then
+        Fuzz.oneOf leaves
+
+    else
+        let
+            children =
+                Fuzz.listOfLengthBetween 0 3 (nodeFuzzer (depth - 1))
+        in
+        Fuzz.oneOf (leaves ++ [ Fuzz.map Row children, Fuzz.map Column children, Fuzz.map Line children ])
+
+
+postFuzzer : Fuzzer Catalog.Post
+postFuzzer =
+    Fuzz.map7 Catalog.Post Fuzz.string ms (nodeFuzzer 1) (nodeFuzzer 2) Fuzz.string (nodeFuzzer 3) Fuzz.string
+
+
+feedFuzzer : Fuzzer Catalog.Feed
+feedFuzzer =
+    Fuzz.map4 (\head empty end posts -> { head = head, empty = empty, end = end, posts = Array.fromList (List.sortBy .elapsed posts) })
+        Fuzz.string
+        Fuzz.string
+        Fuzz.string
+        (Fuzz.listOfLengthBetween 0 4 postFuzzer)
+
+
+
+-- THE AGENT'S SURFACE
 
 
 surface : Test
@@ -74,27 +183,27 @@ surface =
             \_ ->
                 feed
                     |> Result.map (.posts >> Array.get 2 >> Maybe.map (\p -> ( p.author, p.headline )))
-                    |> Expect.equal (Ok (Just ( "Race Control", Nothing )))
-        , test "the fastest lap keeps its segments as they were rated when it was set" <|
+                    |> Expect.equal (Ok (Just ( "Race Control", Text "Field" )))
+        , test "the fastest lap is the driver, the time, and the segments as they were rated when it was set" <|
             \_ ->
                 feed
-                    |> Result.map
-                        (.posts
-                            >> Array.get 2
-                            >> Maybe.andThen (.body >> .fastestLap)
-                            >> Maybe.map
-                                (\lap ->
-                                    ( lap.time
-                                    , case lap.segments of
-                                        BySectors sectors ->
-                                            List.map (Maybe.map .performance) (Sector.values sectors)
-
-                                        ByMiniSectors _ ->
-                                            []
-                                    )
+                    |> Result.map (.posts >> Array.get 2 >> Maybe.map .body)
+                    |> Expect.equal
+                        (Ok
+                            (Just
+                                (Column
+                                    [ Line [ Text "Class Fastest Lap · P.HANSON", Text " · ", LapTime { time = 188310, rating = Fastest } ]
+                                    , SegmentStrip
+                                        (BySectors
+                                            { s1 = Just { time = 40152, performance = Fastest }
+                                            , s2 = Just { time = 72811, performance = Fastest }
+                                            , s3 = Just { time = 75347, performance = Standard }
+                                            }
+                                        )
+                                    ]
                                 )
+                            )
                         )
-                    |> Expect.equal (Ok (Just ( Just 188310, [ Just Fastest, Just Fastest, Just Standard ] )))
         , test "the stamp is the moment and the lap" <|
             \_ ->
                 feed
@@ -105,7 +214,7 @@ surface =
                 feed
                     |> Result.map
                         (\f ->
-                            List.map (\ms -> Catalog.countUpTo (Instant.fromDuration ms) f)
+                            List.map (\t -> Catalog.countUpTo (Instant.fromDuration t) f)
                                 [ 0, 199103, 199104, 387414, 3620613 ]
                         )
                     |> Expect.equal (Ok [ 1, 1, 2, 3, 4 ])
@@ -183,26 +292,25 @@ withTheCar =
             \_ ->
                 first
                     |> Result.map (Maybe.map (\p -> ( p.avatar, p.headline, p.author )))
-                    |> Expect.equal (Ok (Just ( CarAvatar "7", Just "7", "Toyota Racing" )))
+                    |> Expect.equal (Ok (Just ( CarAvatar "7", Row [ Text "#7", ClassMark "7" ], "Toyota Racing" )))
         , test "a driver change names the two drivers off the car's laps" <|
             \_ ->
                 first
-                    |> Result.map (Maybe.map (.body >> .text))
-                    |> Expect.equal (Ok (Just "K.KOBAYASHI → M.CONWAY"))
+                    |> Result.map (Maybe.map .body)
+                    |> Expect.equal (Ok (Just (Text "K.KOBAYASHI → M.CONWAY")))
         , test "a segment that is the car's own best and not the field's reads as a personal best" <|
             \_ ->
                 feed
                     |> Result.map
                         (.posts
                             >> Array.get 1
-                            >> Maybe.andThen (.body >> .fastestLap)
                             >> Maybe.map
-                                (\lap ->
-                                    case lap.segments of
-                                        BySectors sectors ->
+                                (\p ->
+                                    case p.body of
+                                        Column [ _, SegmentStrip (BySectors sectors) ] ->
                                             List.map (Maybe.map .performance) (Sector.values sectors)
 
-                                        ByMiniSectors _ ->
+                                        _ ->
                                             []
                                 )
                         )
@@ -219,10 +327,14 @@ spellings =
                 |> Expect.equal (List.map Just [ FullCourseYellow, SafetyCar, RedFlag, GreenFlag ])
 
 
-{-| A hand-built surface of two posts at `first` and `second` race milliseconds.
+
+-- ANOTHER PRODUCER'S SURFACE
+
+
+{-| A surface as another producer could say it: one post template over the data model, every property bound, and `extra` added to its components.
 -}
-twoPosts : String -> Int -> Int -> Result String Catalog.Feed
-twoPosts catalogId first second =
+templated : String -> List ( String, Int ) -> List A2ui.Component -> Result String Catalog.Feed
+templated catalogId items extra =
     let
         component id name properties =
             { id = id, component = name, properties = Dict.fromList properties }
@@ -230,12 +342,12 @@ twoPosts catalogId first second =
         bound path =
             JObject (Dict.singleton "@path" (JString path))
 
-        item key elapsed =
-            JObject (Dict.fromList [ ( "key", JString key ), ( "elapsed", JNumber (toFloat elapsed) ), ( "text", JString "x" ) ])
+        item ( key, elapsed ) =
+            JObject (Dict.fromList [ ( "key", JString key ), ( "elapsed", JNumber (toFloat elapsed) ), ( "text", JString ("post " ++ key) ) ])
     in
-    [ CreateSurface { surfaceId = "events", catalogId = catalogId, components = [], dataModel = Nothing }
-    , UpdateComponents
+    [ CreateSurface
         { surfaceId = "events"
+        , catalogId = catalogId
         , components =
             [ component "root"
                 "Feed"
@@ -248,39 +360,63 @@ twoPosts catalogId first second =
                 "Post"
                 [ ( "key", bound "key" )
                 , ( "elapsed", bound "elapsed" )
-                , ( "avatar", JString "a" )
-                , ( "headline", JString "h" )
+                , ( "avatar", JString "avatar" )
+                , ( "headline", JString "headline" )
                 , ( "author", JString "RC" )
-                , ( "body", JString "b" )
+                , ( "body", JString "body" )
                 , ( "stamp", JString "" )
                 ]
-            , component "a" "Avatar" []
-            , component "h" "Headline" []
-            , component "b" "EventBody" [ ( "text", bound "text" ) ]
+            , component "avatar" "RaceControlAvatar" []
+            , component "headline" "Row" [ ( "children", JArray (Array.fromList [ JString "label" ]) ) ]
+            , component "label" "Text" [ ( "text", bound "text" ) ]
+            , component "body" "Text" [ ( "text", bound "text" ) ]
             ]
+                ++ extra
+        , dataModel = Just (JObject (Dict.singleton "posts" (JArray (Array.fromList (List.map item items)))))
         }
-    , UpdateDataModel { surfaceId = "events", path = "/posts", value = JArray (Array.fromList [ item "0" first, item "1" second ]) }
     ]
         |> A2ui.surface "events"
         |> Result.andThen Catalog.fromSurface
 
 
-refusals : Test
-refusals =
-    describe "what the catalog refuses"
-        [ test "a hand-built surface in order reads" <|
+producers : Test
+producers =
+    let
+        ring =
+            [ { id = "body", component = "Row", properties = Dict.singleton "children" (JArray (Array.fromList [ JString "body" ])) } ]
+
+        unknown =
+            [ { id = "body", component = "Marquee", properties = Dict.empty } ]
+    in
+    describe "a surface another producer says"
+        [ test "a template's bindings read each post's own item, down to the components it nests" <|
             \_ ->
-                twoPosts Catalog.catalogId 1 2
-                    |> Result.map (.posts >> Array.length)
-                    |> Expect.equal (Ok 2)
-        , test "posts out of the clock's order" <|
+                templated Catalog.catalogId [ ( "0", 1 ), ( "1", 2 ) ] []
+                    |> Result.map (.posts >> Array.toList >> List.map (\p -> ( p.key, p.headline, p.body )))
+                    |> Expect.equal
+                        (Ok
+                            [ ( "0", Row [ Text "post 0" ], Text "post 0" )
+                            , ( "1", Row [ Text "post 1" ], Text "post 1" )
+                            ]
+                        )
+        , test "posts out of the clock's order are refused" <|
             \_ ->
-                twoPosts Catalog.catalogId 2 1
+                templated Catalog.catalogId [ ( "0", 2 ), ( "1", 1 ) ] []
                     |> Result.toMaybe
                     |> Expect.equal Nothing
-        , test "another catalog's surface" <|
+        , test "another catalog's surface is refused" <|
             \_ ->
-                twoPosts "urn:another" 1 2
+                templated "urn:another" [ ( "0", 1 ) ] []
+                    |> Result.toMaybe
+                    |> Expect.equal Nothing
+        , test "a component the catalog has none of is refused" <|
+            \_ ->
+                templated Catalog.catalogId [ ( "0", 1 ) ] unknown
+                    |> Result.toMaybe
+                    |> Expect.equal Nothing
+        , test "components that name each other in a ring are refused, not followed for ever" <|
+            \_ ->
+                templated Catalog.catalogId [ ( "0", 1 ) ] ring
                     |> Result.toMaybe
                     |> Expect.equal Nothing
         ]

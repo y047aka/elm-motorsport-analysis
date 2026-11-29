@@ -1,33 +1,42 @@
 module EventsFeed.Catalog exposing
     ( catalogId, flagName, ratingName
-    , Feed, Post, Avatar(..), Body, FastestLap, Segments(..), Rating
-    , fromSurface, countUpTo
+    , Feed, Post, Node(..), Segments(..), Rating
+    , components, fromSurface, countUpTo
     )
 
-{-| The events column's A2UI catalog: the components a surface for it may hold, and the reading of one into what the column draws.
+{-| The events column's A2UI catalog: the components a surface for it may hold, written out of a `Feed` by `components` and read back into one by `fromSurface`.
+
+A post is a frame of three slots, and what fills a slot is a tree of the components below, so a post of a new kind is a new arrangement of them rather than a new component.
 
 | Component | Properties |
-| ----------- | ------------------------------------------------------------------------------------------------- |
-| `Feed` | `head`, `empty`, `end` (strings); `children` (Post ids or a template) |
-| `Post` | `key`, `author`, `stamp` (strings); `elapsed` (race milliseconds); `avatar`, `headline`, `body` (ids) |
-| `Avatar` | `carNumber`?, `flag`? (a timeline file's flag spelling) |
-| `Headline` | `carNumber`? |
-| `EventBody` | `text`; `fastestLap`? (`driver`, `time`?, and `miniSectors` or `sectors`: `[{name, time?, rating?}]`) |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `Feed` | `head`, `empty`, `end` (strings); `children` (`Post`s) |
+| `Post` | `key`, `author`, `stamp` (strings); `elapsed` (race milliseconds); `avatar`, `headline`, `body` (one component's id each) |
+| `Text` | `text` |
+| `Row` | `children` -- laid side by side, centred on one line |
+| `Column` | `children` -- stacked |
+| `Line` | `children` -- run together as one line of text |
+| `CarAvatar` | `carNumber` |
+| `RaceControlAvatar` | `flag`? (`flagName`'s spelling) |
+| `ClassMark` | `carNumber` |
+| `LapTime` | `time` (milliseconds), `rating` (`ratingName`'s spelling) |
+| `SegmentStrip` | `miniSectors` or `sectors`: `[{name, time?, rating?}]` |
 
-A car is named by its number and nothing more: its colours, class and team are the field's, looked up where the post is drawn.
+`children` is a list of ids or a template. A car is named by its number and nothing more: its colours, class and team are the field's, looked up where it is drawn.
+There is no property for a colour or a class name: how each component looks is the renderer's.
 
 The posts are revealed by the race clock against their `elapsed`, so a surface whose posts are out of that order is refused rather than revealed out of turn.
+A surface whose components nest deeper than `maxDepth` is refused too, which is what stops one whose components name each other in a ring.
 
 @docs catalogId, flagName, ratingName
-@docs Feed, Post, Avatar, Body, FastestLap, Segments, Rating
-@docs fromSurface, countUpTo
+@docs Feed, Post, Node, Segments, Rating
+@docs components, fromSurface, countUpTo
 
 -}
 
-import A2ui exposing (Component, Scope, Surface)
+import A2ui exposing (Component, Scope, Surface, Value(..))
 import Array exposing (Array)
 import Dict
-import Json.Decode as Decode exposing (Decoder)
 import Motorsport.Duration exposing (Duration)
 import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Instant as Instant exposing (Instant)
@@ -39,10 +48,10 @@ import Motorsport.Sector as Sector exposing (BySector)
 
 catalogId : String
 catalogId =
-    "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:1"
+    "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:2"
 
 
-{-| A flag as `Avatar.flag` spells it: the timeline file's spelling, which `Flag.fromString` reads back.
+{-| A flag as `RaceControlAvatar.flag` spells it: the timeline file's spelling, which `Flag.fromString` reads back.
 -}
 flagName : Flag -> String
 flagName flag =
@@ -60,7 +69,7 @@ flagName flag =
             "greenFlag"
 
 
-{-| A segment's rating as `EventBody.fastestLap` spells it.
+{-| A rating as `LapTime.rating` and a segment's `rating` spell it.
 -}
 ratingName : PerformanceLevel -> String
 ratingName level =
@@ -86,30 +95,24 @@ type alias Feed =
 type alias Post =
     { key : String
     , elapsed : Duration
-    , avatar : Avatar
-    , headline : Maybe CarNumber
+    , avatar : Node
+    , headline : Node
     , author : String
-    , body : Body
+    , body : Node
     , stamp : String
     }
 
 
-type Avatar
-    = CarAvatar CarNumber
+type Node
+    = Text String
+    | Row (List Node)
+    | Column (List Node)
+    | Line (List Node)
+    | CarAvatar CarNumber
     | RaceControlAvatar (Maybe Flag)
-
-
-type alias Body =
-    { text : String
-    , fastestLap : Maybe FastestLap
-    }
-
-
-type alias FastestLap =
-    { driver : String
-    , time : Maybe Duration
-    , segments : Segments
-    }
+    | ClassMark CarNumber
+    | LapTime { time : Duration, rating : PerformanceLevel }
+    | SegmentStrip Segments
 
 
 type alias Rating =
@@ -151,7 +154,133 @@ search clock all low high =
 
 
 
--- READING A SURFACE
+-- WRITING A FEED OUT
+
+
+{-| The feed as components, every property a literal. The ids are the components' places in the tree: `root`, its `n`th post `p<n>`, and a slot's components below the post's.
+-}
+components : Feed -> List Component
+components f =
+    let
+        postIds =
+            List.indexedMap (\i _ -> "p" ++ String.fromInt i) (Array.toList f.posts)
+    in
+    component "root"
+        "Feed"
+        [ ( "head", JString f.head )
+        , ( "empty", JString f.empty )
+        , ( "end", JString f.end )
+        , ( "children", idList postIds )
+        ]
+        :: List.concat (List.map2 postComponents postIds (Array.toList f.posts))
+
+
+postComponents : String -> Post -> List Component
+postComponents id p =
+    component id
+        "Post"
+        [ ( "key", JString p.key )
+        , ( "elapsed", int p.elapsed )
+        , ( "author", JString p.author )
+        , ( "stamp", JString p.stamp )
+        , ( "avatar", JString (id ++ ".avatar") )
+        , ( "headline", JString (id ++ ".headline") )
+        , ( "body", JString (id ++ ".body") )
+        ]
+        :: nodeComponents (id ++ ".avatar") p.avatar
+        ++ nodeComponents (id ++ ".headline") p.headline
+        ++ nodeComponents (id ++ ".body") p.body
+
+
+nodeComponents : String -> Node -> List Component
+nodeComponents id n =
+    let
+        leaf name properties =
+            [ component id name properties ]
+
+        container name nodes =
+            let
+                ids =
+                    List.indexedMap (\i _ -> id ++ "." ++ String.fromInt i) nodes
+            in
+            component id name [ ( "children", idList ids ) ]
+                :: List.concat (List.map2 nodeComponents ids nodes)
+    in
+    case n of
+        Text s ->
+            leaf "Text" [ ( "text", JString s ) ]
+
+        Row nodes ->
+            container "Row" nodes
+
+        Column nodes ->
+            container "Column" nodes
+
+        Line nodes ->
+            container "Line" nodes
+
+        CarAvatar carNumber ->
+            leaf "CarAvatar" [ ( "carNumber", JString carNumber ) ]
+
+        RaceControlAvatar flag ->
+            leaf "RaceControlAvatar" (present "flag" (Maybe.map (flagName >> JString) flag))
+
+        ClassMark carNumber ->
+            leaf "ClassMark" [ ( "carNumber", JString carNumber ) ]
+
+        LapTime t ->
+            leaf "LapTime" [ ( "time", int t.time ), ( "rating", JString (ratingName t.rating) ) ]
+
+        SegmentStrip (BySectors sectors) ->
+            leaf "SegmentStrip" [ ( "sectors", cells (List.map (Tuple.mapFirst Sector.toString) (Sector.toList sectors)) ) ]
+
+        SegmentStrip (ByMiniSectors miniSectors) ->
+            leaf "SegmentStrip" [ ( "miniSectors", cells (List.map (\entry -> ( entry.name, entry.value )) miniSectors) ) ]
+
+
+cells : List ( String, Rating ) -> Value
+cells =
+    List.map
+        (\( name, rating ) ->
+            JObject
+                (Dict.fromList
+                    (( "name", JString name )
+                        :: present "time" (Maybe.map (.time >> int) rating)
+                        ++ present "rating" (Maybe.map (.performance >> ratingName >> JString) rating)
+                    )
+                )
+        )
+        >> Array.fromList
+        >> JArray
+
+
+component : String -> String -> List ( String, Value ) -> Component
+component id name properties =
+    { id = id, component = name, properties = Dict.fromList properties }
+
+
+idList : List String -> Value
+idList =
+    List.map JString >> Array.fromList >> JArray
+
+
+int : Int -> Value
+int =
+    toFloat >> JNumber
+
+
+present : String -> Maybe Value -> List ( String, Value )
+present key =
+    Maybe.map (\value -> [ ( key, value ) ]) >> Maybe.withDefault []
+
+
+
+-- READING A SURFACE BACK
+
+
+maxDepth : Int
+maxDepth =
+    32
 
 
 fromSurface : Surface -> Result String Feed
@@ -160,7 +289,8 @@ fromSurface s =
         Err ("catalog " ++ s.catalogId ++ " is not " ++ catalogId)
 
     else
-        component s "root" "Feed"
+        named s "root"
+            |> Result.andThen (expect "Feed")
             |> Result.andThen (feed s)
             |> Result.andThen inOrder
 
@@ -168,10 +298,10 @@ fromSurface s =
 inOrder : Feed -> Result String Feed
 inOrder f =
     let
-        ordered ( previous, ok ) p =
+        ordered p ( previous, ok ) =
             ( p.elapsed, ok && previous <= p.elapsed )
     in
-    if Array.foldl (\p acc -> ordered acc p) ( 0, True ) f.posts |> Tuple.second then
+    if Array.foldl ordered ( 0, True ) f.posts |> Tuple.second then
         Ok f
 
     else
@@ -181,174 +311,253 @@ inOrder f =
 feed : Surface -> Component -> Result String Feed
 feed s c =
     Result.map4 Feed
-        (prop s A2ui.root c "head" Decode.string)
-        (prop s A2ui.root c "empty" Decode.string)
-        (prop s A2ui.root c "end" Decode.string)
-        (posts s c)
-
-
-posts : Surface -> Component -> Result String (Array Post)
-posts s c =
-    let
-        each id scopes =
-            scopes
-                |> List.map (\scope -> component s id "Post" |> Result.andThen (post s scope))
-                |> combine
-                |> Result.map Array.fromList
-    in
-    case A2ui.children c "children" of
-        Just (A2ui.Static ids) ->
-            ids
-                |> List.map (\id -> component s id "Post" |> Result.andThen (post s A2ui.root))
-                |> combine
-                |> Result.map Array.fromList
-
-        Just (A2ui.Template template) ->
-            each template.componentId (A2ui.items s A2ui.root template.path)
-
-        Nothing ->
-            Err "Feed has no children"
+        (string s A2ui.root c "head")
+        (string s A2ui.root c "empty")
+        (string s A2ui.root c "end")
+        (childrenOf s A2ui.root c
+            |> Result.andThen (List.map (\( scope, id ) -> named s id |> Result.andThen (expect "Post") |> Result.andThen (post s scope)) >> combine)
+            |> Result.map Array.fromList
+        )
 
 
 post : Surface -> Scope -> Component -> Result String Post
 post s scope c =
+    let
+        slot name =
+            case Dict.get name c.properties of
+                Just (JString id) ->
+                    node s maxDepth scope id
+
+                _ ->
+                    Err (c.id ++ "." ++ name ++ " names no component")
+    in
     Ok Post
-        |> andMap (prop s scope c "key" Decode.string)
-        |> andMap (prop s scope c "elapsed" Decode.int)
-        |> andMap (child s scope c "avatar" "Avatar" (avatar s))
-        |> andMap (child s scope c "headline" "Headline" (\sc h -> optional s sc h "carNumber" Decode.string))
-        |> andMap (prop s scope c "author" Decode.string)
-        |> andMap (child s scope c "body" "EventBody" (body s))
-        |> andMap (prop s scope c "stamp" Decode.string)
+        |> andMap (string s scope c "key")
+        |> andMap (int_ s scope c "elapsed")
+        |> andMap (slot "avatar")
+        |> andMap (slot "headline")
+        |> andMap (string s scope c "author")
+        |> andMap (slot "body")
+        |> andMap (string s scope c "stamp")
 
 
-avatar : Surface -> Scope -> Component -> Result String Avatar
-avatar s scope c =
-    Result.map2
-        (\carNumber flag ->
-            case carNumber of
-                Just number ->
-                    CarAvatar number
+node : Surface -> Int -> Scope -> String -> Result String Node
+node s depth scope id =
+    if depth <= 0 then
+        Err (id ++ " is nested deeper than " ++ String.fromInt maxDepth)
 
-                Nothing ->
-                    RaceControlAvatar flag
-        )
-        (optional s scope c "carNumber" Decode.string)
-        (optional s scope c "flag" flagDecoder)
+    else
+        named s id |> Result.andThen (nodeOf s depth scope)
 
 
-flagDecoder : Decoder Flag
-flagDecoder =
-    Decode.string
-        |> Decode.andThen
-            (\name ->
-                Flag.fromString name
-                    |> Maybe.map Decode.succeed
-                    |> Maybe.withDefault (Decode.fail ("no flag " ++ name))
-            )
+nodeOf : Surface -> Int -> Scope -> Component -> Result String Node
+nodeOf s depth scope c =
+    let
+        container tag =
+            childrenOf s scope c
+                |> Result.andThen (List.map (\( childScope, id ) -> node s (depth - 1) childScope id) >> combine)
+                |> Result.map tag
+    in
+    case c.component of
+        "Text" ->
+            Result.map Text (string s scope c "text")
+
+        "Row" ->
+            container Row
+
+        "Column" ->
+            container Column
+
+        "Line" ->
+            container Line
+
+        "CarAvatar" ->
+            Result.map CarAvatar (string s scope c "carNumber")
+
+        "RaceControlAvatar" ->
+            optional (expectString >> Result.andThen flagOf) s scope c "flag"
+                |> Result.map RaceControlAvatar
+
+        "ClassMark" ->
+            Result.map ClassMark (string s scope c "carNumber")
+
+        "LapTime" ->
+            Result.map2 (\time rating -> LapTime { time = time, rating = rating })
+                (int_ s scope c "time")
+                (required (expectString >> Result.andThen ratingOf) s scope c "rating")
+
+        "SegmentStrip" ->
+            segmentStrip s scope c
+
+        other ->
+            Err (c.id ++ " is a " ++ other ++ ", which the catalog has no component for")
 
 
-body : Surface -> Scope -> Component -> Result String Body
-body s scope c =
-    Result.map2 Body
-        (prop s scope c "text" Decode.string)
-        (optional s scope c "fastestLap" fastestLapDecoder)
+segmentStrip : Surface -> Scope -> Component -> Result String Node
+segmentStrip s scope c =
+    case ( A2ui.read s scope c "miniSectors", A2ui.read s scope c "sectors" ) of
+        ( Just miniSectors, Nothing ) ->
+            cellsOf miniSectors |> Result.map (ByMiniSectors >> SegmentStrip) |> Result.mapError (prefix c "miniSectors")
+
+        ( Nothing, Just sectors ) ->
+            cellsOf sectors |> Result.map (bySector >> BySectors >> SegmentStrip) |> Result.mapError (prefix c "sectors")
+
+        _ ->
+            Err (c.id ++ " holds neither miniSectors nor sectors, or both")
 
 
-fastestLapDecoder : Decoder FastestLap
-fastestLapDecoder =
-    Decode.map3 FastestLap
-        (Decode.field "driver" Decode.string)
-        (Decode.maybe (Decode.field "time" Decode.int))
-        (Decode.oneOf
-            [ Decode.field "miniSectors" (Decode.list segmentDecoder) |> Decode.map ByMiniSectors
-            , Decode.field "sectors" (Decode.list segmentDecoder) |> Decode.map (bySector >> BySectors)
-            ]
-        )
+cellsOf : Value -> Result String (List { name : String, value : Rating })
+cellsOf value =
+    case value of
+        JArray elements ->
+            Array.toList elements |> List.map cellOf |> combine
+
+        _ ->
+            Err "is not a list"
 
 
-segmentDecoder : Decoder { name : String, value : Rating }
-segmentDecoder =
-    Decode.map3 (\name time level -> { name = name, value = Maybe.map2 Performance.RatedTime time level })
-        (Decode.field "name" Decode.string)
-        (Decode.maybe (Decode.field "time" Decode.int))
-        (Decode.maybe (Decode.field "rating" levelDecoder))
+cellOf : Value -> Result String { name : String, value : Rating }
+cellOf value =
+    case value of
+        JObject fields ->
+            let
+                field name read =
+                    case Dict.get name fields of
+                        Nothing ->
+                            Ok Nothing
 
+                        Just JNull ->
+                            Ok Nothing
 
-levelDecoder : Decoder PerformanceLevel
-levelDecoder =
-    Decode.string
-        |> Decode.andThen
-            (\name ->
-                case List.filter (\level -> ratingName level == name) [ Fastest, PersonalBest, Standard ] of
-                    level :: _ ->
-                        Decode.succeed level
+                        Just v ->
+                            Result.map Just (read v)
+            in
+            Result.map3 (\name time level -> { name = name, value = Maybe.map2 Performance.RatedTime time level })
+                (Dict.get "name" fields |> Result.fromMaybe "a cell has no name" |> Result.andThen expectString)
+                (field "time" expectInt)
+                (field "rating" (expectString >> Result.andThen ratingOf))
 
-                    [] ->
-                        Decode.fail ("no rating " ++ name)
-            )
+        _ ->
+            Err "a cell is not an object"
 
 
 {-| A sector the list does not name has no rating, as a sector the feed gave no time for has none.
 -}
 bySector : List { name : String, value : Rating } -> BySector Rating
-bySector cells =
+bySector list =
     let
-        named =
-            Dict.fromList (List.map (\cell -> ( cell.name, cell.value )) cells)
+        byName =
+            Dict.fromList (List.map (\cell -> ( cell.name, cell.value )) list)
     in
-    Sector.initialize (\sector -> Dict.get (Sector.toString sector) named |> Maybe.andThen identity)
+    Sector.initialize (\sector -> Dict.get (Sector.toString sector) byName |> Maybe.andThen identity)
+
+
+flagOf : String -> Result String Flag
+flagOf name =
+    Flag.fromString name |> Result.fromMaybe ("no flag " ++ name)
+
+
+ratingOf : String -> Result String PerformanceLevel
+ratingOf name =
+    case List.filter (\level -> ratingName level == name) [ Fastest, PersonalBest, Standard ] of
+        level :: _ ->
+            Ok level
+
+        [] ->
+            Err ("no rating " ++ name)
 
 
 
 -- HELPERS
 
 
-component : Surface -> String -> String -> Result String Component
-component s id expected =
-    case Dict.get id s.components of
-        Just c ->
-            if c.component == expected then
-                Ok c
+named : Surface -> String -> Result String Component
+named s id =
+    Dict.get id s.components |> Result.fromMaybe ("no component " ++ id)
 
-            else
-                Err (id ++ " is a " ++ c.component ++ ", not a " ++ expected)
+
+expect : String -> Component -> Result String Component
+expect name c =
+    if c.component == name then
+        Ok c
+
+    else
+        Err (c.id ++ " is a " ++ c.component ++ ", not a " ++ name)
+
+
+{-| The components a container holds, each with the scope it is read in: its own for a list of ids, an item's for a template.
+-}
+childrenOf : Surface -> Scope -> Component -> Result String (List ( Scope, String ))
+childrenOf s scope c =
+    case A2ui.children c "children" of
+        Just (A2ui.Static ids) ->
+            Ok (List.map (Tuple.pair scope) ids)
+
+        Just (A2ui.Template template) ->
+            Ok (List.map (\item -> ( item, template.componentId )) (A2ui.items s scope template.path))
 
         Nothing ->
-            Err ("no component " ++ id)
+            Err (c.id ++ " has no children")
 
 
-child : Surface -> Scope -> Component -> String -> String -> (Scope -> Component -> Result String a) -> Result String a
-child s scope c name expected readChild =
-    case Dict.get name c.properties of
-        Just (A2ui.JString id) ->
-            component s id expected |> Result.andThen (readChild scope)
-
-        _ ->
-            Err (c.id ++ "." ++ name ++ " names no component")
+string : Surface -> Scope -> Component -> String -> Result String String
+string =
+    required expectString
 
 
-prop : Surface -> Scope -> Component -> String -> Decoder a -> Result String a
-prop s scope c name decoder =
-    optional s scope c name decoder
+int_ : Surface -> Scope -> Component -> String -> Result String Int
+int_ =
+    required expectInt
+
+
+required : (Value -> Result String a) -> Surface -> Scope -> Component -> String -> Result String a
+required read s scope c name =
+    optional read s scope c name
         |> Result.andThen (Result.fromMaybe (c.id ++ "." ++ name ++ " is missing"))
 
 
 {-| A property that is not there, or points at nothing, or is null, is `Nothing`; one that is there and of the wrong shape is an error.
 -}
-optional : Surface -> Scope -> Component -> String -> Decoder a -> Result String (Maybe a)
-optional s scope c name decoder =
+optional : (Value -> Result String a) -> Surface -> Scope -> Component -> String -> Result String (Maybe a)
+optional read s scope c name =
     case A2ui.read s scope c name of
         Nothing ->
             Ok Nothing
 
-        Just A2ui.JNull ->
+        Just JNull ->
             Ok Nothing
 
         Just value ->
-            Decode.decodeValue decoder (A2ui.encodeValue value)
-                |> Result.map Just
-                |> Result.mapError (\e -> c.id ++ "." ++ name ++ ": " ++ Decode.errorToString e)
+            read value |> Result.map Just |> Result.mapError (prefix c name)
+
+
+expectString : Value -> Result String String
+expectString value =
+    case value of
+        JString s ->
+            Ok s
+
+        _ ->
+            Err "is not a string"
+
+
+expectInt : Value -> Result String Int
+expectInt value =
+    case value of
+        JNumber n ->
+            if toFloat (round n) == n then
+                Ok (round n)
+
+            else
+                Err "is not a whole number"
+
+        _ ->
+            Err "is not a number"
+
+
+prefix : Component -> String -> String -> String
+prefix c name problem =
+    c.id ++ "." ++ name ++ " " ++ problem
 
 
 andMap : Result String a -> Result String (a -> b) -> Result String b
