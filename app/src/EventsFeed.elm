@@ -7,6 +7,7 @@ module EventsFeed exposing (Surface(..), surfaceId, fromJsonl)
 -}
 
 import A2ui
+import A2ui.Decode
 import EventsFeed.Catalog as Catalog
 import Internal.Jsonl as Jsonl
 
@@ -30,6 +31,6 @@ surfaceId =
 -}
 fromJsonl : String -> Result String Catalog.Feed
 fromJsonl body =
-    Jsonl.decode A2ui.decoder body
+    Jsonl.decode A2ui.Decode.decoder body
         |> Result.andThen (A2ui.surface surfaceId)
         |> Result.andThen Catalog.fromSurface

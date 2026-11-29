@@ -1,5 +1,5 @@
 module A2ui exposing
-    ( Message(..), Component, decoder
+    ( Message(..), Component
     , Value(..)
     , Surface, surface
     , children
@@ -10,9 +10,9 @@ module A2ui exposing
 Nothing here is the sport's, and nothing here draws: which components exist and what they look like is a catalog's.
 
 What is read is what the backend's `Round.EventsFeed` writes, and every property it writes is a literal.
-A data model, a `@path` binding, a template, an `@call` and `deleteSurface` are not read, and a surface that uses one is refused rather than read as if it did not: `updateDataModel`, `deleteSurface` and a `createSurface` carrying a `dataModel` fail to decode, and a binding or a template reads as the literal object it is, which no catalog property takes.
+A data model, a `@path` binding, a template, an `@call` and `deleteSurface` are not read, and a surface that uses one is refused rather than read as if it did not: the messages that carry them fail in `A2ui.Decode`, and a binding or a template reads as the literal object it is, which no catalog property takes.
 
-@docs Message, Component, decoder
+@docs Message, Component
 @docs Value
 @docs Surface, surface
 @docs children
@@ -21,7 +21,6 @@ A data model, a `@path` binding, a template, an `@call` and `deleteSurface` are 
 
 import Array exposing (Array)
 import Dict exposing (Dict)
-import Json.Decode as Decode exposing (Decoder)
 
 
 {-| `CreateSurface` can carry the surface's first components, which v1.0 lets one message do.
@@ -47,99 +46,6 @@ type Value
     | JString String
     | JArray (Array Value)
     | JObject (Dict String Value)
-
-
-
--- THE WIRE
-
-
-version : String
-version =
-    "1.0"
-
-
-{-| A message of another version, carrying no message this module reads, or carrying more than one, fails rather than being skipped: a surface built without it would be a different surface.
-
-`catalogId` is optional in v1.0; a surface created without one reads as `""`, which no catalog here answers to.
-
--}
-decoder : Decoder Message
-decoder =
-    Decode.map2 Tuple.pair
-        (Decode.field "version" Decode.string)
-        (Decode.keyValuePairs Decode.value |> Decode.map List.length)
-        |> Decode.andThen
-            (\( v, keys ) ->
-                if v /= version then
-                    Decode.fail ("A2UI version " ++ v ++ " is not " ++ version)
-
-                else if keys /= 2 then
-                    Decode.fail "a message carries exactly one of createSurface and updateComponents"
-
-                else
-                    Decode.oneOf
-                        [ Decode.field "createSurface" createSurfaceDecoder
-                        , Decode.field "updateComponents" <|
-                            Decode.map2 (\s cs -> UpdateComponents { surfaceId = s, components = cs })
-                                (Decode.field "surfaceId" Decode.string)
-                                (Decode.field "components" (Decode.list componentDecoder))
-                        , Decode.fail "the message is neither createSurface nor updateComponents"
-                        ]
-            )
-
-
-createSurfaceDecoder : Decoder Message
-createSurfaceDecoder =
-    optionalField "dataModel" Decode.value
-        |> Decode.andThen
-            (\dataModel ->
-                case dataModel of
-                    Just _ ->
-                        Decode.fail "createSurface carries a data model, which this app reads none of"
-
-                    Nothing ->
-                        Decode.map3 (\s c cs -> CreateSurface { surfaceId = s, catalogId = c, components = cs })
-                            (Decode.field "surfaceId" Decode.string)
-                            (optionalField "catalogId" Decode.string |> Decode.map (Maybe.withDefault ""))
-                            (optionalField "components" (Decode.list componentDecoder) |> Decode.map (Maybe.withDefault []))
-            )
-
-
-{-| A field that may be absent; one that is there and of the wrong shape fails, where `Decode.maybe` would read it as absent.
--}
-optionalField : String -> Decoder a -> Decoder (Maybe a)
-optionalField name fieldDecoder =
-    Decode.keyValuePairs Decode.value
-        |> Decode.andThen
-            (\fields ->
-                if List.any (Tuple.first >> (==) name) fields then
-                    Decode.field name fieldDecoder |> Decode.map Just
-
-                else
-                    Decode.succeed Nothing
-            )
-
-
-componentDecoder : Decoder Component
-componentDecoder =
-    Decode.map3 Component
-        (Decode.field "id" Decode.string)
-        (Decode.field "component" Decode.string)
-        (Decode.dict valueDecoder
-            |> Decode.map (Dict.remove "id" >> Dict.remove "component")
-        )
-
-
-valueDecoder : Decoder Value
-valueDecoder =
-    Decode.oneOf
-        [ Decode.null JNull
-        , Decode.map JBool Decode.bool
-        , Decode.map JNumber Decode.float
-        , Decode.map JString Decode.string
-        , Decode.map JArray (Decode.array (Decode.lazy (\_ -> valueDecoder)))
-        , Decode.map JObject (Decode.dict (Decode.lazy (\_ -> valueDecoder)))
-        ]
 
 
 
