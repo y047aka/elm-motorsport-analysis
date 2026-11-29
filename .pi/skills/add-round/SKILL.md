@@ -1,11 +1,11 @@
 ---
 name: add-round
-description: "Add a race round's data end to end from a timing CSV and a few clues: file the CSV, register the round in the calendar and events, load and export it through the CLI, check the rows against the hand-written tables, and verify what the app draws. Use when asked to add, import, load, or a new race/round to the app, or when someone hands over a timing CSV for a round."
+description: "Add a race round's data end to end from a timing CSV and a few clues: file the CSV, register the round in the calendar, load and export it through the CLI, check the rows against the hand-written tables, and verify what the app draws. Use when asked to add, import, load, or a new race/round to the app, or when someone hands over a timing CSV for a round."
 ---
 
 # Add a round
 
-A round is a CSV, four hand-written lines saying it exists, and two stages of a CLI that moves it through SQLite into served files.
+A round is a CSV, one entry in the calendar file saying it exists, and two stages of a CLI that moves it through SQLite into served files.
 `AGENTS.md` and `backend/README.md` say what each part *is*; this says what to run and edit, in order, and what catches you when you skip a step.
 
 The reader's clues are the CSV and its story: the season year, the race's name, its date, and which circuit it was run at.
@@ -85,7 +85,7 @@ If a change grew the summary with a key the drawing chooses by, re-export the ke
 
 - **The load rebuilds every table off the CSV, and the timeline is counted at load, not at export** — `AGENTS.md` holds the hazard whole: a row corrected in SQL reaches the next export's summary and laps, the timeline not at all, and the next load takes the correction away. Correct `timeline_events` beside `laps`.
 - **`--export-only` narrows the writing stage alone** and is repeated for more than one round; a name no calendar entry answers to fails the run *before* anything is written.
-- **The calendar is knowledge, not data**: no column of the feed carries the year, and `seasons()` is written down on purpose. Guessing a season from timestamps fabricates a fact the app will draw as history.
+- **The calendar is knowledge, not data**: no column of the feed carries the year, and `seasons` is written down on purpose. Guessing a season from timestamps fabricates a fact the app will draw as history.
 - **The stem must match the circuit's word.** A second round at a drawn circuit gives it one name and one drawing; a new stem quietly names a new circuit no enum, config, or geometry answers to.
 - **An empty feed cell for a lap the publisher did not record is `0.000`**, and the index reads it as unrecorded — do not "fix" those to nulls or blanks.
 - Nothing needs `.#tauri-build` for this; that command is the only one that writes every round on the calendar, for a bundle.
