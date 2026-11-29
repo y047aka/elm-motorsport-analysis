@@ -47,7 +47,8 @@ import Task exposing (Task)
 so a half-loaded one cannot be read as a loaded one.
 -}
 type alias Model =
-    { calendar : Catalogue
+    { series : String
+    , calendar : Catalogue
     , carImages : Maybe CarImages
     , drawings : Dict.Dict String Drawing
     , round : Round
@@ -161,11 +162,12 @@ type alias LoadedRound =
     }
 
 
-{-| The calendar and the car images are asked for here rather than by the pages that read them: they are the same files whichever route the app opened on, and a round reached by its URL still draws on both.
+{-| The calendar and the car images are asked for here rather than by the pages that read them: a round reached by its URL still draws on both.
 -}
-init : flags -> ( Model, Effect Msg )
-init _ =
-    ( { calendar = Arriving
+init : String -> ( Model, Effect Msg )
+init series =
+    ( { series = series
+      , calendar = Arriving
       , carImages = Nothing
       , drawings = Dict.empty
       , round = NoRound
@@ -173,7 +175,7 @@ init _ =
     , Effect.sendCmd <|
         Cmd.batch
             [ Http.get
-                { url = "/api/wec/index.json"
+                { url = "/api/" ++ series ++ "/index.json"
                 , expect = Http.expectJson CalendarLoaded Calendar.decoder
                 }
             , Http.get

@@ -9,7 +9,7 @@ SQLite → HTTP or a JSON export → Elm visualization.
 - **`/package`** — reusable Elm library (motorsport domain models), reached
   through `elm.json`.
 - **`/backend`** — Flix: the CLI that moves CSV through SQLite into JSON/JSONL, and the server that answers `/api` out of the same rows. Read `backend/README.md` before changing anything here.
-- **`/data`** — the timing CSV, `data/wec/<season>/<id>.csv`, read by the CLI, and the manufacturer table, `data/wec/manufacturers.json`, which `app/codegen` compiles into the app. It sits outside `/app` because the build copies all of `app/static` into the bundle.
+- **`/data`** — the timing CSVs and the calendar, `data/wec/<season>/<id>.csv` and `data/wec/calendar.json`, read by the CLI, and the manufacturer table, `data/wec/manufacturers.json`, which `app/codegen` compiles into the app. It sits outside `/app` because the build copies all of `app/static` into the bundle.
 
 There is no manifest at the repository root; the flake is what ties the parts
 together.
@@ -74,7 +74,7 @@ They are not registered with Claude Code's `Skill` tool: read the file and follo
 
 **The served geometry and circuit maps are not committed**: `app/static/geometry/*.geojson` and `app/static/circuit-maps/*.json` are copied into the working tree by the commands that read them, from the pinned `circuit-maps-3d` input. A bump of the pin that moves a geometry moves every tracker VRT baseline with it.
 
-**A checkout holds the CSV, the calendar and two rounds' files**: 2025's Le Mans and Circuit of the Americas, so the VRT and a dev server work with nothing run first.
+**A checkout holds the CSV, the calendar file and two rounds' files**: 2025's Le Mans and Circuit of the Americas, so the VRT and a dev server work with nothing run first.
 Every other round's files are ignored rather than committed; `.#tauri-build` is the one command that writes them all.
 A round left unwritten is quiet: the dev server answers `/api` for it with a 502, and a Tauri bundle hands back its own `index.html`, which then fails to decode.
 A kept file is an export like any other, so a summary that grows a key the drawing is chosen by has to be written out again over the kept rounds: `track.circuit` missing reads as a circuit with no drawing.
