@@ -104,18 +104,19 @@ pub mod Motorsport.TestCalendarFile {
         Assert.assertTrue(failsWith("{\"series\": 2025, \"seasons\": []}", "series"));
         Assert.assertTrue(failsWith("not JSON at all", "not JSON"))
 
-    /// Newest first is the whole of what makes a season the latest, so the order
-    /// the file lists them in is kept rather than sorted.
+    /// Newest first is the whole of what makes a season the latest, so the read
+    /// must keep the order the file lists them in rather than sort -- and the
+    /// order it is handed here is the one nothing would sort into.
     @Test
     def testTheSeasonsKeepTheOrderTheFileListsThemIn(): Unit \ Assert =
-        let fuji = round("fuji_6h", "2026-09-27", "6 Hours of Fuji", "fuji");
+        let fuji = round("fuji_6h", "2024-09-15", "6 Hours of Fuji", "fuji");
         let two = "{\"series\": \"wec\", \"seasons\": ["
-            + "{\"season\": 2026, \"rounds\": [${fuji}]}, "
+            + "{\"season\": 2024, \"rounds\": [${fuji}]}, "
             + "{\"season\": 2025, \"rounds\": [${spa()}]}]}";
         match CalendarFile.parse(two) {
             case Err(_) => Assert.assertTrue(false)
             case Ok(calendar) =>
-                Assert.assertTrue(List.map(s -> s#season, calendar#seasons) == 2026 :: 2025 :: Nil)
+                Assert.assertTrue(List.map(s -> s#season, calendar#seasons) == 2024 :: 2025 :: Nil)
         }
 
     /// A calendar is read before a run does anything else, and the file it reads

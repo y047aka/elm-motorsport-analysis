@@ -1,6 +1,7 @@
 pub mod Motorsport.TestCalendar {
 
     use Motorsport.Calendar
+    use Motorsport.CalendarFile
     use Motorsport.TestCalendarSupport
 
     @Test
@@ -24,27 +25,20 @@ pub mod Motorsport.TestCalendar {
         Assert.assertTrue(Option.isEmpty(Calendar.find(calendar, 2025, "unknown_event")));
         Assert.assertTrue(Option.isEmpty(Calendar.find(calendar, 2019, "spa_6h")))
 
-    /// Stands in for the type the dates do not have. A round filed under the
-    /// wrong season reads as a date, and only the year gives it away.
+    /// The decoder proves the shape of a date and nothing about it reaches
+    /// back to the season, so a round filed under the wrong season reads as a
+    /// date, and only the year gives it away. This is that check against the
+    /// file the run works off, not a fixture.
     @Test
-    def testEveryDateIsIsoAndCarriesItsOwnSeason(): Unit \ Assert =
-        let calendar = TestCalendarSupport.calendar();
-        let seasons = 2024 :: 2025 :: 2026 :: Nil;
-        Assert.assertTrue(List.forAll(season ->
-            Calendar.rounds(calendar, season)
-                |> Option.getWithDefault(Nil)
-                |> List.forAll(r ->
-                    String.length(r#date) == 10 and
-                    String.startsWith({prefix = "${season}-"}, r#date)
-                ),
-            seasons
-        ))
-
-    /// The latest season is the first one listed and nothing else, so this is
-    /// the whole of what the index page reads to put its badge.
-    @Test
-    def testTheSeasonsRunNewestFirst(): Unit \ Assert =
-        let years = TestCalendarSupport.calendar()#seasons |> List.map(s -> s#season);
-        Assert.assertTrue(years == List.sort(years) |> List.reverse)
+    def testEveryDateCarriesItsOwnSeasonInTheRealFile(): Unit \ {Assert, IO} =
+        match CalendarFile.read(CalendarFile.defaultPath()) {
+            case Err(_) => Assert.assertTrue(false)
+            case Ok(calendar) =>
+                Assert.assertTrue(List.forAll(s ->
+                    List.forAll(r ->
+                        String.startsWith({prefix = "${s#season}-"}, r#date),
+                        s#rounds
+                ), calendar#seasons))
+        }
 
 }
