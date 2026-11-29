@@ -50,7 +50,42 @@ pub mod Motorsport.TestCalendarFile {
     @Test
     def testACircuitNoSpellingKnowsFailsTheRead(): Unit \ Assert =
         Assert.assertTrue(failsWith(file(round("sepang_6h", "2025-05-10", "6 Hours of Sepang", "sepang")), "circuit"));
-        Assert.assertTrue(failsWith(file(round("sepang_6h", "2025-05-10", "6 Hours of Sepang", "Spa")), "circuit"))
+        Assert.assertTrue(failsWith(file(round("sepang_6h", "2025-05-10", "6 Hours of Sepang", "Spa")), "circuit"));
+        Assert.assertTrue(failsWith(file("{\"id\": \"spa_6h\", \"date\": \"2025-05-10\", \"name\": \"6 Hours of Spa\", \"circuit\": 2025}"), "circuit"))
+
+    /// The two lists the file is made of must each hold something: a season
+    /// without rounds is a card linking to no file, and a calendar without
+    /// seasons is a run that converts nothing.
+    @Test
+    def testAnEmptyListFailsTheRead(): Unit \ Assert =
+        Assert.assertTrue(failsWith("{\"series\": \"wec\", \"seasons\": []}", "seasons"));
+        Assert.assertTrue(failsWith("{\"series\": \"wec\"}", "seasons: missing"));
+        Assert.assertTrue(failsWith("{\"series\": \"wec\", \"seasons\": {}}", "seasons: not an array"));
+        Assert.assertTrue(failsWith("{\"series\": \"wec\", \"seasons\": [{\"season\": 2025, \"rounds\": []}]}", "rounds"))
+
+    /// The year arrives as a JSON number, and one written as a string, a
+    /// fraction, or zero is refused at the read rather than at the first file
+    /// name built off it.
+    @Test
+    def testASeasonNumberedOtherwiseFailsTheRead(): Unit \ Assert =
+        Assert.assertTrue(failsWith("{\"series\": \"wec\", \"seasons\": [{\"season\": \"2025\", \"rounds\": []}]}", "season: not a number"));
+        Assert.assertTrue(failsWith("{\"series\": \"wec\", \"seasons\": [{\"season\": 2025.5, \"rounds\": []}]}", "is not a year"));
+        Assert.assertTrue(failsWith("{\"series\": \"wec\", \"seasons\": [{\"season\": 0, \"rounds\": []}]}", "is not a year"))
+
+    /// The id is the file name: a round without one would be written as
+    /// `/static/wec/2025/.json`.
+    @Test
+    def testARoundWithoutAnIdFailsTheRead(): Unit \ Assert =
+        let noId = "{\"series\": \"wec\", \"seasons\": [{\"season\": 2025, \"rounds\": [{\"date\": \"2025-05-10\", \"name\": \"6 Hours of Spa\", \"circuit\": \"spa\"}]}]}";
+        Assert.assertTrue(failsWith(noId, "id"));
+        Assert.assertTrue(failsWith(file(round("", "2025-05-10", "6 Hours of Spa", "spa")), "id"))
+
+    /// A year listed twice is two worklists for one season: the run would
+    /// convert it once and index it twice.
+    @Test
+    def testAYearListedTwiceFailsTheRead(): Unit \ Assert =
+        let season = "{\"season\": 2025, \"rounds\": [${spa()}]}";
+        Assert.assertTrue(failsWith("{\"series\": \"wec\", \"seasons\": [${season}, ${season}]}", "twice"))
 
     @Test
     def testARoundWithoutANameFailsTheRead(): Unit \ Assert =
