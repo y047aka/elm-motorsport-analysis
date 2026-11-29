@@ -1,4 +1,6 @@
-/// What `Round.TimelineFeed` writes, held to the catalog it is written for: `data/a2ui/timeline.catalog.json`, with the A2UI `common_types.json` beside it.
+/// What `Round.TimelineFeed` writes, held to the catalog it is written for: `data/a2ui/timeline.catalog.json`.
+///
+/// The catalog names the A2UI `common_types.json` for a component's id and its children, as the spec requires; those references are resolved against `commonTypes`, the three of them the catalog names.
 ///
 /// The check is the JSON Schema the catalog uses and no more -- `$ref`, `type`, `const`, `enum`, `properties`, `required`, `additionalProperties`, `items`, `minimum`, `dependentRequired`, `oneOf`, `allOf` and `not` -- and refuses a schema keyword it does not know, so the catalog cannot grow past what is checked without a test failing.
 /// A component is checked as the A2UI envelope checks one: against the catalog's schema for it, with no property beside `id` that the schema does not declare.
@@ -29,7 +31,25 @@ pub mod Round.TestTimelineCatalog {
         }
 
     def schemas(): Schemas \ IO =
-        { catalog = readJson("../data/a2ui/timeline.catalog.json"), common = readJson("../data/a2ui/common_types.json") }
+        { catalog = readJson("../data/a2ui/timeline.catalog.json"), common = commonTypes() }
+
+    /// A component id is a string, a child is one id, and a list of children is a list of ids or a template over the data model.
+    def commonTypes(): Json =
+        let text = List.join("", (
+            "{ \"$defs\": {" ::
+            "  \"ComponentId\": { \"type\": \"string\" }," ::
+            "  \"Child\": { \"$ref\": \"#/$defs/ComponentId\" }," ::
+            "  \"ChildList\": { \"oneOf\": [" ::
+            "    { \"type\": \"array\", \"items\": { \"$ref\": \"#/$defs/ComponentId\" } }," ::
+            "    { \"type\": \"object\"," ::
+            "      \"properties\": { \"componentId\": { \"$ref\": \"#/$defs/ComponentId\" }, \"path\": { \"type\": \"string\" } }," ::
+            "      \"required\": [\"componentId\", \"path\"], \"additionalProperties\": false }" ::
+            "  ] }" ::
+            "} }" :: Nil));
+        match Util.Json.parse(text) {
+            case Ok(json) => json
+            case Err(e)   => bug!("commonTypes: ${e}")
+        }
 
     def field(name: String, json: Json): Option[Json] =
         match json {
