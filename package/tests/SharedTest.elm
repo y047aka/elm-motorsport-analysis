@@ -99,6 +99,7 @@ summaryJson =
                 ]
             }
         , "flagChanges": [ { "elapsed": "1:00.000", "flag": "safetyCar" } ]
+        , "announcements": [ { "carNumber": "7", "lap": 1, "announcement": "retired" } ]
         }
     }
     """
@@ -106,7 +107,7 @@ summaryJson =
 
 lapsJsonl : String
 lapsJsonl =
-    """{ "carNumber": "7", "lapNumber": 1, "position": 0, "driverName": "KOBAYASHI", "lap": { "time": "1:53.000", "improvement": 0 }, "sectors": { "s1": { "time": "30.000", "improvement": 0 }, "s2": { "time": "45.000", "improvement": 0 }, "s3": { "time": "38.000", "improvement": 0 } }, "elapsed": "1:53.000", "crossingFinishLineInPit": "", "pitTime": "", "flagAtFl": "GF", "announced": ["retired"] }
+    """{ "carNumber": "7", "lapNumber": 1, "position": 0, "driverName": "KOBAYASHI", "lap": { "time": "1:53.000", "improvement": 0 }, "sectors": { "s1": { "time": "30.000", "improvement": 0 }, "s2": { "time": "45.000", "improvement": 0 }, "s3": { "time": "38.000", "improvement": 0 } }, "elapsed": "1:53.000", "crossingFinishLineInPit": "", "pitTime": "", "flagAtFl": "GF" }
 """
 
 
@@ -380,6 +381,7 @@ summaryWithTrack track =
             , "miniSectors": []
             }
         , "flagChanges": [ { "elapsed": "1:00.000", "flag": "safetyCar" } ]
+        , "announcements": []
         }
     }
     """
@@ -390,8 +392,16 @@ suite =
     describe "Shared"
         [ test "the fixtures decode" <|
             \_ ->
-                ( summary /= Nothing, List.map .announced laps, Result.map (.posts >> Array.length) (TimelineFeed.fromMessages timeline) )
-                    |> Expect.equal ( True, [ [ Retired ] ], Ok 2 )
+                ( Maybe.map (.announcements >> List.map .announcement) summary, List.length laps, Result.map (.posts >> Array.length) (TimelineFeed.fromMessages timeline) )
+                    |> Expect.equal ( Just [ Retired ], 1, Ok 2 )
+        , test "puts what the summary announced of a car on the lap of its own it fell on" <|
+            \_ ->
+                loadingSpa
+                    |> deliverSummary spa
+                    |> deliverLaps spa
+                    |> Shared.loadedRound
+                    |> Maybe.map (.replay >> .race >> .cars >> List.concatMap (.laps >> List.map (\lap -> ( lap.lap, lap.announced ))))
+                    |> Expect.equal (Just [ ( 1, [ Retired ] ) ])
         , test "puts on a car the livery it carried at the round being read" <|
             \_ ->
                 ( liveryAt "spa_6h", liveryAt "le_mans_24h" )

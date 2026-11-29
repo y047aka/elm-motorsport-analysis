@@ -46,7 +46,8 @@ pub mod Round.TestRender {
         TestSupport.onRound(leMans(), laps, () ->
             Render.renderSummary(
                 Summary.read(leMans(), Drivers.read(leMans())),
-                Index.read(leMans(), Drivers.read(leMans()))
+                Index.read(leMans(), Drivers.read(leMans())),
+                Timeline.read(leMans())
             ))
 
     /// Read back rather than rendered from the laps in hand: a lap's place in
@@ -54,7 +55,7 @@ pub mod Round.TestRender {
     /// thing that has one.
     def jsonlOf(laps: List[RawLap]): String \ IO =
         TestSupport.onRound(leMans(), laps, () ->
-            Render.renderJsonl(Laps.read(leMans(), Drivers.read(leMans())), Timeline.read(leMans())))
+            Render.renderJsonl(Laps.read(leMans(), Drivers.read(leMans()))))
 
     @Test
     def testRenderSummaryRendersTheRoundsSummary(): Unit \ {Assert, IO} =
@@ -87,27 +88,24 @@ pub mod Round.TestRender {
         Assert.assertTrue(String.contains({substr = "\"entries\": []"}, json));
         Assert.assertTrue(String.contains({substr = "\"lapCompletions\": []"}, json))
 
-    def lapLine(carNumber: String, lapNumber: Int32, jsonl: String): String =
-        jsonl
-            |> String.splitOn({substr = "\n"})
-            |> List.find(l ->
-                String.contains({substr = "\"carNumber\": \"${carNumber}\""}, l) and
-                String.contains({substr = "\"lapNumber\": ${lapNumber},"}, l))
-            |> Option.getWithDefault("")
+    /// The value of every `"announcement"` key, in the order the document holds them.
+    def announcementsIn(json: String): List[String] =
+        String.splitOn({substr = "\"announcement\": \""}, json)
+            |> List.drop(1)
+            |> List.map(rest -> String.takeWhile(c -> c != '"', rest))
 
-    /// Car 12 changed driver on its first lap and set the class's first fastest lap on its second, which was its last.
+    /// Car 7 took the flag on its one lap; car 12 changed driver on its first, and set the class's first fastest lap and took the flag on its second.
     @Test
-    def aLapCarriesWhatWasAnnouncedOnIt(): Unit \ {Assert, IO} =
-        let jsonl = jsonlOf(sampleRawLaps());
-        Assert.assertTrue(String.contains({substr = "\"announced\": [\"driverChange\"] }"}, lapLine("12", 1, jsonl)));
-        Assert.assertTrue(String.contains({substr = "\"announced\": [\"fastestLap\", \"finished\"] }"}, lapLine("12", 2, jsonl)))
+    def theSummaryCarriesWhatWasAnnouncedOfEachCar(): Unit \ {Assert, IO} =
+        let json = summaryOf(sampleRawLaps());
+        Assert.assertTrue(String.contains({substr = "\"announcements\""}, json));
+        Assert.assertTrue(announcementsIn(json) == "finished" :: "driverChange" :: "fastestLap" :: "finished" :: Nil)
 
-    /// The field's own events fall on no lap, and a lap nothing was announced on carries no `announced` at all.
+    /// The race's own start falls on no car's lap, so it is no announcement, and the laps carry none.
     @Test
-    def aLapNothingWasAnnouncedOnCarriesNoEvents(): Unit \ {Assert, IO} =
-        let jsonl = jsonlOf(sampleRawLaps());
-        Assert.assertTrue(not String.contains({substr = "raceStart"}, jsonl));
-        Assert.assertTrue(List.length(String.splitOn({substr = "\"announced\""}, jsonl)) - 1 == 3)
+    def theStartIsNoAnnouncementAndNoLapCarriesOne(): Unit \ {Assert, IO} =
+        Assert.assertTrue(not String.contains({substr = "raceStart"}, summaryOf(sampleRawLaps())));
+        Assert.assertTrue(not String.contains({substr = "announced"}, jsonlOf(sampleRawLaps())))
 
     @Test
     def testRenderJsonlRendersEveryLap(): Unit \ {Assert, IO} =

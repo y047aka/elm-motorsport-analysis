@@ -2,6 +2,7 @@ module Data.Wec.Laps exposing
     ( RawLap, RawMiniSector
     , fromJsonl
     , attach
+    , Announced, announcedDecoder, announce
     )
 
 {-|
@@ -9,6 +10,7 @@ module Data.Wec.Laps exposing
 @docs RawLap, RawMiniSector
 @docs fromJsonl
 @docs attach
+@docs Announced, announcedDecoder, announce
 
 -}
 
@@ -40,7 +42,6 @@ type alias RawLap =
     , crossingFinishLineInPit : Bool
     , pitTime : Maybe Duration
     , flagAtFl : Lap.Flag
-    , announced : List Announcement
     }
 
 
@@ -79,20 +80,6 @@ rawLapDecoder =
         |> required "crossingFinishLineInPit" flagDecoder
         |> required "pitTime" optionalDurationDecoder
         |> required "flagAtFl" flagAtFlDecoder
-        |> optional "announced" (Decode.list announcementDecoder) []
-
-
-{-| A name this app has no announcement for fails the round: a car's `retired` read as nothing would be a car that never stopped running.
--}
-announcementDecoder : Decoder Announcement
-announcementDecoder =
-    string
-        |> Decode.andThen
-            (\name ->
-                Announcement.fromString name
-                    |> Maybe.map Decode.succeed
-                    |> Maybe.withDefault (Decode.fail ("no announcement " ++ name))
-            )
 
 
 {-| `crossingFinishLineInPit` is `B` where the lap finished in the pit lane and
@@ -331,7 +318,7 @@ accumulate miniSectorNames raw ( bests, acc ) =
             , elapsed = raw.elapsed
             , crossing = crossingOf raw
             , flag = raw.flagAtFl
-            , announced = raw.announced
+            , announced = []
             , miniSectors =
                 miniSectors
                     |> Maybe.map
@@ -382,3 +369,60 @@ crossingOf raw =
 
         ( True, Just stop ) ->
             Lap.ExitAndEntry stop
+
+
+
+-- ANNOUNCED
+
+
+{-| What race control announced of one car, and the lap of the car's own it fell on: one entry of the summary's `index.announcements`.
+-}
+type alias Announced =
+    { carNumber : CarNumber
+    , lap : Int
+    , announcement : Announcement
+    }
+
+
+{-| A name this app has no announcement for fails the round: a car's `retired` read as nothing would be a car that never stopped running.
+-}
+announcedDecoder : Decoder Announced
+announcedDecoder =
+    Decode.map3 Announced
+        (Decode.field "carNumber" string)
+        (Decode.field "lap" int)
+        (Decode.field "announcement" string
+            |> Decode.andThen
+                (\name ->
+                    Announcement.fromString name
+                        |> Maybe.map Decode.succeed
+                        |> Maybe.withDefault (Decode.fail ("no announcement " ++ name))
+                )
+        )
+
+
+{-| The announcements put on the laps they fell on, in the order the summary lists them, which is the order they were made in.
+
+An announcement whose car or lap the laps do not hold has nowhere to go, and is dropped.
+
+-}
+announce : List Announced -> List Car -> List Car
+announce announcements cars =
+    let
+        byLap : Dict ( CarNumber, Int ) (List Announcement)
+        byLap =
+            List.foldr
+                (\a -> Dict.update ( a.carNumber, a.lap ) (Maybe.withDefault [] >> (::) a.announcement >> Just))
+                Dict.empty
+                announcements
+    in
+    List.map
+        (\car ->
+            { car
+                | laps =
+                    List.map
+                        (\lap -> { lap | announced = Dict.get ( car.metadata.carNumber, lap.lap ) byLap |> Maybe.withDefault [] })
+                        car.laps
+            }
+        )
+        cars

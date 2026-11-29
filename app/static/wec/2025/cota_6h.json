@@ -1862,6 +1862,1213 @@
       { "elapsed": "4:56:11.839", "flag": "greenFlag" },
       { "elapsed": "5:28:45.759", "flag": "fullCourseYellow" },
       { "elapsed": "5:33:32.908", "flag": "greenFlag" }
+    ],
+    "announcements": [
+      {
+        "carNumber": "83",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "99",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "35",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "15",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "94",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "007",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "88",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "77",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "95",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "78",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "60",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "27",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "54",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "10",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "21",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "85",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "87",
+        "lap": 2,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "83",
+        "lap": 3,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "51",
+        "lap": 3,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "6",
+        "lap": 3,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "88",
+        "lap": 3,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "50",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "99",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "35",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "38",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "12",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "7",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "93",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "88",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "77",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "95",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "78",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "60",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "27",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "81",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "61",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "21",
+        "lap": 4,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "87",
+        "lap": 4,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "38",
+        "lap": 5,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "35",
+        "lap": 6,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "87",
+        "lap": 6,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "83",
+        "lap": 7,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "51",
+        "lap": 7,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "50",
+        "lap": 7,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "99",
+        "lap": 7,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "35",
+        "lap": 7,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "83",
+        "lap": 8,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "6",
+        "lap": 8,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "99",
+        "lap": 9,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "35",
+        "lap": 9,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "8",
+        "lap": 9,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "009",
+        "lap": 10,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "94",
+        "lap": 10,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "20",
+        "lap": 10,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "88",
+        "lap": 11,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "93",
+        "lap": 11,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "20",
+        "lap": 13,
+        "announcement": "retired"
+      },
+      {
+        "carNumber": "93",
+        "lap": 13,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "78",
+        "lap": 13,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "77",
+        "lap": 16,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "83",
+        "lap": 17,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "83",
+        "lap": 20,
+        "announcement": "overtakeForLead"
+      },
+      {
+        "carNumber": "51",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "6",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "50",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "8",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "15",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "009",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "94",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "36",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "007",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "5",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "38",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "12",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "7",
+        "lap": 22,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "83",
+        "lap": 23,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "95",
+        "lap": 23,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "27",
+        "lap": 23,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "60",
+        "lap": 23,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "88",
+        "lap": 23,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "83",
+        "lap": 24,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "95",
+        "lap": 24,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "60",
+        "lap": 24,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "33",
+        "lap": 24,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "46",
+        "lap": 24,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "12",
+        "lap": 28,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "007",
+        "lap": 28,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "83",
+        "lap": 31,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "95",
+        "lap": 31,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "95",
+        "lap": 31,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "27",
+        "lap": 31,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "33",
+        "lap": 31,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "85",
+        "lap": 31,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "46",
+        "lap": 31,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "59",
+        "lap": 31,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "31",
+        "lap": 31,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "21",
+        "lap": 31,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "83",
+        "lap": 32,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "51",
+        "lap": 32,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "78",
+        "lap": 32,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "10",
+        "lap": 32,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "92",
+        "lap": 32,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "54",
+        "lap": 32,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "83",
+        "lap": 33,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "88",
+        "lap": 33,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "77",
+        "lap": 33,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "59",
+        "lap": 33,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "38",
+        "lap": 34,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "60",
+        "lap": 34,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "88",
+        "lap": 34,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "85",
+        "lap": 34,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "92",
+        "lap": 34,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "93",
+        "lap": 35,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "77",
+        "lap": 35,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "93",
+        "lap": 36,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "61",
+        "lap": 36,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "50",
+        "lap": 39,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "51",
+        "lap": 40,
+        "announcement": "overtakeForLead"
+      },
+      {
+        "carNumber": "77",
+        "lap": 41,
+        "announcement": "overtakeForLead"
+      },
+      {
+        "carNumber": "50",
+        "lap": 43,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "5",
+        "lap": 43,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "7",
+        "lap": 43,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "81",
+        "lap": 42,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "8",
+        "lap": 43,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "93",
+        "lap": 43,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "36",
+        "lap": 42,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "51",
+        "lap": 44,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "51",
+        "lap": 44,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "83",
+        "lap": 44,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "6",
+        "lap": 44,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "38",
+        "lap": 44,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "94",
+        "lap": 44,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "35",
+        "lap": 44,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "77",
+        "lap": 43,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "77",
+        "lap": 43,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "87",
+        "lap": 38,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "15",
+        "lap": 44,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "27",
+        "lap": 67,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "5",
+        "lap": 71,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "009",
+        "lap": 71,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "59",
+        "lap": 69,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "92",
+        "lap": 69,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "10",
+        "lap": 69,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "93",
+        "lap": 71,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "78",
+        "lap": 69,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "46",
+        "lap": 69,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "31",
+        "lap": 69,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "8",
+        "lap": 71,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "99",
+        "lap": 70,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "21",
+        "lap": 69,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "38",
+        "lap": 71,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "36",
+        "lap": 69,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "15",
+        "lap": 71,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "35",
+        "lap": 71,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "51",
+        "lap": 72,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "51",
+        "lap": 72,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "6",
+        "lap": 72,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "50",
+        "lap": 72,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "83",
+        "lap": 72,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "77",
+        "lap": 70,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "7",
+        "lap": 70,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "33",
+        "lap": 68,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "95",
+        "lap": 70,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "94",
+        "lap": 72,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "85",
+        "lap": 70,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "60",
+        "lap": 70,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "54",
+        "lap": 70,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "88",
+        "lap": 70,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "51",
+        "lap": 77,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "87",
+        "lap": 72,
+        "announcement": "retired"
+      },
+      {
+        "carNumber": "33",
+        "lap": 76,
+        "announcement": "retired"
+      },
+      {
+        "carNumber": "99",
+        "lap": 84,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "81",
+        "lap": 83,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "59",
+        "lap": 84,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "61",
+        "lap": 85,
+        "announcement": "retired"
+      },
+      {
+        "carNumber": "54",
+        "lap": 86,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "77",
+        "lap": 89,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "95",
+        "lap": 89,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "54",
+        "lap": 89,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "6",
+        "lap": 92,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "54",
+        "lap": 93,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "78",
+        "lap": 96,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "12",
+        "lap": 100,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "77",
+        "lap": 97,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "77",
+        "lap": 97,
+        "announcement": "driverChange"
+      },
+      {
+        "carNumber": "007",
+        "lap": 102,
+        "announcement": "retired"
+      },
+      {
+        "carNumber": "54",
+        "lap": 100,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "92",
+        "lap": 100,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "15",
+        "lap": 102,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "95",
+        "lap": 101,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "15",
+        "lap": 103,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "009",
+        "lap": 106,
+        "announcement": "retired"
+      },
+      {
+        "carNumber": "6",
+        "lap": 108,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "92",
+        "lap": 104,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "27",
+        "lap": 104,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "27",
+        "lap": 105,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "46",
+        "lap": 106,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "54",
+        "lap": 107,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "95",
+        "lap": 107,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "46",
+        "lap": 107,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "6",
+        "lap": 113,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "46",
+        "lap": 108,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "27",
+        "lap": 108,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "59",
+        "lap": 109,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "51",
+        "lap": 114,
+        "announcement": "leaderInPit"
+      },
+      {
+        "carNumber": "31",
+        "lap": 110,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "10",
+        "lap": 110,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "54",
+        "lap": 112,
+        "announcement": "overtakeForLead"
+      },
+      {
+        "carNumber": "27",
+        "lap": 113,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "85",
+        "lap": 113,
+        "announcement": "retired"
+      },
+      {
+        "carNumber": "46",
+        "lap": 114,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "59",
+        "lap": 114,
+        "announcement": "fastestLap"
+      },
+      {
+        "carNumber": "6",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "81",
+        "lap": 114,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "99",
+        "lap": 118,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "78",
+        "lap": 114,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "54",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "50",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "94",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "95",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "46",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "31",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "93",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "59",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "51",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "27",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "77",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "7",
+        "lap": 116,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "92",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "88",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "38",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "83",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "60",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "12",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "8",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "5",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "10",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "21",
+        "lap": 115,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "15",
+        "lap": 119,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "35",
+        "lap": 120,
+        "announcement": "finished"
+      },
+      {
+        "carNumber": "36",
+        "lap": 116,
+        "announcement": "finished"
+      }
     ]
   }
 }

@@ -130,7 +130,7 @@ pub mod Server.Api {
     def summary(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
         answer(calendar, season, id, e ->
             let seats = Round.Drivers.read(e);
-            Render.renderSummary(Summary.read(e, seats), Index.read(e, seats)))
+            Render.renderSummary(Summary.read(e, seats), Index.read(e, seats), Timeline.read(e)))
 
     /// Reads every lap, as the laps' answer does, for who drove the laps either side of each driver change.
     def timeline(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
@@ -141,7 +141,7 @@ pub mod Server.Api {
             Render.renderTimelineJsonl(Round.TimelineFeed.posts(field, Timeline.detailed(e, seats, index))))
 
     def laps(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
-        answer(calendar, season, id, e -> Render.renderJsonl(Laps.read(e, Round.Drivers.read(e)), Timeline.read(e)))
+        answer(calendar, season, id, e -> Render.renderJsonl(Laps.read(e, Round.Drivers.read(e))))
 
     /// `None` is a round no answer is served for: one the calendar does not
     /// list, and one it lists that no run has loaded. Rendered out of the rows
