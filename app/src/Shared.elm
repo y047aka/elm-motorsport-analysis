@@ -12,6 +12,7 @@ module Shared exposing
 
 -}
 
+import A2ui.Decode
 import Data.Wec as Wec
 import Data.Wec.Calendar as Calendar exposing (Calendar)
 import Data.Wec.CarImage as CarImage exposing (CarImages)
@@ -21,6 +22,7 @@ import Dict exposing (Dict)
 import Effect exposing (Effect)
 import Generated.Manufacturer.Wec
 import Http
+import Internal.Jsonl as Jsonl
 import Motorsport.Analysis.Energy as Energy
 import Motorsport.Analysis.Strategy as Strategy
 import Motorsport.Chart.Tracker as Tracker
@@ -285,12 +287,25 @@ update msg m =
         LapsLoaded_Wec key (Err error) ->
             ( { m | round = didNotArrive key error m.round }, Effect.none )
 
-        TimelineLoaded_Wec key (Ok feed) ->
-            ( { m | round = timelineArrived key (TimelineFeed.Read feed) m.round }, Effect.none )
-
-        TimelineLoaded_Wec key (Err error) ->
+        TimelineLoaded_Wec key (Ok messages) ->
             -- The timeline column goes without rather than the round, and says why: a page
             -- draws every other part of one from the summary and the laps.
+            ( { m
+                | round =
+                    timelineArrived key
+                        (case TimelineFeed.fromMessages messages of
+                            Ok feed ->
+                                TimelineFeed.Read feed
+
+                            Err reason ->
+                                TimelineFeed.Unreadable reason
+                        )
+                        m.round
+              }
+            , Effect.none
+            )
+
+        TimelineLoaded_Wec key (Err error) ->
             ( { m | round = timelineArrived key (TimelineFeed.Unreadable (httpProblem error)) m.round }, Effect.none )
 
         DrawingLoaded key circuit (Ok drawing) ->
@@ -363,7 +378,7 @@ askFor params carImageUrl id round m =
                         }
                     , Http.get
                         { url = round.timeline
-                        , expect = Http.expectString (TimelineLoaded_Wec (keyOf id) << Result.andThen (TimelineFeed.fromJsonl >> Result.mapError Http.BadBody))
+                        , expect = expectJsonl (TimelineLoaded_Wec (keyOf id)) (Jsonl.decode A2ui.Decode.decoder)
                         }
                     ]
             )

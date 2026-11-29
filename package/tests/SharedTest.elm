@@ -5,6 +5,8 @@ so how far one has got is read back through `Shared.loadedRound` and `Shared.rou
 -- all a page can see of it either.
 -}
 
+import A2ui
+import A2ui.Decode
 import Array
 import Data.Wec as Wec
 import Data.Wec.Calendar as Calendar
@@ -14,6 +16,7 @@ import Data.Wec.Manufacturer as Manufacturer
 import Dict
 import Expect
 import Http
+import Internal.Jsonl as Jsonl
 import Json.Decode as Decode
 import Motorsport.Chart.Tracker.Config as Config exposing (MiniSectorShares(..))
 import Motorsport.Lap.Announcement exposing (Announcement(..))
@@ -25,7 +28,6 @@ import Shared.Msg exposing (Msg(..))
 import Test exposing (Test, describe, test)
 import Time
 import TimelineFeed
-import TimelineFeed.Catalog
 
 
 {-| One season of two rounds: the pair a stale response can be mistaken for.
@@ -188,9 +190,10 @@ laps =
         |> Result.withDefault []
 
 
-timeline : Result String TimelineFeed.Catalog.Feed
+timeline : List A2ui.Message
 timeline =
-    TimelineFeed.fromJsonl timelineJsonl
+    Jsonl.decode A2ui.Decode.decoder timelineJsonl
+        |> Result.withDefault []
 
 
 {-| A fixture that failed to decode leaves the round unchanged rather than
@@ -213,7 +216,7 @@ deliverLaps key model =
 
 deliverTimeline : { season : Int, id : String } -> Shared.Model -> Shared.Model
 deliverTimeline key model =
-    step (TimelineLoaded_Wec key (Result.mapError Http.BadBody timeline)) model
+    step (TimelineLoaded_Wec key (Ok timeline)) model
 
 
 {-| Where the round's timeline column has got, which is the whole of what the file is to a page. A round that never loaded reads as `"no round"`.
@@ -387,7 +390,7 @@ suite =
     describe "Shared"
         [ test "the fixtures decode" <|
             \_ ->
-                ( summary /= Nothing, List.map .announced laps, Result.map (.posts >> Array.length) timeline )
+                ( summary /= Nothing, List.map .announced laps, Result.map (.posts >> Array.length) (TimelineFeed.fromMessages timeline) )
                     |> Expect.equal ( True, [ [ Retired ] ], Ok 2 )
         , test "puts on a car the livery it carried at the round being read" <|
             \_ ->
@@ -472,12 +475,24 @@ suite =
                     ]
                         |> List.map timelineState
                         |> Expect.equalLists [ "arriving", "read 2", "read 2" ]
-            , test "an timeline column that never arrives leaves the round rather than taking it away, and says so" <|
+            , test "a timeline column that never arrives leaves the round rather than taking it away, and says so" <|
                 \_ ->
                     loadingSpa
                         |> deliverSummary spa
                         |> deliverLaps spa
                         |> step (TimelineLoaded_Wec spa (Err Http.NetworkError))
+                        |> Expect.all
+                            [ Shared.loadedRound >> (/=) Nothing >> Expect.equal True
+                            , timelineState >> Expect.equal "unreadable"
+                            ]
+            , test "messages that arrive and build no surface leave the round too, and say so" <|
+                \_ ->
+                    -- Every message read, and the last one a surface the
+                    -- catalog cannot take: no root to draw from.
+                    loadingSpa
+                        |> deliverSummary spa
+                        |> deliverLaps spa
+                        |> step (TimelineLoaded_Wec spa (Ok (List.take 1 timeline)))
                         |> Expect.all
                             [ Shared.loadedRound >> (/=) Nothing >> Expect.equal True
                             , timelineState >> Expect.equal "unreadable"

@@ -1,14 +1,12 @@
-module TimelineFeed exposing (Surface(..), surfaceId, fromJsonl)
+module TimelineFeed exposing (Surface(..), surfaceId, fromMessages)
 
-{-| The round's timeline column as the backend says it: the `_timeline.jsonl` file `Round.TimelineFeed` writes, one A2UI message a line, read back through `A2ui` into what `TimelineFeed.Catalog` draws.
+{-| The round's timeline column as the backend says it: the A2UI messages of the `_timeline.jsonl` file `Round.TimelineFeed` writes, built into a surface through `A2ui` and read into what `TimelineFeed.Catalog` draws.
 
-@docs Surface, surfaceId, fromJsonl
+@docs Surface, surfaceId, fromMessages
 
 -}
 
 import A2ui
-import A2ui.Decode
-import Internal.Jsonl as Jsonl
 import TimelineFeed.Catalog as Catalog
 
 
@@ -27,10 +25,9 @@ surfaceId =
     "timeline"
 
 
-{-| The whole file or nothing: a line that is no message, a message the surface cannot take and a component the catalog has none of each refuse it.
+{-| All the messages or nothing: a message the surface cannot take and a component the catalog has none of each refuse the surface whole.
 -}
-fromJsonl : String -> Result String Catalog.Feed
-fromJsonl body =
-    Jsonl.decode A2ui.Decode.decoder body
-        |> Result.andThen (A2ui.surface surfaceId)
+fromMessages : List A2ui.Message -> Result String Catalog.Feed
+fromMessages messages =
+    A2ui.surface surfaceId messages
         |> Result.andThen Catalog.fromSurface

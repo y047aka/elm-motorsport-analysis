@@ -1,9 +1,11 @@
 module TimelineFeedTest exposing (suite)
 
 import A2ui exposing (Message(..), Value(..))
+import A2ui.Decode
 import Array
 import Dict
 import Expect
+import Internal.Jsonl as Jsonl
 import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Test exposing (Test, describe, test)
@@ -41,7 +43,8 @@ backend : Test
 backend =
     test "the backend's lines read as the posts they say" <|
         \_ ->
-            TimelineFeed.fromJsonl cotaLines
+            Jsonl.decode A2ui.Decode.decoder cotaLines
+                |> Result.andThen TimelineFeed.fromMessages
                 |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), ( p.author, p.avatar, p.headline ), p.body )))
                 |> Expect.equal
                     (Ok
