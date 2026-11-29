@@ -14,10 +14,9 @@ and a lap in progress.
 
 import Benchmark exposing (Benchmark, describe)
 import Benchmark.Runner exposing (BenchmarkProgram, program)
-import Fixture.Generated as Fixture
-import Motorsport.Circuit as Circuit
-import Motorsport.Instant as Instant exposing (Instant)
-import Motorsport.Race as Race exposing (Race)
+import Fixture.Json as FixtureJson
+import Fixture.PerFrame as Raw
+import Motorsport.Instant as Instant
 import Motorsport.Race.Snapshot as Snapshot
 
 
@@ -29,9 +28,8 @@ main =
 suite : Benchmark
 suite =
     let
-        -- Indices and all, built once as the real race is.
         race =
-            Race.fromCars Circuit.clockwise Fixture.cars
+            FixtureJson.decode { summary = Raw.summary, laps = Raw.laps }
 
         clock =
             { elapsed =

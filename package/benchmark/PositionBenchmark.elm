@@ -4,17 +4,13 @@ module PositionBenchmark exposing (main)
 
 `Legacy.WecLaps` is `Data.Wec.Laps` without the position, which its
 `assignPositions` counts out of the laps instead. Decoding is per line, so it is
-asked of one lap; a round is that times the laps. Attaching groups the round's
-laps and walks the field per lap number, so it takes the fixture whole.
+asked of one lap; a round is that times the laps.
 
-The fixture is 2025's Le Mans bounded by lap number, with the whole field of
-sixty-two cars: `assignPositions` costs the laps times the cars, so a smaller
-field would be a different race. The cost is two terms -- finding the round's
-last lap walks every lap once, and placing the field walks the cars once per lap
-number, overtaking the first somewhere above forty laps -- so it is asked at the
-bound and at the eighth, quarter and half of it: two terms need three points to
-fix and a fourth to be checked by. `generate-position-fixture.mjs --laps=N`
-moves all four.
+The fixture is 2025's Le Mans bounded by lap number, with the whole field of sixty-two cars, since a smaller field would be a different race.
+`assignPositions` is quadratic in the bound: for every lap number it searches each car's laps for that lap and maps over them again to set it, so with `n` lap numbers and `c` cars it costs `c · n²`.
+Finding the round's last lap walks every lap once, which is `c · n` and lost under the rest.
+It is asked at the bound and at the eighth, quarter and half of it, so each step doubles `n` and should roughly quadruple the time; a step that only doubles says the linear term still dominates at that size.
+`nix/codegen.nix` names the bound, and moving it moves all four.
 
 -}
 
@@ -22,12 +18,10 @@ import Benchmark exposing (Benchmark, describe)
 import Benchmark.Runner exposing (BenchmarkProgram, program)
 import Data.Wec as Wec
 import Data.Wec.Laps as Laps
-import Dict
+import Fixture.Json as FixtureJson
 import Fixture.Positions as Fixture
-import Json.Decode as Decode
 import Legacy.WecLaps as Legacy
 import Motorsport.Race.Car as Car exposing (Car)
-import Motorsport.Wec.Era as Era
 
 
 main : BenchmarkProgram
@@ -40,15 +34,10 @@ suite =
     describe "where the car stood as it crossed the line"
         [ Benchmark.compare "decoding one lap"
             "without a position"
-            (\_ -> Legacy.fromJsonl Fixture.rawLapBeforePosition)
+            (\_ -> Legacy.fromJsonl Fixture.oneLapWithoutPosition)
             "with one"
-            (\_ -> Laps.fromJsonl Fixture.rawLap)
-        , Benchmark.compare "putting a round's laps on the cars"
-            "counting the positions here"
-            (\_ -> Legacy.attach miniSectorNames legacyLaps grid)
-            "reading them off the lap"
-            (\_ -> Laps.attach miniSectorNames currentLaps grid)
-        , Benchmark.scale "assignPositions, which the second no longer runs"
+            (\_ -> Laps.fromJsonl Fixture.oneLap)
+        , Benchmark.scale "assignPositions, which the file's position replaced"
             (scaled |> List.map (\( name, cars ) -> ( name, \_ -> Legacy.assignPositions cars )))
         ]
 
@@ -73,31 +62,21 @@ attachedTo bound =
     Laps.attach miniSectorNames (currentLaps |> List.filter (\lap -> lap.lapNumber <= bound)) grid
 
 
-{-| The track order the fixture's round names its mini-sectors in.
--}
-miniSectorNames : List String
-miniSectorNames =
-    [ "SCL2", "Z4", "IP1", "Z12", "SCLC", "A7-1", "IP2", "A8-1", "SCLB", "PORIN", "POROUT", "PITREF", "SCL1", "FORDOUT", "FL" ]
+summary : Wec.Event
+summary =
+    FixtureJson.event Fixture.summary
 
 
-{-| The starting grid both sides attach laps to, decoded once: what is being
-measured is the laps, and the summary is the same either way.
--}
 grid : List Car
 grid =
-    case Decode.decodeString (Wec.eventDecoder Era.Gt3AsThirdClass Dict.empty) Fixture.rawSummary of
-        Ok event ->
-            event.startingGrid.entries |> List.map Car.fromStartingGrid
-
-        Err _ ->
-            []
+    summary.startingGrid.entries |> List.map Car.fromStartingGrid
 
 
-legacyLaps : List Legacy.RawLap
-legacyLaps =
-    Legacy.fromJsonl Fixture.rawJsonlBeforePosition |> Result.withDefault []
+miniSectorNames : List String
+miniSectorNames =
+    FixtureJson.miniSectorNames summary
 
 
 currentLaps : List Laps.RawLap
 currentLaps =
-    Laps.fromJsonl Fixture.rawJsonl |> Result.withDefault []
+    Laps.fromJsonl Fixture.laps |> Result.withDefault []

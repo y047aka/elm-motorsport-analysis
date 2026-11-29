@@ -1,45 +1,75 @@
 # What writes the sources nobody edits: the manufacturer table, the geometry
-# fixtures the package's tests read, and the copy of the pinned circuit bytes
-# the app serves. A line belongs here rather than in `flake.nix` when it is
-# about a file the build generates.
+# fixtures the package's tests read, the benchmark fixtures, and the copy of the
+# pinned circuit bytes the app serves. A line belongs here rather than in
+# `flake.nix` when it is about a file the build generates.
 { circuitData }:
 
 let
-  # The package's tests read the same pinned bytes the app serves, and they
-  # read them off the input rather than off `app/static/`: a stale copy in
-  # the working tree is then not what a test passes on.
   # elm-codegen 0.6 writes a long string as a block string without escaping anything in it.
   # A file holding `"""` then comes out as a module that does not compile.
   # A backslash is no safer: Elm reads escapes inside a block string too, so `\u00e3` fails the compile and `\"` or `\\` passes on bytes the file does not hold.
+  blockStringBytes = label: path:
+    let
+      content = builtins.readFile path;
+    in
+    if builtins.replaceStrings [ "\"\"\"" ] [ "" ] content != content then
+      builtins.throw "${label} holds \"\"\", which no block string can hold"
+    else if builtins.replaceStrings [ "\\" ] [ "" ] content != content then
+      builtins.throw "${label} holds a backslash, which Elm would read as an escape inside a block string"
+    else
+      content;
+
+  # The package's tests read the same pinned bytes the app serves, and they
+  # read them off the input rather than off `app/static/`: a stale copy in
+  # the working tree is then not what a test passes on.
   servedFiles = dir: extension:
     let
       names =
         builtins.filter
           (name: builtins.match ".*\\.${extension}" name != null)
           (builtins.attrNames (builtins.readDir dir));
-
-      holds = needle: content: builtins.replaceStrings [ needle ] [ "" ] content != content;
-
-      bytesOf = name:
-        let
-          content = builtins.readFile (dir + "/${name}");
-        in
-        if holds "\"\"\"" content then
-          builtins.throw "${dir}/${name} holds \"\"\", which no block string can hold"
-        else if holds "\\" content then
-          builtins.throw "${dir}/${name} holds a backslash, which Elm would read as an escape inside a block string"
-        else
-          content;
     in
     if names == [ ] then
       builtins.throw "${dir} holds no .${extension} file"
     else
-      builtins.listToAttrs (map (name: { name = name; value = bytesOf name; }) names);
+      builtins.listToAttrs (map (name: { name = name; value = blockStringBytes "${dir}/${name}" (dir + "/${name}"); }) names);
 
   testFixtureFlags =
     builtins.toFile "test-fixtures.json" (builtins.toJSON {
       geometry = servedFiles (circuitData + "/geometry") "geojson";
       maps = servedFiles (circuitData + "/specs") "json";
+    });
+
+  # A round's two export files, named `<season>/<id>`.
+  roundFiles = round:
+    let
+      dir = ../app/static/wec;
+
+      # The label is a string: interpolating a path into one copies it, which is
+      # the error a missing round would otherwise report.
+      read = kind: name:
+        let
+          label = "app/static/wec/${name}";
+          path = dir + "/${name}";
+        in
+        if builtins.pathExists path then
+          blockStringBytes label path
+        else
+          builtins.throw "${label} is not there, and ${round} is not a round a checkout keeps. A run writes the ${kind} out:\n\n    nix run .#cli-export -- --export-only ${round}\n";
+    in
+    {
+      inherit round;
+      summary = read "summary" "${round}.json";
+      laps = read "laps" "${round}_laps.jsonl";
+    };
+
+  # 2025's COTA is the whole round `PerFrameBenchmark` reads half distance off,
+  # and 2025's Le Mans is the field `assignPositions` costs the laps times. Both
+  # are rounds a checkout keeps, so nothing has to be run before this reads.
+  benchmarkFixtureFlags =
+    builtins.toFile "benchmark-fixtures.json" (builtins.toJSON {
+      perFrame = roundFiles "2025/cota_6h";
+      positions = (roundFiles "2025/le_mans_24h") // { lapCap = 20; };
     });
 
 in
@@ -61,5 +91,13 @@ rec {
     rm -rf app/generated package/tests/Motorsport/TestHelpers/Survey package/tests/Motorsport/TestHelpers/Map
     (cd app && pnpm exec elm-codegen run --flags-from ../data/wec/manufacturers.json --output generated)
     (cd app && pnpm exec elm-codegen run codegen/TestFixtures.elm --flags-from ${testFixtureFlags} --output ../package/tests)
+  '';
+
+  # The benchmarks' fixtures are a round's own export bytes as Elm strings.
+  # They are kept apart from `generateElm`, which every command that compiles the app
+  # runs: the Le Mans laps alone are 25MB, and `.#test` has no use for them.
+  generateBenchmarks = ''
+    rm -rf package/benchmark/Fixture
+    (cd app && pnpm exec elm-codegen run codegen/BenchmarkFixtures.elm --flags-from ${benchmarkFixtureFlags} --output ../package/benchmark)
   '';
 }

@@ -1,16 +1,16 @@
-module Legacy.WecLaps exposing (RawLap, assignPositions, attach, fromJsonl)
+module Legacy.WecLaps exposing (RawLap, assignPositions, fromJsonl)
 
-{-| `Data.Wec.Laps` as it stood before the round's laps carried a position.
-`PositionBenchmark` is the only reader.
+{-| `Data.Wec.Laps` without the position the file carries. `PositionBenchmark` is
+the only reader.
 
-The decoder here has no `position` field and `attach` leaves every lap's
-`Nothing`, which `assignPositions` then fills -- the work that is now a window
-function over `laps`.
+The decoder reads the same fields as that module's, less `position`.
+[`assignPositions`](#assignPositions) is the work the exporter's `position` key took into SQL: it counts every lap's position out of the laps' elapsed times.
 
 -}
 
 import Decode.Driver as Driver
 import Dict exposing (Dict)
+import Internal.Jsonl as Jsonl
 import Json.Decode as Decode exposing (Decoder, int, string)
 import Json.Decode.Extra
 import Json.Decode.Pipeline exposing (optional, required)
@@ -18,10 +18,9 @@ import List.Extra
 import Motorsport.Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Instant as Instant exposing (Instant)
-import Motorsport.Lap as Lap exposing (Lap)
-import Motorsport.MiniSector as MiniSector exposing (Named)
-import Motorsport.Race.Car exposing (Car, CarNumber)
-import Motorsport.Sector as Sector exposing (BySector)
+import Motorsport.Lap as Lap
+import Motorsport.Race.Car exposing (Car)
+import Motorsport.Sector exposing (BySector)
 
 
 type alias RawLap =
@@ -32,13 +31,14 @@ type alias RawLap =
     , sectors : BySector (Maybe Duration)
     , miniSectors : Maybe (Dict String RawMiniSector)
     , elapsed : Instant
+    , crossingFinishLineInPit : Bool
     , pitTime : Maybe Duration
+    , flagAtFl : Lap.Flag
     }
 
 
 {-| One mini-sector of one lap as the file spells it:
-[`Lap.MiniSectorTime`](Motorsport-Lap#MiniSectorTime) without the baseline,
-which is [`attach`](#attach)'s to add.
+[`Lap.MiniSectorTime`](Motorsport-Lap#MiniSectorTime) without the baseline.
 -}
 type alias RawMiniSector =
     { time : Maybe Duration
@@ -53,25 +53,8 @@ type alias RawMiniSector =
 {-| Reads the laps file, which holds one lap per line rather than one array.
 -}
 fromJsonl : String -> Result String (List RawLap)
-fromJsonl body =
-    body
-        |> String.lines
-        |> List.indexedMap Tuple.pair
-        |> List.foldr decodeLine (Ok [])
-
-
-decodeLine : ( Int, String ) -> Result String (List RawLap) -> Result String (List RawLap)
-decodeLine ( index, line ) rest =
-    if String.isEmpty line then
-        rest
-
-    else
-        case Decode.decodeString rawLapDecoder line of
-            Ok rawLap ->
-                Result.map ((::) rawLap) rest
-
-            Err error ->
-                Err ("line " ++ String.fromInt (index + 1) ++ ": " ++ Decode.errorToString error)
+fromJsonl =
+    Jsonl.decode rawLapDecoder
 
 
 rawLapDecoder : Decoder RawLap
@@ -84,7 +67,40 @@ rawLapDecoder =
         |> required "sectors" sectorsDecoder
         |> optional "miniSectors" (Decode.map Just miniSectorsDecoder) Nothing
         |> required "elapsed" Instant.decoder
+        |> required "crossingFinishLineInPit" flagDecoder
         |> required "pitTime" optionalDurationDecoder
+        |> required "flagAtFl" flagAtFlDecoder
+
+
+flagDecoder : Decoder Bool
+flagDecoder =
+    Decode.map (String.isEmpty >> not) string
+
+
+flagAtFlDecoder : Decoder Lap.Flag
+flagAtFlDecoder =
+    Decode.string
+        |> Decode.andThen
+            (\code ->
+                case code of
+                    "GF" ->
+                        Decode.succeed Lap.Green
+
+                    "FCY" ->
+                        Decode.succeed Lap.FullCourseYellow
+
+                    "SF" ->
+                        Decode.succeed Lap.SlowZone
+
+                    "FF" ->
+                        Decode.succeed Lap.Finish
+
+                    "RF" ->
+                        Decode.succeed Lap.Red
+
+                    _ ->
+                        Decode.fail ("unknown flag at the finish line: " ++ code)
+            )
 
 
 sectorsDecoder : Decoder (BySector (Maybe Duration))
@@ -140,176 +156,7 @@ optionalDurationDecoder =
 
 
 
--- ATTACH
-
-
-{-| Attach raw laps to cars.
-
-Per car: groups raws by `carNumber`, sorts by `lapNumber`, and accumulates
-best lap / sector times. Then assigns 0-based per-lap positions across all
-cars by sorting `elapsed` ascending for each lap number.
-
--}
-attach : List String -> List RawLap -> List Car -> List Car
-attach miniSectorNames rawLaps cars =
-    let
-        lapsByCarNumber : Dict CarNumber (List Lap)
-        lapsByCarNumber =
-            rawLaps
-                |> groupBy .carNumber
-                |> Dict.map (\_ raws -> finalizeCarLaps miniSectorNames raws)
-    in
-    cars
-        |> List.map
-            (\car ->
-                { car
-                    | laps =
-                        Dict.get car.metadata.carNumber lapsByCarNumber
-                            |> Maybe.withDefault []
-                }
-            )
-        |> assignPositions
-
-
-groupBy : (a -> comparable) -> List a -> Dict comparable (List a)
-groupBy keyFn list =
-    List.foldr
-        (\item acc ->
-            let
-                key =
-                    keyFn item
-
-                existing =
-                    Dict.get key acc |> Maybe.withDefault []
-            in
-            Dict.insert key (item :: existing) acc
-        )
-        Dict.empty
-        list
-
-
-finalizeCarLaps : List String -> List RawLap -> List Lap
-finalizeCarLaps miniSectorNames raws =
-    raws
-        |> List.sortBy .lapNumber
-        |> List.foldl (accumulate miniSectorNames) ( bestsInit miniSectorNames, [] )
-        |> Tuple.second
-        |> List.reverse
-
-
-type alias Bests =
-    { lap : Maybe Duration
-    , sectors : BySector (Maybe Duration)
-    , miniSectors : Named (Maybe Duration)
-    }
-
-
-bestsInit : List String -> Bests
-bestsInit miniSectorNames =
-    { lap = Nothing
-    , sectors = Sector.initialize (always Nothing)
-    , miniSectors = List.map (\name -> { name = name, value = Nothing }) miniSectorNames
-    }
-
-
-minMaybe : Maybe Duration -> Maybe Duration -> Maybe Duration
-minMaybe current new =
-    case ( current, new ) of
-        ( Nothing, _ ) ->
-            new
-
-        ( _, Nothing ) ->
-            current
-
-        ( Just c, Just n ) ->
-            Just (Basics.min c n)
-
-
-accumulate : List String -> RawLap -> ( Bests, List Lap ) -> ( Bests, List Lap )
-accumulate miniSectorNames raw ( bests, acc ) =
-    let
-        lapTime =
-            Lap.recorded raw.lapTime
-
-        miniSectors =
-            Maybe.map (byTrackOrder miniSectorNames) raw.miniSectors
-
-        newBests =
-            { lap = minMaybe bests.lap lapTime
-            , sectors = Sector.map2 minMaybe bests.sectors raw.sectors
-            , miniSectors =
-                -- The feed records mini-sectors on a lap it has no lap time
-                -- for, which is not a lap of the circuit. `Round.Index` throws
-                -- those out of the records, and a baseline that kept them
-                -- would rate a time against a record no one holds.
-                case ( lapTime, miniSectors ) of
-                    ( Just _, Just ms ) ->
-                        MiniSector.map2 (\best mini -> minMaybe best mini.time) bests.miniSectors ms
-
-                    _ ->
-                        bests.miniSectors
-            }
-
-        lap =
-            { carNumber = raw.carNumber
-            , driver = raw.driver
-            , lap = raw.lapNumber
-            , position = Nothing
-
-            -- The zero stops here: the CLI writes an unrecorded lap time out as
-            -- `0.000` either way, where a blank sector cell stays blank and has
-            -- already arrived as `Nothing`.
-            , time = lapTime
-            , best = newBests.lap
-            , sectors =
-                Sector.map2
-                    (\time personalBest -> { time = time, personalBest = personalBest })
-                    raw.sectors
-                    newBests.sectors
-            , elapsed = raw.elapsed
-            , crossing =
-                -- The decoder this was frozen from never read the lap that
-                -- ended in the pit lane, so an in lap reads here as a lap the
-                -- car drove.
-                raw.pitTime |> Maybe.map Lap.ExitAtStart |> Maybe.withDefault Lap.NoCrossing
-            , miniSectors =
-                miniSectors
-                    |> Maybe.map
-                        (\ms ->
-                            MiniSector.map2
-                                (\mini personalBest ->
-                                    { time = mini.time
-                                    , elapsedInLap = mini.elapsedInLap
-                                    , personalBest = personalBest
-                                    }
-                                )
-                                ms
-                                newBests.miniSectors
-                        )
-            }
-    in
-    ( newBests, lap :: acc )
-
-
-{-| The lap's mini-sectors in track order, under the names the round's shares
-spell them with.
--}
-byTrackOrder : List String -> Dict String RawMiniSector -> Named RawMiniSector
-byTrackOrder names byName =
-    List.map
-        (\name ->
-            { name = name
-            , value =
-                Dict.get name byName
-                    |> Maybe.withDefault { time = Nothing, elapsedInLap = Nothing }
-            }
-        )
-        names
-
-
-
 -- POSITIONS
--- `Lap.position` is not in the source data; it is worked out here.
 
 
 assignPositions : List Car -> List Car

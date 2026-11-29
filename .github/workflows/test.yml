@@ -56,3 +56,18 @@ jobs:
         run: nix develop --command pnpm -C app install --frozen-lockfile
       - name: Type-check
         run: nix run .#typecheck
+
+  benchmark-check:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: DeterminateSystems/nix-installer-action@v16
+      - uses: nix-community/cache-nix-action@v7
+        with:
+          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.lock') }}
+          restore-prefixes-first-match: nix-${{ runner.os }}-
+      - name: Install dependencies
+        run: nix develop --command pnpm -C app install --frozen-lockfile
+      - name: Compile the benchmarks
+        run: nix run .#benchmark-check
