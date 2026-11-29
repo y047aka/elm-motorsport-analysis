@@ -83,7 +83,7 @@ pub mod Server.Api {
         match route {
             case Route.Summary(_, _)  => true
             case Route.Laps(_, _)     => true
-            case Route.Timeline(_, _)   => true
+            case Route.Timeline(_, _) => true
             case _                    => false
         }
 
@@ -93,7 +93,7 @@ pub mod Server.Api {
             case Route.Calendar          => ok("application/json", calendarJson(calendar))
             case Route.Summary(year, id)  => body("application/json", () -> summary(calendar, year, id))
             case Route.Laps(year, id)     => body("application/jsonl", () -> laps(calendar, year, id))
-            case Route.Timeline(year, id)   => body("application/jsonl", () -> timeline(calendar, year, id))
+            case Route.Timeline(year, id) => body("application/jsonl", () -> timeline(calendar, year, id))
             case Route.NotFound           => notFound("not found")
         }
 

@@ -29,7 +29,7 @@ pub mod Cli.Export {
         lapCount     = Int32,
         metadataJson = String,
         lapsJsonl    = String,
-        timelineJsonl  = String
+        timelineJsonl = String
     }
 
     /// Where the app reads the exported files from, as `/api/wec` is where it
@@ -101,7 +101,7 @@ pub mod Cli.Export {
             lapCount      = List.length(laps),
             metadataJson  = Render.renderSummary(metadata, index),
             lapsJsonl     = Render.renderJsonl(laps, timeline |> List.map(item -> item#event)),
-            timelineJsonl   = Render.renderTimelineJsonl(Round.TimelineFeed.posts(Round.TimelineFeed.field(metadata, laps), timeline))
+            timelineJsonl = Render.renderTimelineJsonl(Round.TimelineFeed.posts(Round.TimelineFeed.field(metadata, laps), timeline))
         }
 
     def writeRound(task: FileTask.Output, rendered: Rendered): Result[CliError, Unit] \ IO =
