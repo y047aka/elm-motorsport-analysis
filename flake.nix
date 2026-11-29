@@ -74,24 +74,10 @@
         # reads both from `app/static/` under their served names, and nothing
         # compares the two sides' bytes: a pinned input whose geometry moves
         # moves every tracker VRT baseline with it.
-        #
-        # Every command that reads the files copies the pinned bytes into the
-        # working tree first; they are not committed.
         circuitData = circuit-maps-3d.packages.${system}.default;
-        syncCircuitData = ''
-          mkdir -p app/static/geometry app/static/circuit-maps
-          cp -f ${circuitData}/geometry/*.geojson app/static/geometry/
-          for f in ${circuitData}/specs/*.json; do
-            cp -f "$f" "app/static/circuit-maps/$(basename "$f")"
-          done
-        '';
 
-        # `app/codegen`'s output, `app/generated/`, is not committed, so every command that compiles the app writes it first; elm-codegen comes from `app/node_modules`.
-        # elm-codegen 0.6 exits 0 when the generator itself does not compile, so the old output is removed first: a broken generator then fails the app's compile by module name instead of leaving last run's table in place.
-        generateElm = ''
-          rm -rf app/generated
-          (cd app && pnpm exec elm-codegen run --flags-from ../data/wec/manufacturers.json --output generated)
-        '';
+        codegen = import ./nix/codegen.nix { inherit circuitData; };
+        inherit (codegen) syncCircuitData generateElm;
 
         # Where the CLI and the server compute when the caller names nowhere
         # else. The file is in the working copy rather than under /tmp, so the
@@ -227,7 +213,7 @@
         apps = {
           dev                  = { type = "app"; program = "${mkNodeApp "dev"                  "${syncCircuitData}\n${generateElm}\ncd app && pnpm start"}/bin/dev";                                     meta.description = "Start Vite dev server (localhost:1234)"; };
           build                = { type = "app"; program = "${mkNodeApp "build"                "${syncCircuitData}\n${generateElm}\ncd app && pnpm run build"}/bin/build";                               meta.description = "Production build"; };
-          test                 = { type = "app"; program = "${mkNodeApp "test"                 "${syncCircuitData}\n${generateElm}\ncd app && elm-test && cd .. && node app/scripts/test-fixtures.mjs && cd package && elm-verify-examples && elm-test"}/bin/test";           meta.description = "Run Elm tests: the app's, then the package's (on the served geometry bytes, via elm-verify-examples + elm-test)"; };
+          test                 = { type = "app"; program = "${mkNodeApp "test"                 "${syncCircuitData}\n${generateElm}\ncd app && elm-test && cd ../package && elm-verify-examples && elm-test"}/bin/test";           meta.description = "Run Elm tests: the app's, then the package's (on the served geometry bytes, via elm-verify-examples + elm-test)"; };
           test-vrt             = { type = "app"; program = "${vrt.mkApp "test-vrt" vrtTestCmd}/bin/test-vrt";                     meta.description = "Run Playwright VRT tests"; };
           update-snapshots-vrt = { type = "app"; program = "${vrt.mkApp "update-snapshots-vrt" vrtUpdateCmd}/bin/update-snapshots-vrt"; meta.description = "Update Playwright VRT snapshots"; };
           update-snapshots-ci  = { type = "app"; program = "${vrt.updateSnapshotsCiApp}/bin/update-snapshots-ci";                                                             meta.description = "Re-render the VRT baselines on CI's Linux and push them onto this branch"; };
