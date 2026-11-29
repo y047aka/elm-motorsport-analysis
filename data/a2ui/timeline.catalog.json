@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
+  "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
+  "protocolVersion": "1.0",
+  "title": "Race timeline",
+  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each a frame of three slots filled by trees of the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
+  "components": {
+    "Feed": {
+      "type": "object",
+      "description": "The column: its heading, what it says before anything has happened and once the reader has paged back to the start, and its posts, oldest first. The posts are revealed by the race clock against their elapsed time, so they are listed in that order.",
+      "properties": {
+        "component": { "const": "Feed" },
+        "head": { "type": "string" },
+        "empty": { "type": "string" },
+        "end": { "type": "string" },
+        "children": { "$ref": "#/$defs/ChildIds", "description": "The Post components, oldest first." }
+      },
+      "required": ["component", "head", "empty", "end", "children"]
+    },
+    "Post": {
+      "type": "object",
+      "description": "One thing that happened: who posted it, when, and the three slots it is drawn in.",
+      "properties": {
+        "component": { "const": "Post" },
+        "key": { "type": "string", "description": "Unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it." },
+        "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
+        "author": { "type": "string" },
+        "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
+        "avatar": { "$ref": "common_types.json#/$defs/Child" },
+        "headline": { "$ref": "common_types.json#/$defs/Child" },
+        "body": { "$ref": "common_types.json#/$defs/Child" }
+      },
+      "required": ["component", "key", "elapsed", "author", "stamp", "avatar", "headline", "body"]
+    },
+    "Text": {
+      "type": "object",
+      "properties": {
+        "component": { "const": "Text" },
+        "text": { "type": "string" }
+      },
+      "required": ["component", "text"]
+    },
+    "Row": {
+      "type": "object",
+      "description": "Children laid side by side, centred on one line.",
+      "properties": {
+        "component": { "const": "Row" },
+        "children": { "$ref": "#/$defs/ChildIds" }
+      },
+      "required": ["component", "children"]
+    },
+    "Column": {
+      "type": "object",
+      "description": "Children stacked.",
+      "properties": {
+        "component": { "const": "Column" },
+        "children": { "$ref": "#/$defs/ChildIds" }
+      },
+      "required": ["component", "children"]
+    },
+    "Line": {
+      "type": "object",
+      "description": "Children run together as one line of text.",
+      "properties": {
+        "component": { "const": "Line" },
+        "children": { "$ref": "#/$defs/ChildIds" }
+      },
+      "required": ["component", "children"]
+    },
+    "CarAvatar": {
+      "type": "object",
+      "description": "A car's badge, in the colours the renderer reads off the field. A car the field has no row for is drawn as race control's plain avatar.",
+      "properties": {
+        "component": { "const": "CarAvatar" },
+        "carNumber": { "type": "string" }
+      },
+      "required": ["component", "carNumber"]
+    },
+    "RaceControlAvatar": {
+      "type": "object",
+      "description": "Race control's avatar, in the colour of the flag it shows, or plain where it shows none.",
+      "properties": {
+        "component": { "const": "RaceControlAvatar" },
+        "flag": { "$ref": "#/$defs/Flag" }
+      },
+      "required": ["component"]
+    },
+    "ClassMark": {
+      "type": "object",
+      "description": "The mark of the class a car runs in, read off the field.",
+      "properties": {
+        "component": { "const": "ClassMark" },
+        "carNumber": { "type": "string" }
+      },
+      "required": ["component", "carNumber"]
+    },
+    "LapTime": {
+      "type": "object",
+      "description": "A lap time, coloured by how it rated when it was set.",
+      "properties": {
+        "component": { "const": "LapTime" },
+        "time": { "type": "integer", "minimum": 0, "description": "Milliseconds." },
+        "rating": { "$ref": "#/$defs/Rating" }
+      },
+      "required": ["component", "time", "rating"]
+    },
+    "SegmentStrip": {
+      "type": "object",
+      "description": "A lap's segments, each coloured by how it rated when the lap was set: the mini-sectors where the feed timed them, or else the three sectors.",
+      "properties": {
+        "component": { "const": "SegmentStrip" },
+        "miniSectors": { "$ref": "#/$defs/Segments", "description": "In track order, each named as the feed names it." },
+        "sectors": { "$ref": "#/$defs/Segments", "description": "Named S1, S2 and S3; a sector left out has no time to rate." }
+      },
+      "required": ["component"],
+      "oneOf": [
+        { "required": ["miniSectors"] },
+        { "required": ["sectors"] }
+      ]
+    },
+    "DriverName": {
+      "type": "object",
+      "description": "A driver's name, shortened by the renderer.",
+      "properties": {
+        "component": { "const": "DriverName" },
+        "name": { "type": "string", "description": "As the timing feed spells it: the surname in capitals." }
+      },
+      "required": ["component", "name"]
+    },
+    "Handover": {
+      "type": "object",
+      "description": "A car handed from one driver to another, shortened by the renderer.",
+      "properties": {
+        "component": { "const": "Handover" },
+        "handedOver": { "type": "string", "description": "As the timing feed spells it." },
+        "tookOver": { "type": "string", "description": "As the timing feed spells it." }
+      },
+      "required": ["component", "handedOver", "tookOver"]
+    }
+  },
+  "functions": {},
+  "$defs": {
+    "ChildIds": {
+      "description": "A list of child component ids. A template, the other shape a ChildList takes, is refused.",
+      "allOf": [
+        { "$ref": "common_types.json#/$defs/ChildList" },
+        { "type": "array" }
+      ]
+    },
+    "Flag": {
+      "type": "string",
+      "enum": ["fullCourseYellow", "safetyCar", "redFlag", "greenFlag"]
+    },
+    "Rating": {
+      "type": "string",
+      "enum": ["fastest", "personalBest", "standard"],
+      "description": "Against the record and the car's own best as they stood when the time was set."
+    },
+    "Segments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "time": { "type": "integer", "minimum": 0, "description": "Milliseconds." },
+          "rating": { "$ref": "#/$defs/Rating" }
+        },
+        "required": ["name"],
+        "dependentRequired": { "time": ["rating"], "rating": ["time"] },
+        "additionalProperties": false,
+        "description": "A segment with no time has no rating, and is drawn uncoloured."
+      }
+    },
+    "anyComponent": {
+      "oneOf": [
+        { "$ref": "#/components/Feed" },
+        { "$ref": "#/components/Post" },
+        { "$ref": "#/components/Text" },
+        { "$ref": "#/components/Row" },
+        { "$ref": "#/components/Column" },
+        { "$ref": "#/components/Line" },
+        { "$ref": "#/components/CarAvatar" },
+        { "$ref": "#/components/RaceControlAvatar" },
+        { "$ref": "#/components/ClassMark" },
+        { "$ref": "#/components/LapTime" },
+        { "$ref": "#/components/SegmentStrip" },
+        { "$ref": "#/components/DriverName" },
+        { "$ref": "#/components/Handover" }
+      ]
+    },
+    "anyFunction": {
+      "description": "The catalog defines no functions.",
+      "not": {}
+    }
+  }
+}

@@ -4,32 +4,12 @@ module TimelineFeed.Catalog exposing
     , fromSurface, countUpTo
     )
 
-{-| The timeline column's A2UI catalog: the components a surface for it may hold, and `fromSurface`, the reading of one into a `Feed`.
+{-| The reading of a surface written in the timeline column's A2UI catalog into a `Feed`, and the catalog's spellings the renderer needs.
 
-A post is a frame of three slots, and what fills a slot is a tree of the components below, so a post of a new kind is a new arrangement of them rather than a new component.
+The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their properties and what each means are its, and the backend's tests hold what `Round.TimelineFeed` writes to it.
+Nothing holds this reading to it but the lines of a backend file `TimelineFeedTest` reads, so a component or a property added there is read here by hand.
 
-| Component | Properties |
-| ------------------- | ----------------------------------------------------------------------------------------------- |
-| `Feed` | `head`, `empty`, `end` (strings); `children` (`Post`s) |
-| `Post` | `key`, `author`, `stamp` (strings); `elapsed` (race milliseconds); `avatar`, `headline`, `body` (one component's id each) |
-| `Text` | `text` |
-| `Row` | `children` -- laid side by side, centred on one line |
-| `Column` | `children` -- stacked |
-| `Line` | `children` -- run together as one line of text |
-| `CarAvatar` | `carNumber` |
-| `RaceControlAvatar` | `flag`? (`flagName`'s spelling) |
-| `ClassMark` | `carNumber` |
-| `LapTime` | `time` (milliseconds), `rating` (`ratingName`'s spelling) |
-| `SegmentStrip` | `miniSectors` or `sectors`: `[{name, time?, rating?}]` |
-| `DriverName` | `name` -- as the timing feed spells it |
-| `Handover` | `handedOver`, `tookOver` -- two names as the feed spells them |
-
-`children` is a list of ids. A car is named by its number and nothing more: its colours, class and team are the field's, looked up where it is drawn.
-A driver is named as the feed spells them, and how a name is shortened is the renderer's.
-The backend's `Round.TimelineFeed` is the producer this catalog is written for, and writes these names and spellings on its own side; `catalogId` is where the two agree.
-There is no property for a colour or a class name: how each component looks is the renderer's.
-
-The posts are revealed by the race clock against their `elapsed`, so a surface whose posts are out of that order is refused rather than revealed out of turn.
+A component whose properties are not what the catalog says is refused, and so is a surface whose posts are out of the order of their `elapsed`, which the race clock reveals them by.
 A surface whose components nest deeper than `maxDepth` is refused too, which is what stops one whose components name each other in a ring.
 
 @docs catalogId, flagName, ratingName
