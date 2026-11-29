@@ -83,8 +83,7 @@ suite =
                         |> Expect.equal Nothing
             , test "fails rather than listing a round nobody can name or date" <|
                 \_ ->
-                    -- The calendar file requires both, so a feed missing one is a
-                    -- broken export rather than a round to be shown without a name.
+                    -- The calendar file requires both, so a feed missing one is a broken export rather than a round to be shown without a name.
                     [ """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "date": "2025-05-10", "summary": "/s", "laps": "/l", "timeline": "/t" } ] } ] }"""
                     , """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "summary": "/s", "laps": "/l", "timeline": "/t" } ] } ] }"""
                     ]

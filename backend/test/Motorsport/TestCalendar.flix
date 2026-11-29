@@ -25,10 +25,7 @@ pub mod Motorsport.TestCalendar {
         Assert.assertTrue(Option.isEmpty(Calendar.find(calendar, 2025, "unknown_event")));
         Assert.assertTrue(Option.isEmpty(Calendar.find(calendar, 2019, "spa_6h")))
 
-    /// The decoder proves the shape of a date and nothing about it reaches
-    /// back to the season, so a round filed under the wrong season reads as a
-    /// date, and only the year gives it away. This is that check against the
-    /// file the run works off, not a fixture.
+    /// A round filed under the wrong season reads as a date, and only the year gives it away: the read checks a date's shape and not whose season it belongs to.
     @Test
     def testEveryDateCarriesItsOwnSeasonInTheRealFile(): Unit \ {Assert, IO} =
         match CalendarFile.read(CalendarFile.defaultPath()) {

@@ -162,10 +162,7 @@ type alias LoadedRound =
     }
 
 
-{-| The calendar and the car images are asked for here rather than by the pages
-that read them: a round reached by its URL still draws on both. Which calendar
-the app asks for is the route's first segment, the same word the server routes
-on; the top page opens on `Route.defaultSeries`.
+{-| The calendar and the car images are asked for here rather than by the pages that read them: a round reached by its URL still draws on both.
 -}
 init : String -> ( Model, Effect Msg )
 init series =

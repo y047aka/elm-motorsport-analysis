@@ -2,19 +2,17 @@ module Route exposing (Route(..), fromUrl, toString, href, seriesFromUrl, defaul
 
 {-| Client-side routing.
 
-@docs Route, fromUrl, toString, href, seriesFromUrl
+@docs Route, fromUrl, toString, href, seriesFromUrl, defaultSeries
 
 -}
 
 import Html
 import Html.Attributes
 import Url exposing (Url)
-import Url.Parser as Parser exposing ((</>), Parser, s, string, top)
+import Url.Parser as Parser exposing ((</>), Parser, string, top)
 
 
-{-| The first segment is the series, which the parser takes as any word rather
-than knowing the ones that exist -- the same rule the server routes by, and
-the calendar the word names answers for the rest.
+{-| The first segment is the series, which the parser takes as any word rather than knowing the ones that exist -- the same rule the server routes by, and the calendar the word names answers for the rest.
 -}
 type Route
     = Index
@@ -50,16 +48,14 @@ href route =
     Html.Attributes.href (toString route)
 
 
-{-| The top page carries no series in its URL and shows the one series there
-is.
+{-| The top page carries no series in its URL and shows the one series there is.
 -}
 defaultSeries : String
 defaultSeries =
     "wec"
 
 
-{-| The series the app opens on: the route's own word where the URL carries
-one, the default where it does not.
+{-| The series the app opens on: the URL's own word, or the default.
 -}
 seriesFromUrl : Url -> String
 seriesFromUrl url =
