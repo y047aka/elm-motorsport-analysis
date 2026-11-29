@@ -487,8 +487,7 @@ suite =
                             ]
             , test "messages that arrive and build no surface leave the round too, and say so" <|
                 \_ ->
-                    -- Every message read, and the last one a surface the
-                    -- catalog cannot take: no root to draw from.
+                    -- Every message read, and the surface they build one the catalog cannot take: no root to draw from.
                     loadingSpa
                         |> deliverSummary spa
                         |> deliverLaps spa

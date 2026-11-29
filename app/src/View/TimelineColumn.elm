@@ -3,7 +3,7 @@ module View.TimelineColumn exposing (Model, init, view)
 {-| The round's events as a column of the strip: what has happened by the race
 clock, newest first, one post per event.
 
-The feed -- the frame, the posts, their paging -- is `View.Feed`. The posts arrive as an A2UI surface, `TimelineFeed`'s; what is here is the renderer of its catalog, `TimelineFeed.Catalog`.
+The feed -- the frame, the posts, their paging -- is `View.Feed`. The posts arrive as an A2UI surface, `TimelineFeed`'s, and what is here draws what `TimelineFeed.Catalog` reads out of it.
 
 The visual tests locate the column by `data-timeline-column`.
 

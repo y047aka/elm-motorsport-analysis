@@ -1,6 +1,6 @@
 module TimelineFeed exposing (Surface(..), surfaceId, fromMessages)
 
-{-| The round's timeline column as the backend says it: the A2UI messages of the `_timeline.jsonl` file `Round.TimelineFeed` writes, built into a surface through `A2ui` and read into what `TimelineFeed.Catalog` draws.
+{-| The round's timeline column as the backend says it: the A2UI messages of the `_timeline.jsonl` file `Round.TimelineFeed` writes, built into a surface through `A2ui` and read by `TimelineFeed.Catalog` into what the column draws.
 
 @docs Surface, surfaceId, fromMessages
 

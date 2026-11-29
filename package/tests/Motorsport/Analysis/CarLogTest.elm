@@ -56,8 +56,7 @@ suite =
                         |> Expect.equal [ ( 2, Performance.Fastest ), ( 1, Performance.Fastest ) ]
             , test "a record the car's laps did not improve is the announcement's to tell" <|
                 \_ ->
-                    -- The lap took the class's record without improving the car's
-                    -- own best, so nothing but the announcement tells it.
+                    -- The lap took the class's record without improving the car's own best, so nothing but the announcement tells it.
                     [ lapAt 1 60000 |> timed 61000 |> bestSoFar 60000 |> announcing [ FastestLap ] ]
                         |> linesBy 100000
                         |> List.map (\line -> ( line.lap, line.label, line.level ))

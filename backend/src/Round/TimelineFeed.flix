@@ -1,4 +1,4 @@
-/// The round's events said as an A2UI surface for the app's timeline column: one post per event, each arranged out of the components of the app's `TimelineFeed.Catalog`.
+/// The round's events said as an A2UI surface for the app's timeline column: one post per event, each arranged out of the components of the timeline catalog.
 ///
 /// Which events are posted, what each is called and how each post is arranged are decided here; how a component looks is the app's.
 /// A car is named by its number and a driver by the name the feed spells, and the app looks up the one and formats the other.

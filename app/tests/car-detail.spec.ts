@@ -147,7 +147,7 @@ function classRow(page: Page, carNumber: string, className: string) {
 /** Every column of the strip, left to right: a class's named, a car's numbered,
  * the tracker's as `TRACKER`, the timeline column's as `TIMELINE`. A class's column
  * carries its class on the card it is; a car's panel carries its number deeper
- * in, and the tracker's and the timeline column carry their own marks. */
+ * in, and the tracker's column and the timeline column carry their own marks. */
 function stripOrder(page: Page) {
   return page.locator('#column-strip > div').evaluateAll((cells) =>
     cells.map(

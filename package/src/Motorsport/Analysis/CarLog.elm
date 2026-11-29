@@ -1,10 +1,9 @@
 module Motorsport.Analysis.CarLog exposing (Line, lines)
 
-{-| One car's race, as the list of what has happened to it: what race control
-announced about it, the stops it made, and the laps that improved its own best.
+{-| One car's race, as the list of what has happened to it: what race control announced about it, the stops it made, and the laps that improved its own best.
 
-All three come off the car's laps, which are handed over whole with the clock
-beside them rather than cut. The clock cuts the lines and not the laps.
+All three come off the car's laps, which are handed over whole with the clock beside them rather than cut.
+The clock cuts the lines and not the laps.
 
 A line says what happened, which lap it fell on, and how the time it names rates
 against the records. How any of that is drawn belongs to the panel reading it.
@@ -39,11 +38,10 @@ type alias Line =
 {-| What has happened to the car by the clock, newest first.
 
 A driver change tells no line: the runs name their own drivers, through
-[`Race.Stint`](Motorsport-Race-Stint). Nor does the leader's stop, which is the
-field's to tell: the car's own stop line already says when it stopped.
+[`Race.Stint`](Motorsport-Race-Stint).
+Nor does the leader's stop, which is the field's to tell: the car's own stop line already says when it stopped.
 
-Where two lines share a moment the announcement is told first: the sort is stable,
-and the announcements go in ahead of the stops and the bests.
+Where two lines share a moment the announcement is told first: the sort is stable, and the announcements go in ahead of the stops and the bests.
 
 -}
 lines : { elapsed : Instant } -> Car -> List Line
@@ -104,9 +102,7 @@ recordTimes =
     List.filter (Tuple.second >> (==) FastestLap) >> List.map (Tuple.first >> .elapsed)
 
 
-{-| Whether the car's own laps tell the announcement: the lap that took the record
-improved the car's best as well, so the announcement and that lap's line name one
-instant and one time, and the lap's line is the one kept.
+{-| Whether the car's own laps tell the announcement: the lap that took the record improved the car's best as well, so the announcement and that lap's line name one instant and one time, and the lap's line is the one kept.
 -}
 toldByOwnBest : List Line -> ( Lap, Announcement ) -> Bool
 toldByOwnBest bests ( lap, announcement ) =

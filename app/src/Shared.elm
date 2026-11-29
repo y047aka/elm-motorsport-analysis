@@ -115,9 +115,7 @@ is. A round whose circuit has a drawing here waits on a third thing -- its
 drawing -- so having both of these is a state rather than the move to `Loaded`,
 and is held as `GotBoth` until that one arrives.
 
-The timeline column's surface is not one of the three and gates nothing: a
-fraction of the size of the laps, it commonly arrives before there is a round to
-put it on, and is kept until there is.
+The timeline column's surface is not one of the three and gates nothing: a fraction of the size of the laps, it commonly arrives before there is a round to put it on, and is kept until there is.
 
 -}
 type Files
@@ -287,9 +285,8 @@ update msg m =
         LapsLoaded_Wec key (Err error) ->
             ( { m | round = didNotArrive key error m.round }, Effect.none )
 
+        -- The timeline column goes without rather than the round, and says why: a page draws every other part of one from the summary and the laps.
         TimelineLoaded_Wec key (Ok messages) ->
-            -- The timeline column goes without rather than the round, and says why: a page
-            -- draws every other part of one from the summary and the laps.
             ( { m
                 | round =
                     timelineArrived key
