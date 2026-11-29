@@ -79,7 +79,7 @@ rawLapDecoder =
         |> required "crossingFinishLineInPit" flagDecoder
         |> required "pitTime" optionalDurationDecoder
         |> required "flagAtFl" flagAtFlDecoder
-        |> optional "events" (Decode.list announcementDecoder) []
+        |> optional "announced" (Decode.list announcementDecoder) []
 
 
 {-| A name this app has no announcement for fails the round: a car's `retired` read as nothing would be a car that never stopped running.

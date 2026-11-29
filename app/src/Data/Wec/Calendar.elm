@@ -41,7 +41,7 @@ type alias Round =
     , date : String
     , summary : String
     , laps : String
-    , events : String
+    , timeline : String
     }
 
 
@@ -92,4 +92,4 @@ roundDecoder =
         (field "date" string)
         (field "summary" string)
         (field "laps" string)
-        (field "events" string)
+        (field "timeline" string)

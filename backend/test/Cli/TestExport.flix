@@ -26,7 +26,7 @@ pub mod Cli.TestExport {
 
     /// The paths are never reached: `read` decides before anything is written.
     def task(entry: Entry): FileTask.Output =
-        { directory = "", outputPath = "", lapsPath = "", eventsPath = "", entry = entry }
+        { directory = "", outputPath = "", lapsPath = "", timelinePath = "", entry = entry }
 
     def readBack(loaded: Entry, wanted: Entry): Result[CliError, Rendered] \ IO =
         TestSupport.onRound(loaded, TestLapRow.sampleLaps(), () -> Export.read(task(wanted)))
@@ -55,7 +55,7 @@ pub mod Cli.TestExport {
                 // set on lap 2, car 12 handed from its first driver to its second, and
                 // the safety car car 12's lap 1 crossed under with the green its lap 2
                 // did.
-                Assert.assertTrue(List.length(lines(rendered#eventsJsonl)) == 2 + 7)
+                Assert.assertTrue(List.length(lines(rendered#timelineJsonl)) == 2 + 7)
             case Err(_) => Assert.assertTrue(false)
         }
 

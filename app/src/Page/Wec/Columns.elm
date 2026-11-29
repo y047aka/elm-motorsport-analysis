@@ -7,7 +7,7 @@ module Page.Wec.Columns exposing
 {-| The strip of columns: what order they stand in, which one a pointer is
 carrying, and where each is drawn while that goes on.
 
-A column belongs to a class, to a car, to the tracker or to the events
+A column belongs to a class, to a car, to the tracker or to the timeline
 table; `StripKey` is that choice, and the order -- `Columns` -- is a list of
 them. Every edit is total.
 
@@ -40,14 +40,14 @@ import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 import Task
 
 
-{-| A column of the strip: a class's, a car's, the tracker's or the events
+{-| A column of the strip: a class's, a car's, the tracker's or the timeline
 table's.
 -}
 type StripKey
     = Car CarNumber
     | ClassColumn Class
     | Tracker
-    | Events
+    | Timeline
 
 
 keyName : StripKey -> String
@@ -62,8 +62,8 @@ keyName key =
         Tracker ->
             "tracker"
 
-        Events ->
-            "events"
+        Timeline ->
+            "timeline"
 
 
 {-| What a column is called when one is spoken about, which is what the reader
@@ -81,8 +81,8 @@ name key =
         Tracker ->
             "Tracker"
 
-        Events ->
-            "Events column"
+        Timeline ->
+            "Timeline column"
 
 
 carOfKey : StripKey -> Maybe CarNumber
@@ -98,7 +98,7 @@ carOfKey key =
 {-| The order of the strip: the columns, in the order the reader left them
 in. An order nobody has touched is the strip as the round opens it -- one
 column per class the field has cars out in, in the order a classification
-lists the classes, the tracker's column and then the events column behind
+lists the classes, the tracker's column and then the timeline column behind
 them -- which is what `keysOf` reads out of the field; the first open, close
 or move writes that opening down as a list.
 -}
@@ -111,7 +111,7 @@ keysOf snapshot columns =
     case columns of
         [] ->
             List.map ClassColumn (classesOf snapshot)
-                ++ [ Tracker, Events ]
+                ++ [ Tracker, Timeline ]
 
         keys ->
             keys
@@ -135,7 +135,7 @@ resolve snapshot =
                 Tracker ->
                     True
 
-                Events ->
+                Timeline ->
                     True
         )
 

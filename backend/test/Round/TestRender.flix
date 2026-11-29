@@ -99,15 +99,15 @@ pub mod Round.TestRender {
     @Test
     def aLapCarriesWhatWasAnnouncedOnIt(): Unit \ {Assert, IO} =
         let jsonl = jsonlOf(sampleRawLaps());
-        Assert.assertTrue(String.contains({substr = "\"events\": [\"driverChange\"] }"}, lapLine("12", 1, jsonl)));
-        Assert.assertTrue(String.contains({substr = "\"events\": [\"fastestLap\", \"finished\"] }"}, lapLine("12", 2, jsonl)))
+        Assert.assertTrue(String.contains({substr = "\"announced\": [\"driverChange\"] }"}, lapLine("12", 1, jsonl)));
+        Assert.assertTrue(String.contains({substr = "\"announced\": [\"fastestLap\", \"finished\"] }"}, lapLine("12", 2, jsonl)))
 
-    /// The field's own events fall on no lap, and a lap nothing was announced on carries no `events` at all.
+    /// The field's own events fall on no lap, and a lap nothing was announced on carries no `announced` at all.
     @Test
     def aLapNothingWasAnnouncedOnCarriesNoEvents(): Unit \ {Assert, IO} =
         let jsonl = jsonlOf(sampleRawLaps());
         Assert.assertTrue(not String.contains({substr = "raceStart"}, jsonl));
-        Assert.assertTrue(List.length(String.splitOn({substr = "\"events\""}, jsonl)) - 1 == 3)
+        Assert.assertTrue(List.length(String.splitOn({substr = "\"announced\""}, jsonl)) - 1 == 3)
 
     @Test
     def testRenderJsonlRendersEveryLap(): Unit \ {Assert, IO} =

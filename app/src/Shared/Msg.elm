@@ -12,9 +12,9 @@ import Data.Wec.Calendar as Calendar
 import Data.Wec.CarImage exposing (CarImages)
 import Data.Wec.Circuits exposing (Drawing)
 import Data.Wec.Laps as WecLaps
-import EventsFeed.Catalog as Catalog
 import Http
 import Motorsport.Replay as Replay
+import TimelineFeed.Catalog as Catalog
 
 
 {-| The file responses carry the round they were asked for.
@@ -30,6 +30,6 @@ type Msg
     | FetchJson_Wec { season : String, event : String }
     | JsonLoaded_Wec { season : Int, id : String } (Result Http.Error Wec.Event)
     | LapsLoaded_Wec { season : Int, id : String } (Result Http.Error (List WecLaps.RawLap))
-    | EventsLoaded_Wec { season : Int, id : String } (Result Http.Error Catalog.Feed)
+    | TimelineLoaded_Wec { season : Int, id : String } (Result Http.Error Catalog.Feed)
     | DrawingLoaded { season : Int, id : String } String (Result Http.Error Drawing)
     | ReplayMsg Replay.Msg

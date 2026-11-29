@@ -35,20 +35,20 @@ pub mod Round.Render {
         }
 
     /// One A2UI message per line.
-    pub def renderEventsJsonl(posts: List[Round.EventsFeed.Post]): String =
-        Round.EventsFeed.messages(posts)
+    pub def renderTimelineJsonl(posts: List[Round.TimelineFeed.Post]): String =
+        Round.TimelineFeed.messages(posts)
             |> List.map(message -> "${Extra.renderOnOneLine(message)}\n")
             |> List.join("")
 
-    /// A lap line carries `events`, the names of what was announced on that lap in the order the timeline holds them, where anything was; every car event falls on one of the car's own laps.
-    /// The field's own events -- a flag, the start -- fall on no lap, and travel in the events column's file alone.
+    /// A lap line carries `announced`, the names of what was announced on that lap in the order the timeline holds them, where anything was; every car event falls on one of the car's own laps.
+    /// The field's own events -- a flag, the start -- fall on no lap, and travel in the timeline column's file alone.
     pub def renderJsonl(laps: List[Placed], timeline: List[Timeline.Event]): String =
         let announced = announcedOn(timeline);
         laps
             |> List.map(lap -> {
                 let key = (lap#lap#car#carNumber, lap#lap#lapNumber);
                 let events = Map.get(key, announced) |> Option.getWithDefault(Nil);
-                "${Extra.renderOnOneLine(withEvents(withPosition(Wec.toJson(lap#lap), lap#position), events))}\n"
+                "${Extra.renderOnOneLine(withAnnounced(withPosition(Wec.toJson(lap#lap), lap#position), events))}\n"
             })
             |> List.join("")
 
@@ -64,11 +64,11 @@ pub mod Round.Render {
                 }
             }, Map.empty())
 
-    def withEvents(lap: Json, events: List[String]): Json =
+    def withAnnounced(lap: Json, events: List[String]): Json =
         match (lap, events) {
             case (_, Nil) => lap
             case (JObject(fields), _) =>
-                JObject(List.append(fields, ("events", JArray(events |> List.map(JString) |> List.toVector)) :: Nil))
+                JObject(List.append(fields, ("announced", JArray(events |> List.map(JString) |> List.toVector)) :: Nil))
             case (other, _) => other
         }
 

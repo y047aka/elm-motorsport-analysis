@@ -9,7 +9,7 @@ module A2ui exposing
 
 Nothing here is the sport's, and nothing here draws: which components exist and what they look like is a catalog's.
 
-What is read is what the backend's `Round.EventsFeed` writes, and every property it writes is a literal.
+What is read is what the backend's `Round.TimelineFeed` writes, and every property it writes is a literal.
 A data model, a `@path` binding, a template, an `@call` and `deleteSurface` are not read, and a surface that uses one is refused rather than read as if it did not: the messages that carry them fail in `A2ui.Decode`, and a binding or a template reads as the literal object it is, which no catalog property takes.
 
 @docs Message, Component

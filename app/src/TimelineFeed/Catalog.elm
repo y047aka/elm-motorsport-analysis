@@ -1,10 +1,10 @@
-module EventsFeed.Catalog exposing
+module TimelineFeed.Catalog exposing
     ( catalogId, flagName, ratingName
     , Feed, Post, Node(..), Segments(..), Rating
     , fromSurface, countUpTo
     )
 
-{-| The events column's A2UI catalog: the components a surface for it may hold, and `fromSurface`, the reading of one into a `Feed`.
+{-| The timeline column's A2UI catalog: the components a surface for it may hold, and `fromSurface`, the reading of one into a `Feed`.
 
 A post is a frame of three slots, and what fills a slot is a tree of the components below, so a post of a new kind is a new arrangement of them rather than a new component.
 
@@ -26,7 +26,7 @@ A post is a frame of three slots, and what fills a slot is a tree of the compone
 
 `children` is a list of ids. A car is named by its number and nothing more: its colours, class and team are the field's, looked up where it is drawn.
 A driver is named as the feed spells them, and how a name is shortened is the renderer's.
-The backend's `Round.EventsFeed` is the producer this catalog is written for, and writes these names and spellings on its own side; `catalogId` is where the two agree.
+The backend's `Round.TimelineFeed` is the producer this catalog is written for, and writes these names and spellings on its own side; `catalogId` is where the two agree.
 There is no property for a colour or a class name: how each component looks is the renderer's.
 
 The posts are revealed by the race clock against their `elapsed`, so a surface whose posts are out of that order is refused rather than revealed out of turn.
@@ -52,7 +52,7 @@ import Motorsport.Sector as Sector exposing (BySector)
 
 catalogId : String
 catalogId =
-    "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:3"
+    "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1"
 
 
 {-| A flag as `RaceControlAvatar.flag` spells it: the spelling the Flix `Motorsport.Flag` writes, which `Flag.fromString` reads back.

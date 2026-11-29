@@ -1,10 +1,10 @@
-/// The round's events said as an A2UI surface for the app's events column: one post per event, each arranged out of the components of the app's `EventsFeed.Catalog`.
+/// The round's events said as an A2UI surface for the app's timeline column: one post per event, each arranged out of the components of the app's `TimelineFeed.Catalog`.
 ///
 /// Which events are posted, what each is called and how each post is arranged are decided here; how a component looks is the app's.
 /// A car is named by its number and a driver by the name the feed spells, and the app looks up the one and formats the other.
 ///
-/// The catalog is the app's, so a component or a property this writes that `EventsFeed.Catalog` does not read is a surface the app refuses whole; `catalogId` is where the two agree on which catalog that is.
-pub mod Round.EventsFeed {
+/// The catalog is the app's, so a component or a property this writes that `TimelineFeed.Catalog` does not read is a surface the app refuses whole; `catalogId` is where the two agree on which catalog that is.
+pub mod Round.TimelineFeed {
 
     use oj::OrderedJson.Json
     use oj::OrderedJson.Json.{JObject, JArray, JNumber, JString}
@@ -17,9 +17,9 @@ pub mod Round.EventsFeed {
     use Util.A2ui.Component
     use Util.Duration.Duration
 
-    pub def surfaceId(): String = "events"
+    pub def surfaceId(): String = "timeline"
 
-    pub def catalogId(): String = "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:3"
+    pub def catalogId(): String = "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1"
 
     /// How a time reads against the record and the car's own best when it was set.
     pub enum Rating with Eq {
@@ -265,7 +265,7 @@ pub mod Round.EventsFeed {
                 case None         => Nil
             })) |> List.toVector)
 
-    /// The app's `EventsFeed.Catalog.ratingName`.
+    /// The app's `TimelineFeed.Catalog.ratingName`.
     def ratingName(r: Rating): String =
         match r {
             case Rating.Fastest      => "fastest"

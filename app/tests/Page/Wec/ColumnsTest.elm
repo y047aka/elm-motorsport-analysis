@@ -27,12 +27,12 @@ suite : Test
 suite =
     describe "Page.Wec.Columns"
         [ describe "the opening strip"
-            [ test "one column per class, in the order the grid lists them, the tracker and the events column behind them" <|
+            [ test "one column per class, in the order the grid lists them, the tracker and the timeline column behind them" <|
                 \_ ->
                     Columns.init
                         |> keysOf
                         |> Expect.equal
-                            [ classColumnOf "HYPERCAR", classColumnOf "LMGT3", Tracker, Events ]
+                            [ classColumnOf "HYPERCAR", classColumnOf "LMGT3", Tracker, Timeline ]
             ]
         , describe "grabbing and releasing"
             [ test "picking a column up changes nothing" <|
@@ -40,7 +40,7 @@ suite =
                     Columns.init
                         |> step (Grab (Car "1") (place 1 0))
                         |> keys
-                        |> Expect.equal (classColumns ++ [ Tracker, Events ])
+                        |> Expect.equal (classColumns ++ [ Tracker, Timeline ])
             , test "a carry let go of where it began leaves the strip where it stood" <|
                 \_ ->
                     Columns.init
@@ -60,18 +60,18 @@ suite =
                                 |> step (Drop (place 1 Columns.width))
                                 |> keys
                                 |> Expect.equal
-                                    ([ nextKey, headKey ] ++ List.drop 2 classColumns ++ [ Tracker, Events ])
+                                    ([ nextKey, headKey ] ++ List.drop 2 classColumns ++ [ Tracker, Timeline ])
 
                         _ ->
                             Expect.fail "the fixture fields fewer than two classes"
             ]
         , describe "opening and closing"
-            [ test "a car opened joins the back of the strip, behind the events column" <|
+            [ test "a car opened joins the back of the strip, behind the timeline column" <|
                 \_ ->
                     Columns.init
                         |> step (Open (Car "9"))
                         |> keysOf
-                        |> Expect.equal (classColumns ++ [ Tracker, Events, Car "9" ])
+                        |> Expect.equal (classColumns ++ [ Tracker, Timeline, Car "9" ])
             , test "a class's column opened again joins the back and not its old place" <|
                 \_ ->
                     Columns.init
@@ -79,14 +79,14 @@ suite =
                         |> step (Open (classColumnOf "HYPERCAR"))
                         |> keysOf
                         |> Expect.equal
-                            [ classColumnOf "LMGT3", Tracker, Events, classColumnOf "HYPERCAR" ]
+                            [ classColumnOf "LMGT3", Tracker, Timeline, classColumnOf "HYPERCAR" ]
             , test "opening a column the strip holds already changes nothing" <|
                 \_ ->
                     case classColumns of
                         headKey :: _ ->
                             step (Open headKey) Columns.init
                                 |> keysOf
-                                |> Expect.equal (classColumns ++ [ Tracker, Events ])
+                                |> Expect.equal (classColumns ++ [ Tracker, Timeline ])
 
                         [] ->
                             Expect.fail "the fixture fields no class columns"
@@ -97,7 +97,7 @@ suite =
                         |> step (Close (classColumnOf "LMGT3"))
                         |> step (Close (classColumnOf "HYPERCAR"))
                         |> step (Close Tracker)
-                        |> step (Close Events)
+                        |> step (Close Timeline)
                         |> step (Close (Car "9"))
                         |> keysOf
                         |> Expect.equal [ Car "9" ]
@@ -122,13 +122,13 @@ suite =
             [ test "stepping the tracker fixes it among the columns" <|
                 \_ ->
                     -- One step left: the tracker steps in behind the first
-                    -- class's column, ahead of the last one and of the events
+                    -- class's column, ahead of the last one and of the timeline
                     -- table, which holds the back.
                     Columns.init
                         |> step (Step Tracker -1)
                         |> keys
                         |> Expect.equal
-                            (List.take (List.length classColumns - 1) classColumns ++ [ Tracker ] ++ List.drop (List.length classColumns - 1) classColumns ++ [ Events ])
+                            (List.take (List.length classColumns - 1) classColumns ++ [ Tracker ] ++ List.drop (List.length classColumns - 1) classColumns ++ [ Timeline ])
             ]
         , describe "carries"
             [ test "a step is ignored while a column is carried" <|
@@ -167,8 +167,8 @@ suite =
         , describe "reading the strip"
             [ test "resolve drops cars the field no longer holds and keeps the tracker" <|
                 \_ ->
-                    Columns.resolve field [ Car "1", Car "9", Tracker, Events ]
-                        |> Expect.equal [ Car "1", Tracker, Events ]
+                    Columns.resolve field [ Car "1", Car "9", Tracker, Timeline ]
+                        |> Expect.equal [ Car "1", Tracker, Timeline ]
             , test "resolve keeps a class the field has cars in and drops one it has none of" <|
                 \_ ->
                     Columns.resolve field [ classColumnOf "LMP2", classColumnOf "HYPERCAR" ]
@@ -254,12 +254,12 @@ keysOf model =
 
 {-| The columns the strip opens with: one for each class the fixture's field has
 cars out in, in the order the grid lists the classes, the tracker's column and
-the events column behind them -- which is why both are filtered out here.
+the timeline column behind them -- which is why both are filtered out here.
 -}
 classColumns : List StripKey
 classColumns =
     Columns.keysOf field Columns.init.order
-        |> List.filter (\key -> key /= Tracker && key /= Events)
+        |> List.filter (\key -> key /= Tracker && key /= Timeline)
 
 
 classColumnOf : String -> StripKey

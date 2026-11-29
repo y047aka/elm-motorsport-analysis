@@ -79,7 +79,7 @@ Every other round's files are ignored rather than committed; `.#tauri-build` is 
 A round left unwritten is quiet: the dev server answers `/api` for it with a 502, and a Tauri bundle hands back its own `index.html`, which then fails to decode.
 A kept file is an export like any other, so a summary that grows a key the drawing is chosen by has to be written out again over the kept rounds: `track.circuit` missing reads as a circuit with no drawing.
 
-**The timeline is rows too**: the load counts it off the laps into `timeline_events`, so a lap corrected in SQL reaches the summary and the laps on the next export and the events — a lap line's `events`, the events column — not at all, and the next load rebuilds every table off the CSV and takes the correction with it.
+**The timeline is rows too**: the load counts it off the laps into `timeline_events`, so a lap corrected in SQL reaches the summary and the laps on the next export and the events — a lap line's `announced`, the timeline column's file — not at all, and the next load rebuilds every table off the CSV and takes the correction with it.
 Correct `timeline_events` beside `laps`.
 
 ## Architecture

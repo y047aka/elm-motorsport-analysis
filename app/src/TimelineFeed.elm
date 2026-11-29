@@ -1,6 +1,6 @@
-module EventsFeed exposing (Surface(..), surfaceId, fromJsonl)
+module TimelineFeed exposing (Surface(..), surfaceId, fromJsonl)
 
-{-| The round's events column as the backend says it: the `_events.jsonl` file `Round.EventsFeed` writes, one A2UI message a line, read back through `A2ui` into what `EventsFeed.Catalog` draws.
+{-| The round's timeline column as the backend says it: the `_timeline.jsonl` file `Round.TimelineFeed` writes, one A2UI message a line, read back through `A2ui` into what `TimelineFeed.Catalog` draws.
 
 @docs Surface, surfaceId, fromJsonl
 
@@ -8,8 +8,8 @@ module EventsFeed exposing (Surface(..), surfaceId, fromJsonl)
 
 import A2ui
 import A2ui.Decode
-import EventsFeed.Catalog as Catalog
 import Internal.Jsonl as Jsonl
+import TimelineFeed.Catalog as Catalog
 
 
 {-| The surface the column draws, whether it has yet to arrive, or why it could not be read.
@@ -24,7 +24,7 @@ type Surface
 -}
 surfaceId : String
 surfaceId =
-    "events"
+    "timeline"
 
 
 {-| The whole file or nothing: a line that is no message, a message the surface cannot take and a component the catalog has none of each refuse it.

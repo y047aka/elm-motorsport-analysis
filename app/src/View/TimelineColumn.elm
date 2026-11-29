@@ -1,18 +1,16 @@
-module View.EventsColumn exposing (Model, init, view)
+module View.TimelineColumn exposing (Model, init, view)
 
 {-| The round's events as a column of the strip: what has happened by the race
 clock, newest first, one post per event.
 
-The feed -- the frame, the posts, their paging -- is `View.Feed`. The posts arrive as an A2UI surface, `EventsFeed`'s; what is here is the renderer of its catalog, `EventsFeed.Catalog`.
+The feed -- the frame, the posts, their paging -- is `View.Feed`. The posts arrive as an A2UI surface, `TimelineFeed`'s; what is here is the renderer of its catalog, `TimelineFeed.Catalog`.
 
-The visual tests locate the column by `data-events-column`.
+The visual tests locate the column by `data-timeline-column`.
 
 -}
 
 import Array
 import Dict exposing (Dict)
-import EventsFeed exposing (Surface)
-import EventsFeed.Catalog as Catalog
 import Html exposing (Html, div, span, text)
 import Html.Attributes as Attributes exposing (attribute)
 import Html.Lazy
@@ -24,6 +22,8 @@ import Motorsport.Lap.Performance as Performance
 import Motorsport.Lap.SegmentStrip as SegmentStrip
 import Motorsport.Race.Car exposing (Car)
 import PersonName.Parse exposing (fromUppercasedSurname)
+import TimelineFeed exposing (Surface)
+import TimelineFeed.Catalog as Catalog
 import View.CarNumberBadge as CarNumberBadge
 import View.ClassMark as ClassMark
 import View.Feed as Feed
@@ -57,14 +57,14 @@ view controls model cars surface clock =
     let
         frame head body =
             Feed.view
-                { attributes = [ attribute "data-events-column" "" ]
+                { attributes = [ attribute "data-timeline-column" "" ]
                 , corner = controls.corner
                 , head = text head
                 , body = body
                 }
     in
     case surface of
-        EventsFeed.Read feed ->
+        TimelineFeed.Read feed ->
             frame feed.head
                 (Html.Lazy.lazy5 (posts controls.earlier)
                     model
@@ -74,13 +74,13 @@ view controls model cars surface clock =
                     (clockStep clock)
                 )
 
-        EventsFeed.Arriving ->
+        TimelineFeed.Arriving ->
             frame "Race Timeline" (text "")
 
-        EventsFeed.Unreadable problem ->
+        TimelineFeed.Unreadable problem ->
             frame "Race Timeline"
                 (div [ Attributes.class "p-5 text-center italic text-muted-foreground" ]
-                    [ text ("The events could not be read: " ++ problem) ]
+                    [ text ("The timeline could not be read: " ++ problem) ]
                 )
 
 

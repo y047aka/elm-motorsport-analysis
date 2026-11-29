@@ -1,19 +1,19 @@
-module EventsFeedTest exposing (suite)
+module TimelineFeedTest exposing (suite)
 
 import A2ui exposing (Message(..), Value(..))
 import Array
 import Dict
-import EventsFeed
-import EventsFeed.Catalog as Catalog exposing (Node(..), Segments(..))
 import Expect
 import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Test exposing (Test, describe, test)
+import TimelineFeed
+import TimelineFeed.Catalog as Catalog exposing (Node(..), Segments(..))
 
 
 suite : Test
 suite =
-    describe "EventsFeed"
+    describe "TimelineFeed"
         [ backend
         , spellings
         , handBuiltTests
@@ -24,15 +24,15 @@ suite =
 -- THE BACKEND'S FILE
 
 
-{-| Lines `Round.EventsFeed` wrote for 2025's COTA, with the feed's `children` cut to the three posts kept: race control's safety car, a fastest lap, and a driver change.
+{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the three posts kept: race control's safety car, a fastest lap, and a driver change.
 -}
 cotaLines : String
 cotaLines =
-    [ """{ "version": "1.0", "createSurface": { "surfaceId": "events", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:3" } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "events", "components": [{ "id": "root", "component": "Feed", "head": "Race Timeline", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p39"] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "events", "components": [{ "id": "p1", "component": "Post", "key": "1", "elapsed": 199104, "author": "Race Control", "stamp": "3:19", "avatar": "p1.avatar", "headline": "p1.headline", "body": "p1.body" }, { "id": "p1.avatar", "component": "RaceControlAvatar", "flag": "safetyCar" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "events", "components": [{ "id": "p2", "component": "Post", "key": "2", "elapsed": 387414, "author": "AF Corse", "stamp": "6:27 · Lap 2", "avatar": "p2.avatar", "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.avatar", "component": "CarAvatar", "carNumber": "83" }, { "id": "p2.headline", "component": "Row", "children": ["p2.headline.0", "p2.headline.1"] }, { "id": "p2.headline.0", "component": "Text", "text": "#83" }, { "id": "p2.headline.1", "component": "ClassMark", "carNumber": "83" }, { "id": "p2.body", "component": "Column", "children": ["p2.body.0", "p2.body.1"] }, { "id": "p2.body.0", "component": "Line", "children": ["p2.body.0.0", "p2.body.0.1", "p2.body.0.2", "p2.body.0.3"] }, { "id": "p2.body.0.0", "component": "Text", "text": "Class Fastest Lap · " }, { "id": "p2.body.0.1", "component": "DriverName", "name": "Philip HANSON" }, { "id": "p2.body.0.2", "component": "Text", "text": " · " }, { "id": "p2.body.0.3", "component": "LapTime", "time": 188310, "rating": "fastest" }, { "id": "p2.body.1", "component": "SegmentStrip", "sectors": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "events", "components": [{ "id": "p39", "component": "Post", "key": "39", "elapsed": 796461, "author": "Akkodis ASP Team", "stamp": "13:16 · Lap 4", "avatar": "p39.avatar", "headline": "p39.headline", "body": "p39.body" }, { "id": "p39.avatar", "component": "CarAvatar", "carNumber": "87" }, { "id": "p39.headline", "component": "Row", "children": ["p39.headline.0", "p39.headline.1"] }, { "id": "p39.headline.0", "component": "Text", "text": "#87" }, { "id": "p39.headline.1", "component": "ClassMark", "carNumber": "87" }, { "id": "p39.body", "component": "Handover", "handedOver": "Clemens SCHMID", "tookOver": "Petru UMBRARESCU" }] } }"""
+    [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "head": "Race Timeline", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p39"] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "key": "1", "elapsed": 199104, "author": "Race Control", "stamp": "3:19", "avatar": "p1.avatar", "headline": "p1.headline", "body": "p1.body" }, { "id": "p1.avatar", "component": "RaceControlAvatar", "flag": "safetyCar" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "key": "2", "elapsed": 387414, "author": "AF Corse", "stamp": "6:27 · Lap 2", "avatar": "p2.avatar", "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.avatar", "component": "CarAvatar", "carNumber": "83" }, { "id": "p2.headline", "component": "Row", "children": ["p2.headline.0", "p2.headline.1"] }, { "id": "p2.headline.0", "component": "Text", "text": "#83" }, { "id": "p2.headline.1", "component": "ClassMark", "carNumber": "83" }, { "id": "p2.body", "component": "Column", "children": ["p2.body.0", "p2.body.1"] }, { "id": "p2.body.0", "component": "Line", "children": ["p2.body.0.0", "p2.body.0.1", "p2.body.0.2", "p2.body.0.3"] }, { "id": "p2.body.0.0", "component": "Text", "text": "Class Fastest Lap · " }, { "id": "p2.body.0.1", "component": "DriverName", "name": "Philip HANSON" }, { "id": "p2.body.0.2", "component": "Text", "text": " · " }, { "id": "p2.body.0.3", "component": "LapTime", "time": 188310, "rating": "fastest" }, { "id": "p2.body.1", "component": "SegmentStrip", "sectors": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p39", "component": "Post", "key": "39", "elapsed": 796461, "author": "Akkodis ASP Team", "stamp": "13:16 · Lap 4", "avatar": "p39.avatar", "headline": "p39.headline", "body": "p39.body" }, { "id": "p39.avatar", "component": "CarAvatar", "carNumber": "87" }, { "id": "p39.headline", "component": "Row", "children": ["p39.headline.0", "p39.headline.1"] }, { "id": "p39.headline.0", "component": "Text", "text": "#87" }, { "id": "p39.headline.1", "component": "ClassMark", "carNumber": "87" }, { "id": "p39.body", "component": "Handover", "handedOver": "Clemens SCHMID", "tookOver": "Petru UMBRARESCU" }] } }"""
     ]
         |> String.join "\n"
 
@@ -41,7 +41,7 @@ backend : Test
 backend =
     test "the backend's lines read as the posts they say" <|
         \_ ->
-            EventsFeed.fromJsonl cotaLines
+            TimelineFeed.fromJsonl cotaLines
                 |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), ( p.author, p.avatar, p.headline ), p.body )))
                 |> Expect.equal
                     (Ok
@@ -117,9 +117,9 @@ handBuilt given posts extra =
                 ]
             ]
     in
-    [ CreateSurface { surfaceId = "events", catalogId = given.catalogId, components = [] }
+    [ CreateSurface { surfaceId = "timeline", catalogId = given.catalogId, components = [] }
     , UpdateComponents
-        { surfaceId = "events"
+        { surfaceId = "timeline"
         , components =
             component "root"
                 "Feed"
@@ -128,7 +128,7 @@ handBuilt given posts extra =
                 ++ extra
         }
     ]
-        |> A2ui.surface "events"
+        |> A2ui.surface "timeline"
         |> Result.andThen Catalog.fromSurface
 
 

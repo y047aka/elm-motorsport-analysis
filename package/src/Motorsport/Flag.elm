@@ -21,7 +21,7 @@ type Flag
     | GreenFlag
 
 
-{-| The flag a summary or the events column's file names, spelled as the Flix `Motorsport.Flag` writes it.
+{-| The flag a summary or the timeline column's file names, spelled as the Flix `Motorsport.Flag` writes it.
 
     fromString "safetyCar"
     --> Just SafetyCar

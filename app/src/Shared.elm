@@ -19,7 +19,6 @@ import Data.Wec.Circuits as Circuits exposing (Drawing)
 import Data.Wec.Laps as WecLaps
 import Dict exposing (Dict)
 import Effect exposing (Effect)
-import EventsFeed
 import Generated.Manufacturer.Wec
 import Http
 import Motorsport.Analysis.Energy as Energy
@@ -36,6 +35,7 @@ import Motorsport.Replay as Replay
 import Motorsport.Wec.Era as Era
 import Shared.Msg exposing (Msg(..))
 import Task exposing (Task)
+import TimelineFeed
 
 
 
@@ -104,7 +104,7 @@ along beside it.
 type alias Partial =
     { files : Files
     , drawing : Awaited
-    , events : EventsFeed.Surface
+    , timeline : TimelineFeed.Surface
     }
 
 
@@ -113,7 +113,7 @@ is. A round whose circuit has a drawing here waits on a third thing -- its
 drawing -- so having both of these is a state rather than the move to `Loaded`,
 and is held as `GotBoth` until that one arrives.
 
-The events column's surface is not one of the three and gates nothing: a
+The timeline column's surface is not one of the three and gates nothing: a
 fraction of the size of the laps, it commonly arrives before there is a round to
 put it on, and is kept until there is.
 
@@ -138,7 +138,7 @@ type Awaited
 
 nothingYet : Partial
 nothingYet =
-    { files = NothingYet, drawing = Unnamed, events = EventsFeed.Arriving }
+    { files = NothingYet, drawing = Unnamed, timeline = TimelineFeed.Arriving }
 
 
 {-| A loaded round, as the pages read it. The race itself is `replay.race`, a
@@ -148,7 +148,7 @@ nothingYet =
 clock, cached because every view of a frame shares it, and the one of them
 rebuilt as playback runs.
 
-`eventsSurface` is the events column's, which the backend says as a file of its own, and the one field a round can go without: nothing playback reads is counted off it.
+`timelineSurface` is the timeline column's, which the backend says as a file of its own, and the one field a round can go without: nothing playback reads is counted off it.
 
 -}
 type alias LoadedRound =
@@ -157,7 +157,7 @@ type alias LoadedRound =
     , pitCycles : Dict String Strategy.PitCycle
     , energy : Energy.Table
     , track : Tracker.Track
-    , eventsSurface : EventsFeed.Surface
+    , timelineSurface : TimelineFeed.Surface
     }
 
 
@@ -285,13 +285,13 @@ update msg m =
         LapsLoaded_Wec key (Err error) ->
             ( { m | round = didNotArrive key error m.round }, Effect.none )
 
-        EventsLoaded_Wec key (Ok feed) ->
-            ( { m | round = eventsArrived key (EventsFeed.Read feed) m.round }, Effect.none )
+        TimelineLoaded_Wec key (Ok feed) ->
+            ( { m | round = timelineArrived key (TimelineFeed.Read feed) m.round }, Effect.none )
 
-        EventsLoaded_Wec key (Err error) ->
-            -- The events column goes without rather than the round, and says why: a page
+        TimelineLoaded_Wec key (Err error) ->
+            -- The timeline column goes without rather than the round, and says why: a page
             -- draws every other part of one from the summary and the laps.
-            ( { m | round = eventsArrived key (EventsFeed.Unreadable (httpProblem error)) m.round }, Effect.none )
+            ( { m | round = timelineArrived key (TimelineFeed.Unreadable (httpProblem error)) m.round }, Effect.none )
 
         DrawingLoaded key circuit (Ok drawing) ->
             ( { m | drawings = Dict.insert circuit drawing m.drawings, round = forRound key (drawingArrived circuit drawing) m.round }, Effect.none )
@@ -362,8 +362,8 @@ askFor params carImageUrl id round m =
                         , expect = expectJsonl (LapsLoaded_Wec (keyOf id)) WecLaps.fromJsonl
                         }
                     , Http.get
-                        { url = round.events
-                        , expect = Http.expectString (EventsLoaded_Wec (keyOf id) << Result.andThen (EventsFeed.fromJsonl >> Result.mapError Http.BadBody))
+                        { url = round.timeline
+                        , expect = Http.expectString (TimelineLoaded_Wec (keyOf id) << Result.andThen (TimelineFeed.fromJsonl >> Result.mapError Http.BadBody))
                         }
                     ]
             )
@@ -457,21 +457,21 @@ drawingArrived circuit drawing id partial =
             Loading id partial
 
 
-{-| The events column's surface, which can land either side of the round being made, so it is not `forRound`'s: the round it is for may already have loaded.
+{-| The timeline column's surface, which can land either side of the round being made, so it is not `forRound`'s: the round it is for may already have loaded.
 -}
-eventsArrived : { season : Int, id : String } -> EventsFeed.Surface -> Round -> Round
-eventsArrived key surface round =
+timelineArrived : { season : Int, id : String } -> TimelineFeed.Surface -> Round -> Round
+timelineArrived key surface round =
     case round of
         Loading id partial ->
             if keyOf id == key then
-                Loading id { partial | events = surface }
+                Loading id { partial | timeline = surface }
 
             else
                 round
 
         Loaded id loaded ->
             if keyOf id == key then
-                Loaded id { loaded | eventsSurface = surface }
+                Loaded id { loaded | timelineSurface = surface }
 
             else
                 round
@@ -541,7 +541,7 @@ roundFrom summary rawLaps partial =
     , pitCycles = pitCycles
     , energy = energy
     , track = trackOf summary.track partial.drawing
-    , eventsSurface = partial.events
+    , timelineSurface = partial.timeline
     }
 
 

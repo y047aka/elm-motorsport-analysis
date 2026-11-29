@@ -9,7 +9,7 @@
           "date": "2026-04-19",
           "summary": "/static/wec/2026/imola_6h.json",
           "laps": "/static/wec/2026/imola_6h_laps.jsonl",
-          "events": "/static/wec/2026/imola_6h_events.jsonl"
+          "timeline": "/static/wec/2026/imola_6h_timeline.jsonl"
         },
         {
           "id": "spa_6h",
@@ -17,7 +17,7 @@
           "date": "2026-05-09",
           "summary": "/static/wec/2026/spa_6h.json",
           "laps": "/static/wec/2026/spa_6h_laps.jsonl",
-          "events": "/static/wec/2026/spa_6h_events.jsonl"
+          "timeline": "/static/wec/2026/spa_6h_timeline.jsonl"
         },
         {
           "id": "le_mans_24h",
@@ -25,7 +25,7 @@
           "date": "2026-06-13",
           "summary": "/static/wec/2026/le_mans_24h.json",
           "laps": "/static/wec/2026/le_mans_24h_laps.jsonl",
-          "events": "/static/wec/2026/le_mans_24h_events.jsonl"
+          "timeline": "/static/wec/2026/le_mans_24h_timeline.jsonl"
         },
         {
           "id": "sao_paulo_6h",
@@ -33,7 +33,7 @@
           "date": "2026-07-12",
           "summary": "/static/wec/2026/sao_paulo_6h.json",
           "laps": "/static/wec/2026/sao_paulo_6h_laps.jsonl",
-          "events": "/static/wec/2026/sao_paulo_6h_events.jsonl"
+          "timeline": "/static/wec/2026/sao_paulo_6h_timeline.jsonl"
         },
         {
           "id": "cota_6h",
@@ -41,7 +41,7 @@
           "date": "2026-09-06",
           "summary": "/static/wec/2026/cota_6h.json",
           "laps": "/static/wec/2026/cota_6h_laps.jsonl",
-          "events": "/static/wec/2026/cota_6h_events.jsonl"
+          "timeline": "/static/wec/2026/cota_6h_timeline.jsonl"
         },
         {
           "id": "fuji_6h",
@@ -49,7 +49,7 @@
           "date": "2026-09-27",
           "summary": "/static/wec/2026/fuji_6h.json",
           "laps": "/static/wec/2026/fuji_6h_laps.jsonl",
-          "events": "/static/wec/2026/fuji_6h_events.jsonl"
+          "timeline": "/static/wec/2026/fuji_6h_timeline.jsonl"
         },
         {
           "id": "barcelona_6h",
@@ -57,7 +57,7 @@
           "date": "2026-10-18",
           "summary": "/static/wec/2026/barcelona_6h.json",
           "laps": "/static/wec/2026/barcelona_6h_laps.jsonl",
-          "events": "/static/wec/2026/barcelona_6h_events.jsonl"
+          "timeline": "/static/wec/2026/barcelona_6h_timeline.jsonl"
         },
         {
           "id": "monza_6h",
@@ -65,7 +65,7 @@
           "date": "2026-11-08",
           "summary": "/static/wec/2026/monza_6h.json",
           "laps": "/static/wec/2026/monza_6h_laps.jsonl",
-          "events": "/static/wec/2026/monza_6h_events.jsonl"
+          "timeline": "/static/wec/2026/monza_6h_timeline.jsonl"
         }
       ]
     },
@@ -78,7 +78,7 @@
           "date": "2025-03-01",
           "summary": "/static/wec/2025/qatar_1812km.json",
           "laps": "/static/wec/2025/qatar_1812km_laps.jsonl",
-          "events": "/static/wec/2025/qatar_1812km_events.jsonl"
+          "timeline": "/static/wec/2025/qatar_1812km_timeline.jsonl"
         },
         {
           "id": "imola_6h",
@@ -86,7 +86,7 @@
           "date": "2025-04-20",
           "summary": "/static/wec/2025/imola_6h.json",
           "laps": "/static/wec/2025/imola_6h_laps.jsonl",
-          "events": "/static/wec/2025/imola_6h_events.jsonl"
+          "timeline": "/static/wec/2025/imola_6h_timeline.jsonl"
         },
         {
           "id": "spa_6h",
@@ -94,7 +94,7 @@
           "date": "2025-05-10",
           "summary": "/static/wec/2025/spa_6h.json",
           "laps": "/static/wec/2025/spa_6h_laps.jsonl",
-          "events": "/static/wec/2025/spa_6h_events.jsonl"
+          "timeline": "/static/wec/2025/spa_6h_timeline.jsonl"
         },
         {
           "id": "le_mans_24h",
@@ -102,7 +102,7 @@
           "date": "2025-06-14",
           "summary": "/static/wec/2025/le_mans_24h.json",
           "laps": "/static/wec/2025/le_mans_24h_laps.jsonl",
-          "events": "/static/wec/2025/le_mans_24h_events.jsonl"
+          "timeline": "/static/wec/2025/le_mans_24h_timeline.jsonl"
         },
         {
           "id": "sao_paulo_6h",
@@ -110,7 +110,7 @@
           "date": "2025-07-13",
           "summary": "/static/wec/2025/sao_paulo_6h.json",
           "laps": "/static/wec/2025/sao_paulo_6h_laps.jsonl",
-          "events": "/static/wec/2025/sao_paulo_6h_events.jsonl"
+          "timeline": "/static/wec/2025/sao_paulo_6h_timeline.jsonl"
         },
         {
           "id": "cota_6h",
@@ -118,7 +118,7 @@
           "date": "2025-09-07",
           "summary": "/static/wec/2025/cota_6h.json",
           "laps": "/static/wec/2025/cota_6h_laps.jsonl",
-          "events": "/static/wec/2025/cota_6h_events.jsonl"
+          "timeline": "/static/wec/2025/cota_6h_timeline.jsonl"
         },
         {
           "id": "fuji_6h",
@@ -126,7 +126,7 @@
           "date": "2025-09-28",
           "summary": "/static/wec/2025/fuji_6h.json",
           "laps": "/static/wec/2025/fuji_6h_laps.jsonl",
-          "events": "/static/wec/2025/fuji_6h_events.jsonl"
+          "timeline": "/static/wec/2025/fuji_6h_timeline.jsonl"
         }
       ]
     },
@@ -139,7 +139,7 @@
           "date": "2024-06-15",
           "summary": "/static/wec/2024/le_mans_24h.json",
           "laps": "/static/wec/2024/le_mans_24h_laps.jsonl",
-          "events": "/static/wec/2024/le_mans_24h_events.jsonl"
+          "timeline": "/static/wec/2024/le_mans_24h_timeline.jsonl"
         },
         {
           "id": "fuji_6h",
@@ -147,7 +147,7 @@
           "date": "2024-09-15",
           "summary": "/static/wec/2024/fuji_6h.json",
           "laps": "/static/wec/2024/fuji_6h_laps.jsonl",
-          "events": "/static/wec/2024/fuji_6h_events.jsonl"
+          "timeline": "/static/wec/2024/fuji_6h_timeline.jsonl"
         },
         {
           "id": "bahrain_8h",
@@ -155,7 +155,7 @@
           "date": "2024-11-02",
           "summary": "/static/wec/2024/bahrain_8h.json",
           "laps": "/static/wec/2024/bahrain_8h_laps.jsonl",
-          "events": "/static/wec/2024/bahrain_8h_events.jsonl"
+          "timeline": "/static/wec/2024/bahrain_8h_timeline.jsonl"
         }
       ]
     }
