@@ -1,10 +1,10 @@
 module EventsFeed.Catalog exposing
     ( catalogId, flagName, ratingName
     , Feed, Post, Node(..), Segments(..), Rating
-    , components, fromSurface, countUpTo
+    , fromSurface, countUpTo
     )
 
-{-| The events column's A2UI catalog: the components a surface for it may hold, written out of a `Feed` by `components` and read back into one by `fromSurface`.
+{-| The events column's A2UI catalog: the components a surface for it may hold, and `fromSurface`, the reading of one into a `Feed`.
 
 A post is a frame of three slots, and what fills a slot is a tree of the components below, so a post of a new kind is a new arrangement of them rather than a new component.
 
@@ -24,7 +24,7 @@ A post is a frame of three slots, and what fills a slot is a tree of the compone
 | `DriverName` | `name` -- as the timing feed spells it |
 | `Handover` | `handedOver`, `tookOver` -- two names as the feed spells them |
 
-`children` is a list of ids or a template. A car is named by its number and nothing more: its colours, class and team are the field's, looked up where it is drawn.
+`children` is a list of ids. A car is named by its number and nothing more: its colours, class and team are the field's, looked up where it is drawn.
 A driver is named as the feed spells them, and how a name is shortened is the renderer's.
 The backend's `Round.EventsFeed` is the producer this catalog is written for, and writes these names and spellings on its own side; `catalogId` is where the two agree.
 There is no property for a colour or a class name: how each component looks is the renderer's.
@@ -34,11 +34,11 @@ A surface whose components nest deeper than `maxDepth` is refused too, which is 
 
 @docs catalogId, flagName, ratingName
 @docs Feed, Post, Node, Segments, Rating
-@docs components, fromSurface, countUpTo
+@docs fromSurface, countUpTo
 
 -}
 
-import A2ui exposing (Component, Scope, Surface, Value(..))
+import A2ui exposing (Component, Surface, Value(..))
 import Array exposing (Array)
 import Dict
 import Motorsport.Duration exposing (Duration)
@@ -160,133 +160,6 @@ search clock all low high =
 
 
 
--- WRITING A FEED OUT
-
-
-{-| The feed as components, every property a literal. The ids are the components' places in the tree: `root`, its `n`th post `p<n>`, and a slot's components below the post's.
--}
-components : Feed -> List Component
-components f =
-    let
-        postIds =
-            List.indexedMap (\i _ -> "p" ++ String.fromInt i) (Array.toList f.posts)
-    in
-    component "root"
-        "Feed"
-        [ ( "head", JString f.head )
-        , ( "empty", JString f.empty )
-        , ( "end", JString f.end )
-        , ( "children", idList postIds )
-        ]
-        :: List.concat (List.map2 postComponents postIds (Array.toList f.posts))
-
-
-postComponents : String -> Post -> List Component
-postComponents id p =
-    component id
-        "Post"
-        [ ( "key", JString p.key )
-        , ( "elapsed", int p.elapsed )
-        , ( "author", JString p.author )
-        , ( "stamp", JString p.stamp )
-        , ( "avatar", JString (id ++ ".avatar") )
-        , ( "headline", JString (id ++ ".headline") )
-        , ( "body", JString (id ++ ".body") )
-        ]
-        :: nodeComponents (id ++ ".avatar") p.avatar
-        ++ nodeComponents (id ++ ".headline") p.headline
-        ++ nodeComponents (id ++ ".body") p.body
-
-
-nodeComponents : String -> Node -> List Component
-nodeComponents id n =
-    let
-        leaf name properties =
-            [ component id name properties ]
-
-        container name nodes =
-            let
-                ids =
-                    List.indexedMap (\i _ -> id ++ "." ++ String.fromInt i) nodes
-            in
-            component id name [ ( "children", idList ids ) ]
-                :: List.concat (List.map2 nodeComponents ids nodes)
-    in
-    case n of
-        Text s ->
-            leaf "Text" [ ( "text", JString s ) ]
-
-        Row nodes ->
-            container "Row" nodes
-
-        Column nodes ->
-            container "Column" nodes
-
-        Line nodes ->
-            container "Line" nodes
-
-        CarAvatar carNumber ->
-            leaf "CarAvatar" [ ( "carNumber", JString carNumber ) ]
-
-        RaceControlAvatar flag ->
-            leaf "RaceControlAvatar" (present "flag" (Maybe.map (flagName >> JString) flag))
-
-        ClassMark carNumber ->
-            leaf "ClassMark" [ ( "carNumber", JString carNumber ) ]
-
-        LapTime t ->
-            leaf "LapTime" [ ( "time", int t.time ), ( "rating", JString (ratingName t.rating) ) ]
-
-        SegmentStrip (BySectors sectors) ->
-            leaf "SegmentStrip" [ ( "sectors", cells (List.map (Tuple.mapFirst Sector.toString) (Sector.toList sectors)) ) ]
-
-        SegmentStrip (ByMiniSectors miniSectors) ->
-            leaf "SegmentStrip" [ ( "miniSectors", cells (List.map (\entry -> ( entry.name, entry.value )) miniSectors) ) ]
-
-        DriverName name ->
-            leaf "DriverName" [ ( "name", JString name ) ]
-
-        Handover names ->
-            leaf "Handover" [ ( "handedOver", JString names.handedOver ), ( "tookOver", JString names.tookOver ) ]
-
-
-cells : List ( String, Rating ) -> Value
-cells =
-    List.map
-        (\( name, rating ) ->
-            JObject
-                (Dict.fromList
-                    (( "name", JString name )
-                        :: present "time" (Maybe.map (.time >> int) rating)
-                        ++ present "rating" (Maybe.map (.performance >> ratingName >> JString) rating)
-                    )
-                )
-        )
-        >> Array.fromList
-        >> JArray
-
-
-component : String -> String -> List ( String, Value ) -> Component
-component id name properties =
-    { id = id, component = name, properties = Dict.fromList properties }
-
-
-idList : List String -> Value
-idList =
-    List.map JString >> Array.fromList >> JArray
-
-
-int : Int -> Value
-int =
-    toFloat >> JNumber
-
-
-present : String -> Maybe Value -> List ( String, Value )
-present key =
-    Maybe.map (\value -> [ ( key, value ) ]) >> Maybe.withDefault []
-
-
-
 -- READING A SURFACE BACK
 
 
@@ -323,56 +196,56 @@ inOrder f =
 feed : Surface -> Component -> Result String Feed
 feed s c =
     Result.map4 Feed
-        (string s A2ui.root c "head")
-        (string s A2ui.root c "empty")
-        (string s A2ui.root c "end")
-        (childrenOf s A2ui.root c
-            |> Result.andThen (List.map (\( scope, id ) -> named s id |> Result.andThen (expect "Post") |> Result.andThen (post s scope)) >> combine)
+        (string c "head")
+        (string c "empty")
+        (string c "end")
+        (childrenOf c
+            |> Result.andThen (List.map (\id -> named s id |> Result.andThen (expect "Post") |> Result.andThen (post s)) >> combine)
             |> Result.map Array.fromList
         )
 
 
-post : Surface -> Scope -> Component -> Result String Post
-post s scope c =
+post : Surface -> Component -> Result String Post
+post s c =
     let
         slot name =
             case Dict.get name c.properties of
                 Just (JString id) ->
-                    node s maxDepth scope id
+                    node s maxDepth id
 
                 _ ->
                     Err (c.id ++ "." ++ name ++ " names no component")
     in
     Ok Post
-        |> andMap (string s scope c "key")
-        |> andMap (int_ s scope c "elapsed")
+        |> andMap (string c "key")
+        |> andMap (int_ c "elapsed")
         |> andMap (slot "avatar")
         |> andMap (slot "headline")
-        |> andMap (string s scope c "author")
+        |> andMap (string c "author")
         |> andMap (slot "body")
-        |> andMap (string s scope c "stamp")
+        |> andMap (string c "stamp")
 
 
-node : Surface -> Int -> Scope -> String -> Result String Node
-node s depth scope id =
+node : Surface -> Int -> String -> Result String Node
+node s depth id =
     if depth <= 0 then
         Err (id ++ " is nested deeper than " ++ String.fromInt maxDepth)
 
     else
-        named s id |> Result.andThen (nodeOf s depth scope)
+        named s id |> Result.andThen (nodeOf s depth)
 
 
-nodeOf : Surface -> Int -> Scope -> Component -> Result String Node
-nodeOf s depth scope c =
+nodeOf : Surface -> Int -> Component -> Result String Node
+nodeOf s depth c =
     let
         container tag =
-            childrenOf s scope c
-                |> Result.andThen (List.map (\( childScope, id ) -> node s (depth - 1) childScope id) >> combine)
+            childrenOf c
+                |> Result.andThen (List.map (node s (depth - 1)) >> combine)
                 |> Result.map tag
     in
     case c.component of
         "Text" ->
-            Result.map Text (string s scope c "text")
+            Result.map Text (string c "text")
 
         "Row" ->
             container Row
@@ -384,38 +257,38 @@ nodeOf s depth scope c =
             container Line
 
         "CarAvatar" ->
-            Result.map CarAvatar (string s scope c "carNumber")
+            Result.map CarAvatar (string c "carNumber")
 
         "RaceControlAvatar" ->
-            optional (expectString >> Result.andThen flagOf) s scope c "flag"
+            optional (expectString >> Result.andThen flagOf) c "flag"
                 |> Result.map RaceControlAvatar
 
         "ClassMark" ->
-            Result.map ClassMark (string s scope c "carNumber")
+            Result.map ClassMark (string c "carNumber")
 
         "LapTime" ->
             Result.map2 (\time rating -> LapTime { time = time, rating = rating })
-                (int_ s scope c "time")
-                (required (expectString >> Result.andThen ratingOf) s scope c "rating")
+                (int_ c "time")
+                (required (expectString >> Result.andThen ratingOf) c "rating")
 
         "SegmentStrip" ->
-            segmentStrip s scope c
+            segmentStrip c
 
         "DriverName" ->
-            Result.map DriverName (string s scope c "name")
+            Result.map DriverName (string c "name")
 
         "Handover" ->
             Result.map2 (\handedOver tookOver -> Handover { handedOver = handedOver, tookOver = tookOver })
-                (string s scope c "handedOver")
-                (string s scope c "tookOver")
+                (string c "handedOver")
+                (string c "tookOver")
 
         other ->
             Err (c.id ++ " is a " ++ other ++ ", which the catalog has no component for")
 
 
-segmentStrip : Surface -> Scope -> Component -> Result String Node
-segmentStrip s scope c =
-    case ( A2ui.read s scope c "miniSectors", A2ui.read s scope c "sectors" ) of
+segmentStrip : Component -> Result String Node
+segmentStrip c =
+    case ( Dict.get "miniSectors" c.properties, Dict.get "sectors" c.properties ) of
         ( Just miniSectors, Nothing ) ->
             cellsOf miniSectors |> Result.map (ByMiniSectors >> SegmentStrip) |> Result.mapError (prefix c "miniSectors")
 
@@ -505,42 +378,32 @@ expect name c =
         Err (c.id ++ " is a " ++ c.component ++ ", not a " ++ name)
 
 
-{-| The components a container holds, each with the scope it is read in: its own for a list of ids, an item's for a template.
--}
-childrenOf : Surface -> Scope -> Component -> Result String (List ( Scope, String ))
-childrenOf s scope c =
-    case A2ui.children c "children" of
-        Just (A2ui.Static ids) ->
-            Ok (List.map (Tuple.pair scope) ids)
-
-        Just (A2ui.Template template) ->
-            Ok (List.map (\item -> ( item, template.componentId )) (A2ui.items s scope template.path))
-
-        Nothing ->
-            Err (c.id ++ " has no children")
+childrenOf : Component -> Result String (List String)
+childrenOf c =
+    A2ui.children c "children" |> Result.fromMaybe (c.id ++ " has no list of children")
 
 
-string : Surface -> Scope -> Component -> String -> Result String String
+string : Component -> String -> Result String String
 string =
     required expectString
 
 
-int_ : Surface -> Scope -> Component -> String -> Result String Int
+int_ : Component -> String -> Result String Int
 int_ =
     required expectInt
 
 
-required : (Value -> Result String a) -> Surface -> Scope -> Component -> String -> Result String a
-required read s scope c name =
-    optional read s scope c name
+required : (Value -> Result String a) -> Component -> String -> Result String a
+required read c name =
+    optional read c name
         |> Result.andThen (Result.fromMaybe (c.id ++ "." ++ name ++ " is missing"))
 
 
-{-| A property that is not there, or points at nothing, or is null, is `Nothing`; one that is there and of the wrong shape is an error.
+{-| A property that is not there, or is null, is `Nothing`; one that is there and of the wrong shape is an error.
 -}
-optional : (Value -> Result String a) -> Surface -> Scope -> Component -> String -> Result String (Maybe a)
-optional read s scope c name =
-    case A2ui.read s scope c name of
+optional : (Value -> Result String a) -> Component -> String -> Result String (Maybe a)
+optional read c name =
+    case Dict.get name c.properties of
         Nothing ->
             Ok Nothing
 

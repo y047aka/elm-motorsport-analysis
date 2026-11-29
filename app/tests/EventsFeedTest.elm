@@ -6,119 +6,18 @@ import Dict
 import EventsFeed
 import EventsFeed.Catalog as Catalog exposing (Node(..), Segments(..))
 import Expect
-import Fuzz exposing (Fuzzer)
-import Json.Decode as Decode
-import Json.Encode as Encode
 import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
-import Test exposing (Test, describe, fuzz, test)
+import Test exposing (Test, describe, test)
 
 
 suite : Test
 suite =
     describe "EventsFeed"
-        [ wire
-        , backend
+        [ backend
         , spellings
-        , producers
+        , handBuiltTests
         ]
-
-
-
--- THE WIRE
-
-
-{-| A feed as the agent's messages print it, parsed back and read by the catalog: the round a remote agent's messages take.
--}
-printedAndRead : Catalog.Feed -> Result String Catalog.Feed
-printedAndRead f =
-    [ CreateSurface { surfaceId = "events", catalogId = Catalog.catalogId, components = Catalog.components f, dataModel = Nothing } ]
-        |> Encode.list A2ui.encode
-        |> Encode.encode 0
-        |> Decode.decodeString (Decode.list A2ui.decoder)
-        |> Result.mapError Decode.errorToString
-        |> Result.andThen (A2ui.surface "events")
-        |> Result.andThen Catalog.fromSurface
-
-
-{-| `Array`'s `==` compares how the array was built as well as what it holds, so the posts are compared as a list.
--}
-comparable : Catalog.Feed -> ( ( String, String, String ), List Catalog.Post )
-comparable f =
-    ( ( f.head, f.empty, f.end ), Array.toList f.posts )
-
-
-wire : Test
-wire =
-    describe "the catalog's components"
-        [ fuzz feedFuzzer "read back as the feed they were written from" <|
-            \f ->
-                printedAndRead f
-                    |> Result.map comparable
-                    |> Expect.equal (Ok (comparable f))
-        ]
-
-
-ms : Fuzzer Int
-ms =
-    Fuzz.intRange 0 100000000
-
-
-levelFuzzer : Fuzzer PerformanceLevel
-levelFuzzer =
-    Fuzz.oneOfValues [ Fastest, PersonalBest, Standard ]
-
-
-ratingFuzzer : Fuzzer Catalog.Rating
-ratingFuzzer =
-    Fuzz.maybe (Fuzz.map2 Performance.RatedTime ms levelFuzzer)
-
-
-segmentsFuzzer : Fuzzer Segments
-segmentsFuzzer =
-    Fuzz.oneOf
-        [ Fuzz.map3 (\s1 s2 s3 -> BySectors { s1 = s1, s2 = s2, s3 = s3 }) ratingFuzzer ratingFuzzer ratingFuzzer
-        , Fuzz.map ByMiniSectors (Fuzz.listOfLengthBetween 0 4 (Fuzz.map2 (\name value -> { name = name, value = value }) Fuzz.string ratingFuzzer))
-        ]
-
-
-nodeFuzzer : Int -> Fuzzer Node
-nodeFuzzer depth =
-    let
-        leaves =
-            [ Fuzz.map Text Fuzz.string
-            , Fuzz.map CarAvatar Fuzz.string
-            , Fuzz.map RaceControlAvatar (Fuzz.maybe (Fuzz.oneOfValues [ FullCourseYellow, SafetyCar, RedFlag, GreenFlag ]))
-            , Fuzz.map ClassMark Fuzz.string
-            , Fuzz.map2 (\time rating -> LapTime { time = time, rating = rating }) ms levelFuzzer
-            , Fuzz.map SegmentStrip segmentsFuzzer
-            , Fuzz.map DriverName Fuzz.string
-            , Fuzz.map2 (\handedOver tookOver -> Handover { handedOver = handedOver, tookOver = tookOver }) Fuzz.string Fuzz.string
-            ]
-    in
-    if depth <= 0 then
-        Fuzz.oneOf leaves
-
-    else
-        let
-            children =
-                Fuzz.listOfLengthBetween 0 3 (nodeFuzzer (depth - 1))
-        in
-        Fuzz.oneOf (leaves ++ [ Fuzz.map Row children, Fuzz.map Column children, Fuzz.map Line children ])
-
-
-postFuzzer : Fuzzer Catalog.Post
-postFuzzer =
-    Fuzz.map7 Catalog.Post Fuzz.string ms (nodeFuzzer 1) (nodeFuzzer 2) Fuzz.string (nodeFuzzer 3) Fuzz.string
-
-
-feedFuzzer : Fuzzer Catalog.Feed
-feedFuzzer =
-    Fuzz.map4 (\head empty end posts -> { head = head, empty = empty, end = end, posts = Array.fromList (List.sortBy .elapsed posts) })
-        Fuzz.string
-        Fuzz.string
-        Fuzz.string
-        (Fuzz.listOfLengthBetween 0 4 postFuzzer)
 
 
 
@@ -178,95 +77,96 @@ spellings =
 
 
 
--- ANOTHER PRODUCER'S SURFACE
+-- A SURFACE BUILT BY HAND
 
 
-{-| A surface as another producer could say it: one post template over the data model, every property bound, and `extra` added to its components.
+{-| A surface of one `Text`-bodied post per `( key, elapsed )`, every property a literal, with `extra` added to its components and the feed's `children` and the first body's `text` as given.
 -}
-templated : String -> List ( String, Int ) -> List A2ui.Component -> Result String Catalog.Feed
-templated catalogId items extra =
+handBuilt : { catalogId : String, children : Value, text : Value } -> List ( String, Int ) -> List A2ui.Component -> Result String Catalog.Feed
+handBuilt given posts extra =
     let
         component id name properties =
             { id = id, component = name, properties = Dict.fromList properties }
 
-        bound path =
-            JObject (Dict.singleton "@path" (JString path))
-
-        item ( key, elapsed ) =
-            JObject (Dict.fromList [ ( "key", JString key ), ( "elapsed", JNumber (toFloat elapsed) ), ( "text", JString ("post " ++ key) ) ])
-    in
-    [ CreateSurface
-        { surfaceId = "events"
-        , catalogId = catalogId
-        , components =
-            [ component "root"
-                "Feed"
-                [ ( "head", JString "h" )
-                , ( "empty", JString "e" )
-                , ( "end", JString "n" )
-                , ( "children", JObject (Dict.fromList [ ( "path", JString "/posts" ), ( "componentId", JString "post" ) ]) )
-                ]
-            , component "post"
+        postComponents i ( key, elapsed ) =
+            let
+                id =
+                    "p" ++ String.fromInt i
+            in
+            [ component id
                 "Post"
-                [ ( "key", bound "key" )
-                , ( "elapsed", bound "elapsed" )
-                , ( "avatar", JString "avatar" )
-                , ( "headline", JString "headline" )
-                , ( "author", JString "RC" )
-                , ( "body", JString "body" )
+                [ ( "key", JString key )
+                , ( "elapsed", JNumber (toFloat elapsed) )
+                , ( "avatar", JString (id ++ ".avatar") )
+                , ( "headline", JString (id ++ ".headline") )
+                , ( "author", JString "Race Control" )
+                , ( "body", JString (id ++ ".body") )
                 , ( "stamp", JString "" )
                 ]
-            , component "avatar" "RaceControlAvatar" []
-            , component "headline" "Row" [ ( "children", JArray (Array.fromList [ JString "label" ]) ) ]
-            , component "label" "Text" [ ( "text", bound "text" ) ]
-            , component "body" "Text" [ ( "text", bound "text" ) ]
+            , component (id ++ ".avatar") "RaceControlAvatar" []
+            , component (id ++ ".headline") "Text" [ ( "text", JString "Field" ) ]
+            , component (id ++ ".body")
+                "Text"
+                [ ( "text"
+                  , if i == 0 then
+                        given.text
+
+                    else
+                        JString ("post " ++ key)
+                  )
+                ]
             ]
+    in
+    [ CreateSurface { surfaceId = "events", catalogId = given.catalogId, components = [] }
+    , UpdateComponents
+        { surfaceId = "events"
+        , components =
+            component "root"
+                "Feed"
+                [ ( "head", JString "h" ), ( "empty", JString "e" ), ( "end", JString "n" ), ( "children", given.children ) ]
+                :: List.concat (List.indexedMap postComponents posts)
                 ++ extra
-        , dataModel = Just (JObject (Dict.singleton "posts" (JArray (Array.fromList (List.map item items)))))
         }
     ]
         |> A2ui.surface "events"
         |> Result.andThen Catalog.fromSurface
 
 
-producers : Test
-producers =
+ids : List String -> Value
+ids =
+    List.map JString >> Array.fromList >> JArray
+
+
+twoPosts : { catalogId : String, children : Value, text : Value }
+twoPosts =
+    { catalogId = Catalog.catalogId, children = ids [ "p0", "p1" ], text = JString "post 0" }
+
+
+handBuiltTests : Test
+handBuiltTests =
     let
         ring =
-            [ { id = "body", component = "Row", properties = Dict.singleton "children" (JArray (Array.fromList [ JString "body" ])) } ]
+            [ { id = "p0.body", component = "Row", properties = Dict.singleton "children" (ids [ "p0.body" ]) } ]
 
         unknown =
-            [ { id = "body", component = "Marquee", properties = Dict.empty } ]
+            [ { id = "p0.body", component = "Marquee", properties = Dict.empty } ]
+
+        refused name result =
+            test name <|
+                \_ -> result |> Result.toMaybe |> Expect.equal Nothing
     in
-    describe "a surface another producer says"
-        [ test "a template's bindings read each post's own item, down to the components it nests" <|
+    describe "a surface built by hand"
+        [ test "reads as the posts it lists, in order" <|
             \_ ->
-                templated Catalog.catalogId [ ( "0", 1 ), ( "1", 2 ) ] []
-                    |> Result.map (.posts >> Array.toList >> List.map (\p -> ( p.key, p.headline, p.body )))
-                    |> Expect.equal
-                        (Ok
-                            [ ( "0", Row [ Text "post 0" ], Text "post 0" )
-                            , ( "1", Row [ Text "post 1" ], Text "post 1" )
-                            ]
-                        )
-        , test "posts out of the clock's order are refused" <|
-            \_ ->
-                templated Catalog.catalogId [ ( "0", 2 ), ( "1", 1 ) ] []
-                    |> Result.toMaybe
-                    |> Expect.equal Nothing
-        , test "another catalog's surface is refused" <|
-            \_ ->
-                templated "urn:another" [ ( "0", 1 ) ] []
-                    |> Result.toMaybe
-                    |> Expect.equal Nothing
-        , test "a component the catalog has none of is refused" <|
-            \_ ->
-                templated Catalog.catalogId [ ( "0", 1 ) ] unknown
-                    |> Result.toMaybe
-                    |> Expect.equal Nothing
-        , test "components that name each other in a ring are refused, not followed for ever" <|
-            \_ ->
-                templated Catalog.catalogId [ ( "0", 1 ) ] ring
-                    |> Result.toMaybe
-                    |> Expect.equal Nothing
+                handBuilt twoPosts [ ( "0", 1 ), ( "1", 2 ) ] []
+                    |> Result.map (.posts >> Array.toList >> List.map (\p -> ( p.key, p.body )))
+                    |> Expect.equal (Ok [ ( "0", Text "post 0" ), ( "1", Text "post 1" ) ])
+        , refused "posts out of the clock's order are refused" (handBuilt twoPosts [ ( "0", 2 ), ( "1", 1 ) ] [])
+        , refused "another catalog's surface is refused" (handBuilt { twoPosts | catalogId = "urn:another" } [ ( "0", 1 ), ( "1", 2 ) ] [])
+        , refused "a component the catalog has none of is refused" (handBuilt twoPosts [ ( "0", 1 ), ( "1", 2 ) ] unknown)
+        , refused "components that name each other in a ring are refused, not followed for ever" (handBuilt twoPosts [ ( "0", 1 ), ( "1", 2 ) ] ring)
+        , refused "a binding is refused, not read as the text it points at"
+            (handBuilt { twoPosts | text = JObject (Dict.singleton "@path" (JString "/text")) } [ ( "0", 1 ), ( "1", 2 ) ] [])
+        , refused "a template is refused, not read as the posts it would make"
+            (handBuilt { twoPosts | children = JObject (Dict.fromList [ ( "path", JString "/posts" ), ( "componentId", JString "p0" ) ]) } [ ( "0", 1 ), ( "1", 2 ) ] [])
         ]
