@@ -22,14 +22,13 @@ pub mod Cli.Export {
         errors   = Int32
     }
 
-    /// The four files' worth of a round, held together so the count reported
+    /// The three files' worth of a round, held together so the count reported
     /// is the count of what was written. Nothing outside the export wants all
-    /// four at once: an answer carrying the summary has no use for the laps.
+    /// three at once: an answer carrying the summary has no use for the laps.
     pub type alias Rendered = {
         lapCount     = Int32,
         metadataJson = String,
         lapsJsonl    = String,
-        timelineJsonl = String,
         eventsJsonl  = String
     }
 
@@ -50,7 +49,6 @@ pub mod Cli.Export {
                     Console.println("${FileTask.label(task)}: Wrote ${rendered#lapCount} laps");
                     Console.println("${FileTask.label(task)}: Metadata -> ${task#outputPath}");
                     Console.println("${FileTask.label(task)}: Laps     -> ${task#lapsPath}");
-                    Console.println("${FileTask.label(task)}: Timeline -> ${task#timelinePath}");
                     Console.println("${FileTask.label(task)}: Events   -> ${task#eventsPath}");
                     { exported = acc#exported + 1 | acc }
                 case Err(e) =>
@@ -102,8 +100,7 @@ pub mod Cli.Export {
         {
             lapCount      = List.length(laps),
             metadataJson  = Render.renderSummary(metadata, index),
-            lapsJsonl     = Render.renderJsonl(laps),
-            timelineJsonl = Render.renderTimelineJsonl(timeline),
+            lapsJsonl     = Render.renderJsonl(laps, timeline |> List.map(item -> item#event)),
             eventsJsonl   = Render.renderEventsJsonl(Round.EventsFeed.posts(Round.EventsFeed.field(metadata, laps), timeline))
         }
 
@@ -112,7 +109,6 @@ pub mod Cli.Export {
             _ <- Files.mkDirs(task#directory) |> Result.mapErr(CliError.File);
             _ <- Files.write(task#outputPath, rendered#metadataJson) |> Result.mapErr(CliError.File);
             _ <- Files.write(task#lapsPath, rendered#lapsJsonl) |> Result.mapErr(CliError.File);
-            _ <- Files.write(task#timelinePath, rendered#timelineJsonl) |> Result.mapErr(CliError.File);
             _ <- Files.write(task#eventsPath, rendered#eventsJsonl) |> Result.mapErr(CliError.File)
         ) yield ()
 

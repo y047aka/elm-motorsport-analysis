@@ -19,7 +19,6 @@ pub mod Cli.FileTask {
         directory    = String,
         outputPath   = String,
         lapsPath     = String,
-        timelinePath = String,
         eventsPath   = String,
         entry        = Entry
     }
@@ -52,7 +51,6 @@ pub mod Cli.FileTask {
                     directory    = seasonDirectory(root, entry),
                     outputPath   = "${s}.json",
                     lapsPath     = "${s}_laps.jsonl",
-                    timelinePath = "${s}_timeline.jsonl",
                     eventsPath   = "${s}_events.jsonl",
                     entry        = entry
                 }

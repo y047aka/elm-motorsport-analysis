@@ -22,6 +22,7 @@ import Motorsport.Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Instant as Instant exposing (Instant)
 import Motorsport.Lap as Lap exposing (Lap)
+import Motorsport.Lap.Announcement as Announcement exposing (Announcement)
 import Motorsport.MiniSector as MiniSector exposing (MiniSectors)
 import Motorsport.Race.Car exposing (Car, CarNumber)
 import Motorsport.Sector as Sector exposing (BySector)
@@ -39,6 +40,7 @@ type alias RawLap =
     , crossingFinishLineInPit : Bool
     , pitTime : Maybe Duration
     , flagAtFl : Lap.Flag
+    , announced : List Announcement
     }
 
 
@@ -77,6 +79,20 @@ rawLapDecoder =
         |> required "crossingFinishLineInPit" flagDecoder
         |> required "pitTime" optionalDurationDecoder
         |> required "flagAtFl" flagAtFlDecoder
+        |> optional "events" (Decode.list announcementDecoder) []
+
+
+{-| A name this app has no announcement for fails the round: a car's `retired` read as nothing would be a car that never stopped running.
+-}
+announcementDecoder : Decoder Announcement
+announcementDecoder =
+    string
+        |> Decode.andThen
+            (\name ->
+                Announcement.fromString name
+                    |> Maybe.map Decode.succeed
+                    |> Maybe.withDefault (Decode.fail ("no announcement " ++ name))
+            )
 
 
 {-| `crossingFinishLineInPit` is `B` where the lap finished in the pit lane and
@@ -315,6 +331,7 @@ accumulate miniSectorNames raw ( bests, acc ) =
             , elapsed = raw.elapsed
             , crossing = crossingOf raw
             , flag = raw.flagAtFl
+            , announced = raw.announced
             , miniSectors =
                 miniSectors
                     |> Maybe.map

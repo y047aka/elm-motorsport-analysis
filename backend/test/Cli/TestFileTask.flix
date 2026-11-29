@@ -33,7 +33,6 @@ pub mod Cli.TestFileTask {
                 Assert.assertTrue(task#directory    == "../app/static/wec/2025");
                 Assert.assertTrue(task#outputPath   == "../app/static/wec/2025/fuji_6h.json");
                 Assert.assertTrue(task#lapsPath     == "../app/static/wec/2025/fuji_6h_laps.jsonl");
-                Assert.assertTrue(task#timelinePath == "../app/static/wec/2025/fuji_6h_timeline.jsonl");
                 Assert.assertTrue(task#eventsPath   == "../app/static/wec/2025/fuji_6h_events.jsonl")
         }
 

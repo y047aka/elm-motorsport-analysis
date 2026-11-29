@@ -39,7 +39,6 @@ import Motorsport.Position as Position exposing (Position)
 import Motorsport.Race.Car exposing (Car)
 import Motorsport.Race.LapHistory as LapHistory
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
-import Motorsport.Race.Timeline as Timeline exposing (Timeline)
 import View.CarDetail.ChartTabs as ChartTabs
 import View.CarDetail.Header as Header
 import View.CarDetail.LapTimes as LapTimes
@@ -108,7 +107,6 @@ view :
     , comparison : Comparison
     , scrollId : String
     , onScroll : Float -> msg
-    , timeline : Timeline
     }
     -> List Car
     -> Snapshot
@@ -138,7 +136,7 @@ view config cars snapshot focused =
             , class "min-h-0 overflow-y-auto"
             , Html.Events.on "scroll" (Decode.map config.onScroll (Decode.at [ "target", "scrollTop" ] Decode.float))
             ]
-            [ Html.map config.toMsg (panel config.comparison config.timeline cars snapshot rivals focused) ]
+            [ Html.map config.toMsg (panel config.comparison cars snapshot rivals focused) ]
         ]
 
 
@@ -168,8 +166,8 @@ gapOf snapshot maybeInFront chasing =
             Gap.none
 
 
-panel : Comparison -> Timeline -> List Car -> Snapshot -> Rivals -> CarAt -> Html Msg
-panel comparison timeline cars snapshot rivals focused =
+panel : Comparison -> List Car -> Snapshot -> Rivals -> CarAt -> Html Msg
+panel comparison cars snapshot rivals focused =
     let
         lapHistory =
             Snapshot.lapHistory snapshot
@@ -193,7 +191,7 @@ panel comparison timeline cars snapshot rivals focused =
                 focused.metadata
                 (LapHistory.get focused.metadata.carNumber lapHistory |> AnalysisStint.summarize)
             )
-        , container "Log" (EventLog.rows cars timeline snapshot focused.metadata.carNumber)
+        , container "Log" (EventLog.rows cars snapshot focused.metadata.carNumber)
         ]
 
 

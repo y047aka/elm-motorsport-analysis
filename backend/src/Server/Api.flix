@@ -36,7 +36,6 @@ pub mod Server.Api {
         case Calendar
         case Summary(Int32, String)
         case Laps(Int32, String)
-        case Timeline(Int32, String)
         case Events(Int32, String)
         case NotFound
     }
@@ -63,15 +62,13 @@ pub mod Server.Api {
             case Some(year) =>
                 match (
                     String.stripSuffix({substr = "_laps.jsonl"}, file),
-                    String.stripSuffix({substr = "_timeline.jsonl"}, file),
                     String.stripSuffix({substr = "_events.jsonl"}, file),
                     String.stripSuffix({substr = ".json"}, file)
                 ) {
-                    case (Some(id), _, _, _) => listed(calendar, year, id, Route.Laps(year, id))
-                    case (_, Some(id), _, _) => listed(calendar, year, id, Route.Timeline(year, id))
-                    case (_, _, Some(id), _) => listed(calendar, year, id, Route.Events(year, id))
-                    case (_, _, _, Some(id)) => listed(calendar, year, id, Route.Summary(year, id))
-                    case _                   => Route.NotFound
+                    case (Some(id), _, _) => listed(calendar, year, id, Route.Laps(year, id))
+                    case (_, Some(id), _) => listed(calendar, year, id, Route.Events(year, id))
+                    case (_, _, Some(id)) => listed(calendar, year, id, Route.Summary(year, id))
+                    case _                => Route.NotFound
                 }
         }
 
@@ -86,7 +83,6 @@ pub mod Server.Api {
         match route {
             case Route.Summary(_, _)  => true
             case Route.Laps(_, _)     => true
-            case Route.Timeline(_, _) => true
             case Route.Events(_, _)   => true
             case _                    => false
         }
@@ -97,7 +93,6 @@ pub mod Server.Api {
             case Route.Calendar          => ok("application/json", calendarJson(calendar))
             case Route.Summary(year, id)  => body("application/json", () -> summary(calendar, year, id))
             case Route.Laps(year, id)     => body("application/jsonl", () -> laps(calendar, year, id))
-            case Route.Timeline(year, id) => body("application/jsonl", () -> timeline(calendar, year, id))
             case Route.Events(year, id)   => body("application/jsonl", () -> events(calendar, year, id))
             case Route.NotFound           => notFound("not found")
         }
@@ -137,11 +132,6 @@ pub mod Server.Api {
             let seats = Round.Drivers.read(e);
             Render.renderSummary(Summary.read(e, seats), Index.read(e, seats)))
 
-    def timeline(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
-        answer(calendar, season, id, e ->
-            let seats = Round.Drivers.read(e);
-            Render.renderTimelineJsonl(Timeline.detailed(e, seats, Index.read(e, seats))))
-
     /// Reads every lap, as the laps' answer does, for who drove the laps either side of each driver change.
     def events(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
         answer(calendar, season, id, e ->
@@ -151,7 +141,7 @@ pub mod Server.Api {
             Render.renderEventsJsonl(Round.EventsFeed.posts(field, Timeline.detailed(e, seats, index))))
 
     def laps(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
-        answer(calendar, season, id, e -> Render.renderJsonl(Laps.read(e, Round.Drivers.read(e))))
+        answer(calendar, season, id, e -> Render.renderJsonl(Laps.read(e, Round.Drivers.read(e)), Timeline.read(e)))
 
     /// `None` is a round no answer is served for: one the calendar does not
     /// list, and one it lists that no run has loaded. Rendered out of the rows

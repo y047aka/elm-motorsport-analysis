@@ -69,7 +69,7 @@ backend =
 
 spellings : Test
 spellings =
-    test "every flag the catalog spells, the timeline file's reading takes back" <|
+    test "every flag the catalog spells, Flag.fromString reads back" <|
         \_ ->
             [ FullCourseYellow, SafetyCar, RedFlag, GreenFlag ]
                 |> List.map (Catalog.flagName >> Flag.fromString)

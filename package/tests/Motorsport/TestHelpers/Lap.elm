@@ -27,4 +27,5 @@ empty =
     , crossing = Lap.NoCrossing
     , flag = Lap.Green
     , miniSectors = Nothing
+    , announced = []
     }

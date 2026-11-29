@@ -30,7 +30,6 @@ import Motorsport.Clock as Clock
 import Motorsport.Position exposing (Position)
 import Motorsport.Race.Car exposing (Car, CarNumber)
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
-import Motorsport.Race.Timeline as Timeline exposing (Timeline)
 import Motorsport.Replay as Replay
 import Page.Wec.Columns as Columns
 import Page.Wec.Float as Float
@@ -338,7 +337,7 @@ mainGrid round keys m =
     div
         [ Attributes.class "row-start-2 h-full min-h-0 relative grid grid-cols-[auto_1fr] gap-2.5 p-[0_10px_10px_10px]" ]
         [ standingsCell "col-start-1 min-h-0 grid relative" keys m round.energy snapshot replay.race.cars
-        , columnStrip "col-start-2" round.track round.timeline round.eventsSurface keys m round.pitCycles replay snapshot
+        , columnStrip "col-start-2" round.track round.eventsSurface keys m round.pitCycles replay snapshot
         , Html.map FloatMsg (Float.view m.float (TrackerChart.circuit round.track) snapshot)
         , standingsPopover
         , div [ attribute "aria-live" "polite", Attributes.class "sr-only" ] [ text m.strip.announcement ]
@@ -440,8 +439,8 @@ stripColumn key width placement content =
     )
 
 
-columnStrip : String -> TrackerChart.Track -> Timeline -> EventsFeed.Surface -> List Columns.StripKey -> Model -> Dict String PitCycle -> Replay.Model -> Snapshot -> Html Msg
-columnStrip cell track timeline eventsSurface keys m pitCycles replay snapshot =
+columnStrip : String -> TrackerChart.Track -> EventsFeed.Surface -> List Columns.StripKey -> Model -> Dict String PitCycle -> Replay.Model -> Snapshot -> Html Msg
+columnStrip cell track eventsSurface keys m pitCycles replay snapshot =
     let
         several =
             List.length keys > 1
@@ -461,7 +460,7 @@ columnStrip cell track timeline eventsSurface keys m pitCycles replay snapshot =
                         Snapshot.get carNumber snapshot
                             |> Maybe.map
                                 (\car ->
-                                    Html.Lazy.lazy6 (carCard several) timeline (Columns.isCarried placement) m.comparison replay.race.cars snapshot car
+                                    Html.Lazy.lazy5 (carCard several) (Columns.isCarried placement) m.comparison replay.race.cars snapshot car
                                 )
                             |> Maybe.withDefault (text "")
 
@@ -597,8 +596,8 @@ rowTrace m class_ =
         |> Maybe.withDefault ClassColumn.PaceTrace
 
 
-carCard : Bool -> Timeline -> Bool -> CarDetail.Comparison -> List Car -> Snapshot -> CarAt -> Html Msg
-carCard several timeline held comparison cars snapshot car =
+carCard : Bool -> Bool -> CarDetail.Comparison -> List Car -> Snapshot -> CarAt -> Html Msg
+carCard several held comparison cars snapshot car =
     let
         carNumber =
             car.metadata.carNumber
@@ -622,7 +621,6 @@ carCard several timeline held comparison cars snapshot car =
                     , comparison = comparison
                     , scrollId = Columns.scrollId carNumber
                     , onScroll = Columns.PanelScrolled carNumber >> ColumnsMsg
-                    , timeline = timeline
                     }
                     cars
                     snapshot

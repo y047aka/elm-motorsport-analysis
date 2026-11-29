@@ -2,8 +2,8 @@ module View.EventLog exposing (rows)
 
 {-| The Log section of a car detail panel: one car's lines, told stint by stint.
 
-What a line is is [`CarLog`](Motorsport-Analysis-CarLog)'s, read off the
-timeline and the car's own laps; what a run is, and where the runs cut the laps,
+What a line is is [`CarLog`](Motorsport-Analysis-CarLog)'s, read off the car's
+own laps; what a run is, and where the runs cut the laps,
 is [`Race.Stint`](Motorsport-Race-Stint)'s. This module is only how the two are
 ruled together: the runs oldest first, their lines oldest first under them, and
 a run with no lines still named.
@@ -26,7 +26,6 @@ import Motorsport.Position as Position
 import Motorsport.Race.Car exposing (Car, CarNumber)
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
 import Motorsport.Race.Stint as RaceStint exposing (Stint)
-import Motorsport.Race.Timeline exposing (Timeline)
 
 
 {-| One car's lines by the panel's clock, the runs oldest first and the lines
@@ -37,8 +36,8 @@ them, so no run appears that the clock has not reached, and the run in progress
 is the last one, at the bottom.
 
 -}
-rows : List Car -> Timeline -> Snapshot -> CarNumber -> Html msg
-rows cars timeline snapshot carNumber =
+rows : List Car -> Snapshot -> CarNumber -> Html msg
+rows cars snapshot carNumber =
     case List.Extra.find (\car -> car.metadata.carNumber == carNumber) cars of
         Nothing ->
             nothingYet
@@ -55,7 +54,7 @@ rows cars timeline snapshot carNumber =
                     RaceStint.fromLaps laps
 
                 lines =
-                    CarLog.lines { elapsed = elapsed } car timeline
+                    CarLog.lines { elapsed = elapsed } car
 
                 baselines =
                     { personalBest = List.filterMap .best laps |> List.minimum
@@ -99,7 +98,7 @@ lane — where the feed parks the lane's time is the feed's bookkeeping.
 The runs cut the completed laps with no gap and no overlap, so one reading of
 the run alone places a line: a lap holds to at most one run, and a lap behind
 the first run's own — lap 0, where the car crossed into the lane before it had
-completed a lap — or no lap at all belongs to the first.
+completed a lap — belongs to the first.
 
 -}
 linesOf : Stint -> List CarLog.Line -> List CarLog.Line
@@ -109,16 +108,11 @@ linesOf stint =
 
 recordedBy : Stint -> CarLog.Line -> Bool
 recordedBy stint line =
-    case line.lap of
-        Nothing ->
-            stint.number == 1
+    if line.lap < stint.firstLap then
+        stint.number == 1
 
-        Just lap ->
-            if lap < stint.firstLap then
-                stint.number == 1
-
-            else
-                lap <= stint.lastLap
+    else
+        line.lap <= stint.lastLap
 
 
 {-| One run: its head, and under it the lines it took, shut behind the head
@@ -249,7 +243,7 @@ lineRow : CarLog.Line -> Html msg
 lineRow line =
     div [ class "grid grid-cols-[2rem_1fr_auto] gap-x-2 items-baseline py-0.5" ]
         [ div [ class "text-right tabular-nums text-muted-foreground" ]
-            [ text (Maybe.map String.fromInt line.lap |> Maybe.withDefault "-") ]
+            [ text (String.fromInt line.lap) ]
         , div [ class "truncate", style "color" (Performance.textColorOf line.level) ]
             [ text line.label ]
         , div [ class "tabular-nums text-muted-foreground" ]

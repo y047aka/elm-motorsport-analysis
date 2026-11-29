@@ -345,6 +345,7 @@ rawLap carNumber lapNumber lapTime elapsed =
     , crossingFinishLineInPit = False
     , pitTime = Nothing
     , flagAtFl = Lap.Green
+    , announced = []
     }
 
 

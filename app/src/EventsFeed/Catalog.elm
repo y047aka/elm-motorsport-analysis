@@ -55,7 +55,7 @@ catalogId =
     "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:3"
 
 
-{-| A flag as `RaceControlAvatar.flag` spells it: the timeline file's spelling, which `Flag.fromString` reads back.
+{-| A flag as `RaceControlAvatar.flag` spells it: the spelling the Flix `Motorsport.Flag` writes, which `Flag.fromString` reads back.
 -}
 flagName : Flag -> String
 flagName flag =

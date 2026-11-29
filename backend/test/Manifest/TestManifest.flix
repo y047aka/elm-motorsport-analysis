@@ -20,7 +20,7 @@ pub mod Manifest.TestManifest {
         let json = rendered("/static/wec");
         Assert.assertTrue(String.contains({substr = "\"summary\": \"/static/wec/2025/spa_6h.json\""}, json));
         Assert.assertTrue(String.contains({substr = "\"laps\": \"/static/wec/2025/spa_6h_laps.jsonl\""}, json));
-        Assert.assertTrue(String.contains({substr = "\"timeline\": \"/static/wec/2025/spa_6h_timeline.jsonl\""}, json));
+        Assert.assertTrue(not String.contains({substr = "\"timeline\""}, json));
         Assert.assertTrue(String.contains({substr = "\"events\": \"/static/wec/2025/spa_6h_events.jsonl\""}, json))
 
     /// Nothing about where the app serves from reaches the calendar, so moving

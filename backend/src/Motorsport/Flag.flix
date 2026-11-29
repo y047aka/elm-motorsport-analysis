@@ -22,7 +22,7 @@ pub mod Motorsport.Flag {
     pub def all(): List[Flag] =
         Flag.FullCourseYellow :: Flag.SafetyCar :: Flag.RedFlag :: Flag.GreenFlag :: Nil
 
-    /// The name a timeline file and a summary give a flag.
+    /// The name a summary, the events column's file and a `timeline_events` row give a flag.
     pub def toString(flag: Flag): String =
         match flag {
             case Flag.FullCourseYellow => "fullCourseYellow"

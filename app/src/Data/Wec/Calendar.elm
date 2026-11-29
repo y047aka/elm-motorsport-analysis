@@ -41,7 +41,6 @@ type alias Round =
     , date : String
     , summary : String
     , laps : String
-    , timeline : String
     , events : String
     }
 
@@ -87,11 +86,10 @@ seasonDecoder =
 
 roundDecoder : Decoder Round
 roundDecoder =
-    Decode.map7 Round
+    Decode.map6 Round
         (field "id" string)
         (field "name" string)
         (field "date" string)
         (field "summary" string)
         (field "laps" string)
-        (field "timeline" string)
         (field "events" string)

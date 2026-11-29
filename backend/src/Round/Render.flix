@@ -34,78 +34,43 @@ pub mod Round.Render {
             case other => other
         }
 
-    pub def renderTimelineJsonl(events: List[Detailed]): String =
-        events
-            |> List.map(item ->
-                "${Extra.renderOnOneLine(withDetail(Timeline.toJson(item#event), item#detail))}\n")
-            |> List.join("")
-
-    def withDetail(event: Json, detail: Option[Detail]): Json =
-        match (event, detail) {
-            case (JObject(fields), Some(d)) =>
-                JObject(List.append(fields,
-                    ("driver", JString(d#driver)) ::
-                    ("performance", performanceToJson(d)) :: Nil))
-            case (other, _) => other
-        }
-
-    /// The same three lists the summary's `index.bestTimeChanges` is made of, so
-    /// the records and the times they rate come back shaped alike.
-    def performanceToJson(d: Detail): Json =
-        JObject(
-            ("lap", ratedToJson(d#lap)) ::
-            ("sectors", JObject(d#sectors
-                |> List.map(match (sector, rated) ->
-                    (Motorsport.Sector.jsonKey(sector), ratedToJson(rated))))) ::
-            miniField(d)
-        )
-
-    /// Absent where the round's feed measured no mini-sectors, rather than fifteen
-    /// blanks. Whether the tracker has lines for the circuit is a different fact: a
-    /// circuit drawn from a survey can be timed no finer than three sectors.
-    ///
-    /// The list is in track order and every entry names itself, which is what lets
-    /// the reader keep that order without knowing the names.
-    def miniField(d: Detail): List[(String, Json)] =
-        match d#miniSectors {
-            case None      => Nil
-            case Some(minis) =>
-                ("miniSectors", JArray(minis |> List.map(match (mini, rated) ->
-                    namedRatedToJson(mini, rated)) |> List.toVector)) :: Nil
-        }
-
-    def namedRatedToJson(id: MiniSector.MiniSectorId, rated: Rated): Json =
-        JObject(
-            ("name", JString(MiniSector.csvName(id))) ::
-            ("time", durationJson(rated#time)) ::
-            ("fastest", durationJson(rated#fastest)) ::
-            ("personalBest", durationJson(rated#personalBest)) :: Nil
-        )
-
-    def ratedToJson(rated: Rated): Json =
-        JObject(
-            ("time", durationJson(rated#time)) ::
-            ("fastest", durationJson(rated#fastest)) ::
-            ("personalBest", durationJson(rated#personalBest)) :: Nil
-        )
-
-    /// An absent time is the empty string, as it is in the laps file.
-    def durationJson(time: Option[Duration]): Json =
-        JString(match time {
-            case Some(ms) => Util.Duration.format(ms)
-            case None     => ""
-        })
-
     /// One A2UI message per line.
     pub def renderEventsJsonl(posts: List[Round.EventsFeed.Post]): String =
         Round.EventsFeed.messages(posts)
             |> List.map(message -> "${Extra.renderOnOneLine(message)}\n")
             |> List.join("")
 
-    pub def renderJsonl(laps: List[Placed]): String =
+    /// A lap line carries `events`, the names of what was announced on that lap in the order the timeline holds them, where anything was; every car event falls on one of the car's own laps.
+    /// The field's own events -- a flag, the start -- fall on no lap, and travel in the events column's file alone.
+    pub def renderJsonl(laps: List[Placed], timeline: List[Timeline.Event]): String =
+        let announced = announcedOn(timeline);
         laps
-            |> List.map(lap -> "${Extra.renderOnOneLine(withPosition(Wec.toJson(lap#lap), lap#position))}\n")
+            |> List.map(lap -> {
+                let key = (lap#lap#car#carNumber, lap#lap#lapNumber);
+                let events = Map.get(key, announced) |> Option.getWithDefault(Nil);
+                "${Extra.renderOnOneLine(withEvents(withPosition(Wec.toJson(lap#lap), lap#position), events))}\n"
+            })
             |> List.join("")
+
+    def announcedOn(timeline: List[Timeline.Event]): Map[(String, Int32), List[String]] =
+        timeline
+            |> List.foldRight(event -> acc -> {
+                let parts = Timeline.parts(event);
+                match (parts#carNumber, parts#lap) {
+                    case (Some(carNumber), Some(lap)) =>
+                        let key = (carNumber, lap);
+                        Map.insert(key, parts#event :: (Map.get(key, acc) |> Option.getWithDefault(Nil)), acc)
+                    case _ => acc
+                }
+            }, Map.empty())
+
+    def withEvents(lap: Json, events: List[String]): Json =
+        match (lap, events) {
+            case (_, Nil) => lap
+            case (JObject(fields), _) =>
+                JObject(List.append(fields, ("events", JArray(events |> List.map(JString) |> List.toVector)) :: Nil))
+            case (other, _) => other
+        }
 
     def withPosition(lap: Json, position: Int32): Json =
         match lap {

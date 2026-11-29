@@ -32,8 +32,6 @@ import Motorsport.MiniSector as MiniSector
 import Motorsport.Race as Race
 import Motorsport.Race.Car as Car
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
-import Motorsport.Race.Timeline as Timeline exposing (Timeline)
-import Motorsport.Race.TimelineEvent as TimelineEvent exposing (TimelineEvent)
 import Motorsport.Replay as Replay
 import Motorsport.Wec.Era as Era
 import Shared.Msg exposing (Msg(..))
@@ -106,7 +104,6 @@ along beside it.
 type alias Partial =
     { files : Files
     , drawing : Awaited
-    , timeline : Maybe (List TimelineEvent)
     , events : EventsFeed.Surface
     }
 
@@ -116,10 +113,9 @@ is. A round whose circuit has a drawing here waits on a third thing -- its
 drawing -- so having both of these is a state rather than the move to `Loaded`,
 and is held as `GotBoth` until that one arrives.
 
-The timeline is not one of the three and gates nothing, so it stays the `Maybe` it
-looks like: a fraction of the size of the laps, it commonly arrives before there
-is a round to put it on, and is kept until there is.
-The events column's surface is the same, and is kept the same way.
+The events column's surface is not one of the three and gates nothing: a
+fraction of the size of the laps, it commonly arrives before there is a round to
+put it on, and is kept until there is.
 
 -}
 type Files
@@ -142,7 +138,7 @@ type Awaited
 
 nothingYet : Partial
 nothingYet =
-    { files = NothingYet, drawing = Unnamed, timeline = Nothing, events = EventsFeed.Arriving }
+    { files = NothingYet, drawing = Unnamed, events = EventsFeed.Arriving }
 
 
 {-| A loaded round, as the pages read it. The race itself is `replay.race`, a
@@ -152,8 +148,7 @@ nothingYet =
 clock, cached because every view of a frame shares it, and the one of them
 rebuilt as playback runs.
 
-`timeline` is the events themselves, and the one field a round can go without: nothing playback reads is counted off them.
-`eventsSurface` is the events column's, which the backend says as a file of its own.
+`eventsSurface` is the events column's, which the backend says as a file of its own, and the one field a round can go without: nothing playback reads is counted off it.
 
 -}
 type alias LoadedRound =
@@ -162,7 +157,6 @@ type alias LoadedRound =
     , pitCycles : Dict String Strategy.PitCycle
     , energy : Energy.Table
     , track : Tracker.Track
-    , timeline : Timeline
     , eventsSurface : EventsFeed.Surface
     }
 
@@ -291,22 +285,12 @@ update msg m =
         LapsLoaded_Wec key (Err error) ->
             ( { m | round = didNotArrive key error m.round }, Effect.none )
 
-        TimelineLoaded_Wec key (Ok events) ->
-            ( { m | round = timelineArrived key events m.round }, Effect.none )
-
-        TimelineLoaded_Wec _ (Err _) ->
-            -- The events column goes without rather than the round: a page draws
-            -- every other part of one from the summary and the laps. The file decodes
-            -- whole or not at all, so one line the renderer wrote wrong takes the whole
-            -- column down with no notice -- which is the trade for a post being able to
-            -- read its lap off its own line.
-            ( m, Effect.none )
-
         EventsLoaded_Wec key (Ok feed) ->
             ( { m | round = eventsArrived key (EventsFeed.Read feed) m.round }, Effect.none )
 
         EventsLoaded_Wec key (Err error) ->
-            -- As with the timeline, the column goes without rather than the round, and here it says why.
+            -- The events column goes without rather than the round, and says why: a page
+            -- draws every other part of one from the summary and the laps.
             ( { m | round = eventsArrived key (EventsFeed.Unreadable (httpProblem error)) m.round }, Effect.none )
 
         DrawingLoaded key circuit (Ok drawing) ->
@@ -376,10 +360,6 @@ askFor params carImageUrl id round m =
                     , Http.get
                         { url = round.laps
                         , expect = expectJsonl (LapsLoaded_Wec (keyOf id)) WecLaps.fromJsonl
-                        }
-                    , Http.get
-                        { url = round.timeline
-                        , expect = expectJsonl (TimelineLoaded_Wec (keyOf id)) TimelineEvent.fromJsonl
                         }
                     , Http.get
                         { url = round.events
@@ -477,40 +457,7 @@ drawingArrived circuit drawing id partial =
             Loading id partial
 
 
-eventsOf : Partial -> List TimelineEvent
-eventsOf partial =
-    Maybe.withDefault [] partial.timeline
-
-
-{-| The timeline, which can land either side of the round being made, so it is
-not `forRound`'s: the round it is for may already have loaded.
--}
-timelineArrived : { season : Int, id : String } -> List TimelineEvent -> Round -> Round
-timelineArrived key events round =
-    case round of
-        Loading id partial ->
-            if keyOf id == key then
-                Loading id { partial | timeline = Just events }
-
-            else
-                round
-
-        Loaded id loaded ->
-            if keyOf id == key then
-                let
-                    timeline =
-                        Timeline.fromList events
-                in
-                Loaded id { loaded | timeline = timeline }
-
-            else
-                round
-
-        _ ->
-            round
-
-
-{-| The events column's surface, which like the timeline can land either side of the round being made.
+{-| The events column's surface, which can land either side of the round being made, so it is not `forRound`'s: the round it is for may already have loaded.
 -}
 eventsArrived : { season : Int, id : String } -> EventsFeed.Surface -> Round -> Round
 eventsArrived key surface round =
@@ -588,16 +535,12 @@ roundFrom summary rawLaps partial =
 
         energy =
             Energy.tableOf replay.race.cars
-
-        timeline =
-            Timeline.fromList (eventsOf partial)
     in
     { replay = replay
     , snapshot = snapshotOf replay
     , pitCycles = pitCycles
     , energy = energy
     , track = trackOf summary.track partial.drawing
-    , timeline = timeline
     , eventsSurface = partial.events
     }
 

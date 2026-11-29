@@ -49,17 +49,12 @@ pub mod Round.TestRender {
                 Index.read(leMans(), Drivers.read(leMans()))
             ))
 
-    def timelineOf(laps: List[RawLap]): String \ IO =
-        TestSupport.onRound(leMans(), laps, () ->
-            Render.renderTimelineJsonl(Timeline.detailed(
-                leMans(), Drivers.read(leMans()), Index.read(leMans(), Drivers.read(leMans())))))
-
     /// Read back rather than rendered from the laps in hand: a lap's place in
     /// the field is counted over the round's rows, so the reader is the only
     /// thing that has one.
     def jsonlOf(laps: List[RawLap]): String \ IO =
         TestSupport.onRound(leMans(), laps, () ->
-            Render.renderJsonl(Laps.read(leMans(), Drivers.read(leMans()))))
+            Render.renderJsonl(Laps.read(leMans(), Drivers.read(leMans())), Timeline.read(leMans())))
 
     @Test
     def testRenderSummaryRendersTheRoundsSummary(): Unit \ {Assert, IO} =
@@ -92,50 +87,27 @@ pub mod Round.TestRender {
         Assert.assertTrue(String.contains({substr = "\"entries\": []"}, json));
         Assert.assertTrue(String.contains({substr = "\"lapCompletions\": []"}, json))
 
-    /// Every event on a line of its own, as the laps are.
-    @Test
-    def testRenderTimelineJsonlIsOneEventPerLine(): Unit \ {Assert, IO} =
-        let lines = timelineOf(sampleRawLaps()) |> String.splitOn({substr = "\n"}) |> List.filter(l -> l != "");
-        Assert.assertTrue(List.head(lines) == Some("{ \"elapsed\": \"0.000\", \"event\": \"raceStart\" }"));
-        Assert.assertTrue(List.forAll(
-            line -> String.startsWith({prefix = "{ "}, line) and String.endsWith({suffix = " }"}, line),
-            lines
-        ));
-        // The race's own start, car 7's flag, the class's first fastest lap car
-        // 12 set on the lap it had to itself, car 12 changing driver, and its own
-        // flag.
-        Assert.assertTrue(List.length(lines) == 5)
-
-    /// A round with no laps has no cars in it, and the race still started.
-    @Test
-    def testRenderTimelineJsonlOfARoundWithNoLapsIsTheStartAlone(): Unit \ {Assert, IO} =
-        Assert.assertTrue(timelineOf(Nil) == "{ \"elapsed\": \"0.000\", \"event\": \"raceStart\" }\n")
-
-    /// The lap a fastest lap was set on travels with it: each of its times beside
-    /// the field's record as it stood then and this car's own best up to that lap.
-    ///
-    /// The fixture's rows leave the mini-sector columns blank, so the line carries
-    /// no `miniSectors` at all rather than fifteen blanks.
-    @Test
-    def theFastestLapLineCarriesTheLapItWasSetOn(): Unit \ {Assert, IO} =
-        let lines = timelineOf(sampleRawLaps())
+    def lapLine(carNumber: String, lapNumber: Int32, jsonl: String): String =
+        jsonl
             |> String.splitOn({substr = "\n"})
-            |> List.filter(l -> String.contains({substr = "\"event\": \"fastestLap\""}, l));
-        let line = match List.head(lines) {
-            case Some(l) => l
-            case None     => ""
-        };
-        Assert.assertTrue(String.contains({substr = "\"lap\": 2"}, line));
-        Assert.assertTrue(String.contains({substr =
-            "\"lap\": { \"time\": \"1:32.245\", \"fastest\": \"1:32.245\", \"personalBest\": \"1:32.245\" }"},
-            line));
-        Assert.assertTrue(String.contains({substr =
-            "\"s1\": { \"time\": \"22.500\", \"fastest\": \"22.500\", \"personalBest\": \"22.500\" }"},
-            line));
-        Assert.assertTrue(String.contains({substr =
-            "\"s3\": { \"time\": \"40.645\", \"fastest\": \"40.645\", \"personalBest\": \"40.645\" }"},
-            line));
-        Assert.assertTrue(not String.contains({substr = "\"miniSectors\""}, line))
+            |> List.find(l ->
+                String.contains({substr = "\"carNumber\": \"${carNumber}\""}, l) and
+                String.contains({substr = "\"lapNumber\": ${lapNumber},"}, l))
+            |> Option.getWithDefault("")
+
+    /// Car 12 changed driver on its first lap and set the class's first fastest lap on its second, which was its last.
+    @Test
+    def aLapCarriesWhatWasAnnouncedOnIt(): Unit \ {Assert, IO} =
+        let jsonl = jsonlOf(sampleRawLaps());
+        Assert.assertTrue(String.contains({substr = "\"events\": [\"driverChange\"] }"}, lapLine("12", 1, jsonl)));
+        Assert.assertTrue(String.contains({substr = "\"events\": [\"fastestLap\", \"finished\"] }"}, lapLine("12", 2, jsonl)))
+
+    /// The field's own events fall on no lap, and a lap nothing was announced on carries no `events` at all.
+    @Test
+    def aLapNothingWasAnnouncedOnCarriesNoEvents(): Unit \ {Assert, IO} =
+        let jsonl = jsonlOf(sampleRawLaps());
+        Assert.assertTrue(not String.contains({substr = "raceStart"}, jsonl));
+        Assert.assertTrue(List.length(String.splitOn({substr = "\"events\""}, jsonl)) - 1 == 3)
 
     @Test
     def testRenderJsonlRendersEveryLap(): Unit \ {Assert, IO} =

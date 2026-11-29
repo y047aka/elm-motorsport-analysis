@@ -5,20 +5,21 @@ so how far one has got is read back through `Shared.loadedRound` and `Shared.rou
 -- all a page can see of it either.
 -}
 
+import Array
 import Data.Wec as Wec
 import Data.Wec.Calendar as Calendar
 import Data.Wec.CarImage as CarImage
 import Data.Wec.Laps as WecLaps
 import Data.Wec.Manufacturer as Manufacturer
 import Dict
+import EventsFeed
+import EventsFeed.Catalog
 import Expect
 import Http
 import Json.Decode as Decode
 import Motorsport.Chart.Tracker.Config as Config exposing (MiniSectorShares(..))
-import Motorsport.Instant as Instant
+import Motorsport.Lap.Announcement exposing (Announcement(..))
 import Motorsport.MiniSector as MiniSector
-import Motorsport.Race.Timeline as Timeline
-import Motorsport.Race.TimelineEvent as TimelineEvent exposing (TimelineEvent)
 import Motorsport.Replay as Replay
 import Motorsport.Wec.Era as Era
 import Shared
@@ -38,12 +39,12 @@ calendarJson =
                 [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2025-05-10"
                   , "summary": "/static/wec/2025/spa_6h.json"
                   , "laps": "/static/wec/2025/spa_6h_laps.jsonl"
-                  , "timeline": "/static/wec/2025/spa_6h_timeline.jsonl"
+                  , "events": "/static/wec/2025/spa_6h_events.jsonl"
                   }
                 , { "id": "fuji_6h", "name": "6 Hours of Fuji", "date": "2025-09-28"
                   , "summary": "/static/wec/2025/fuji_6h.json"
                   , "laps": "/static/wec/2025/fuji_6h_laps.jsonl"
-                  , "timeline": "/static/wec/2025/fuji_6h_timeline.jsonl"
+                  , "events": "/static/wec/2025/fuji_6h_events.jsonl"
                   }
                 ]
           }
@@ -103,17 +104,18 @@ summaryJson =
 
 lapsJsonl : String
 lapsJsonl =
-    """{ "carNumber": "7", "lapNumber": 1, "position": 0, "driverName": "KOBAYASHI", "lap": { "time": "1:53.000", "improvement": 0 }, "sectors": { "s1": { "time": "30.000", "improvement": 0 }, "s2": { "time": "45.000", "improvement": 0 }, "s3": { "time": "38.000", "improvement": 0 } }, "elapsed": "1:53.000", "crossingFinishLineInPit": "", "pitTime": "", "flagAtFl": "GF" }
+    """{ "carNumber": "7", "lapNumber": 1, "position": 0, "driverName": "KOBAYASHI", "lap": { "time": "1:53.000", "improvement": 0 }, "sectors": { "s1": { "time": "30.000", "improvement": 0 }, "s2": { "time": "45.000", "improvement": 0 }, "s3": { "time": "38.000", "improvement": 0 } }, "elapsed": "1:53.000", "crossingFinishLineInPit": "", "pitTime": "", "flagAtFl": "GF", "events": ["retired"] }
 """
 
 
-{-| The timeline of that one lap: car 7 crossed the line once and never again,
-which is a long way short of the six hours the round was scheduled for.
+{-| The events column of that one lap, cut to its two posts: the race's start, and car 7 retiring, having crossed the line once and never again, which is a long way short of the six hours the round was scheduled for.
 -}
-timelineJsonl : String
-timelineJsonl =
-    """{ "elapsed": "0.000", "event": "raceStart" }
-{ "elapsed": "1:53.000", "event": "retired", "carNumber": "7" }
+eventsJsonl : String
+eventsJsonl =
+    """{ "version": "1.0", "createSurface": { "surfaceId": "events", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:3" } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "events", "components": [{ "id": "root", "component": "Feed", "head": "Race Timeline", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p0", "p1"] }] } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "events", "components": [{ "id": "p0", "component": "Post", "key": "0", "elapsed": 0, "author": "Race Control", "stamp": "0", "avatar": "p0.avatar", "headline": "p0.headline", "body": "p0.body" }, { "id": "p0.avatar", "component": "RaceControlAvatar" }, { "id": "p0.headline", "component": "Text", "text": "Field" }, { "id": "p0.body", "component": "Text", "text": "Race Start" }] } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "events", "components": [{ "id": "p1", "component": "Post", "key": "1", "elapsed": 113000, "author": "Toyota Gazoo Racing", "stamp": "1:53 · Lap 1", "avatar": "p1.avatar", "headline": "p1.headline", "body": "p1.body" }, { "id": "p1.avatar", "component": "CarAvatar", "carNumber": "7" }, { "id": "p1.headline", "component": "Text", "text": "#7" }, { "id": "p1.body", "component": "Text", "text": "Retired" }] } }
 """
 
 
@@ -186,10 +188,9 @@ laps =
         |> Result.withDefault []
 
 
-timeline : List TimelineEvent
-timeline =
-    TimelineEvent.fromJsonl timelineJsonl
-        |> Result.withDefault []
+events : Result String EventsFeed.Catalog.Feed
+events =
+    EventsFeed.fromJsonl eventsJsonl
 
 
 {-| A fixture that failed to decode leaves the round unchanged rather than
@@ -210,20 +211,27 @@ deliverLaps key model =
     step (LapsLoaded_Wec key (Ok laps)) model
 
 
-deliverTimeline : { season : Int, id : String } -> Shared.Model -> Shared.Model
-deliverTimeline key model =
-    step (TimelineLoaded_Wec key (Ok timeline)) model
+deliverEvents : { season : Int, id : String } -> Shared.Model -> Shared.Model
+deliverEvents key model =
+    step (EventsLoaded_Wec key (Result.mapError Http.BadBody events)) model
 
 
-{-| How many events the round ended up holding, which is the whole of what the
-timeline is to a page. A round that never loaded reads as -1 rather than as one
-holding none.
+{-| Where the round's events column has got, which is the whole of what the file is to a page. A round that never loaded reads as `"no round"`.
 -}
-eventCount : Shared.Model -> Int
-eventCount model =
-    Shared.loadedRound model
-        |> Maybe.map (.timeline >> Timeline.countUpTo (Instant.fromDuration 99999999))
-        |> Maybe.withDefault -1
+eventsState : Shared.Model -> String
+eventsState model =
+    case Maybe.map .eventsSurface (Shared.loadedRound model) of
+        Nothing ->
+            "no round"
+
+        Just EventsFeed.Arriving ->
+            "arriving"
+
+        Just (EventsFeed.Read feed) ->
+            "read " ++ String.fromInt (Array.length feed.posts)
+
+        Just (EventsFeed.Unreadable _) ->
+            "unreadable"
 
 
 spa : { season : Int, id : String }
@@ -379,8 +387,8 @@ suite =
     describe "Shared"
         [ test "the fixtures decode" <|
             \_ ->
-                ( summary /= Nothing, List.length laps, List.length timeline )
-                    |> Expect.equal ( True, 1, 2 )
+                ( summary /= Nothing, List.map .announced laps, Result.map (.posts >> Array.length) events )
+                    |> Expect.equal ( True, [ [ Retired ] ], Ok 2 )
         , test "puts on a car the livery it carried at the round being read" <|
             \_ ->
                 ( liveryAt "spa_6h", liveryAt "le_mans_24h" )
@@ -427,7 +435,7 @@ suite =
                     loadingSpaByDeepLink
                         |> deliverSummary spa
                         |> deliverLaps spa
-                        |> deliverTimeline spa
+                        |> deliverEvents spa
                         |> Shared.loadedRound
                         |> Expect.notEqual Nothing
             , test "leaves a round the calendar does not list unresolved" <|
@@ -442,9 +450,9 @@ suite =
                 \_ ->
                     [ loadingSpa |> deliverSummary spa
                     , loadingSpa |> deliverLaps spa
-                    , loadingSpa |> deliverTimeline spa
-                    , loadingSpa |> deliverSummary spa |> deliverTimeline spa
-                    , loadingSpa |> deliverLaps spa |> deliverTimeline spa
+                    , loadingSpa |> deliverEvents spa
+                    , loadingSpa |> deliverSummary spa |> deliverEvents spa
+                    , loadingSpa |> deliverLaps spa |> deliverEvents spa
                     ]
                         |> List.map (Shared.loadedRound >> (/=) Nothing)
                         |> Expect.equalLists [ False, False, False, False, False ]
@@ -452,27 +460,27 @@ suite =
                 \_ ->
                     [ loadingSpa |> deliverSummary spa |> deliverLaps spa
                     , loadingSpa |> deliverLaps spa |> deliverSummary spa
-                    , loadingSpa |> deliverTimeline spa |> deliverLaps spa |> deliverSummary spa
+                    , loadingSpa |> deliverEvents spa |> deliverLaps spa |> deliverSummary spa
                     ]
                         |> List.map (Shared.loadedRound >> (/=) Nothing)
                         |> Expect.equalLists [ True, True, True ]
-            , test "the timeline does not hold the round back, and lands on it either side of loading" <|
+            , test "the events column does not hold the round back, and lands on it either side of loading" <|
                 \_ ->
                     [ loadingSpa |> deliverSummary spa |> deliverLaps spa
-                    , loadingSpa |> deliverTimeline spa |> deliverSummary spa |> deliverLaps spa
-                    , loadingSpa |> deliverSummary spa |> deliverLaps spa |> deliverTimeline spa
+                    , loadingSpa |> deliverEvents spa |> deliverSummary spa |> deliverLaps spa
+                    , loadingSpa |> deliverSummary spa |> deliverLaps spa |> deliverEvents spa
                     ]
-                        |> List.map eventCount
-                        |> Expect.equalLists [ 0, 2, 2 ]
-            , test "a timeline that never arrives leaves the round rather than taking it away" <|
+                        |> List.map eventsState
+                        |> Expect.equalLists [ "arriving", "read 2", "read 2" ]
+            , test "an events column that never arrives leaves the round rather than taking it away, and says so" <|
                 \_ ->
                     loadingSpa
                         |> deliverSummary spa
                         |> deliverLaps spa
-                        |> step (TimelineLoaded_Wec spa (Err Http.NetworkError))
+                        |> step (EventsLoaded_Wec spa (Err Http.NetworkError))
                         |> Expect.all
                             [ Shared.loadedRound >> (/=) Nothing >> Expect.equal True
-                            , eventCount >> Expect.equal 0
+                            , eventsState >> Expect.equal "unreadable"
                             ]
             , test "drops a file left over from a round already navigated away from" <|
                 \_ ->
@@ -480,7 +488,7 @@ suite =
                     -- and be assembled into a race that never ran.
                     loadingSpa
                         |> deliverSummary spa
-                        |> deliverTimeline spa
+                        |> deliverEvents spa
                         |> deliverLaps fuji
                         |> Shared.loadedRound
                         |> Expect.equal Nothing
@@ -488,7 +496,7 @@ suite =
                 \_ ->
                     let
                         loaded =
-                            loadingSpa |> deliverSummary spa |> deliverLaps spa |> deliverTimeline spa
+                            loadingSpa |> deliverSummary spa |> deliverLaps spa |> deliverEvents spa
                     in
                     [ Shared.isPlaying loadingSpa
                     , Shared.isPlaying loaded
@@ -501,7 +509,7 @@ suite =
                     loadingSpa
                         |> deliverLaps fuji
                         |> deliverSummary fuji
-                        |> deliverTimeline fuji
+                        |> deliverEvents fuji
                         |> (\m -> ( Shared.roundId m |> Maybe.map .id, Shared.loadedRound m /= Nothing ))
                         |> Expect.equal ( Just "spa_6h", False )
             ]
