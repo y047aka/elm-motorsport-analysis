@@ -16,12 +16,14 @@ import EventsFeed.Catalog as Catalog
 import Html exposing (Html, div, span, text)
 import Html.Attributes as Attributes exposing (attribute)
 import Html.Lazy
+import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration as Duration
 import Motorsport.Flag exposing (Flag(..))
 import Motorsport.Instant as Instant exposing (Instant)
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Lap.SegmentStrip as SegmentStrip
 import Motorsport.Race.Car exposing (Car)
+import PersonName.Parse exposing (fromUppercasedSurname)
 import View.CarNumberBadge as CarNumberBadge
 import View.ClassMark as ClassMark
 import View.Feed as Feed
@@ -52,30 +54,34 @@ view :
     -> Instant
     -> Html msg
 view controls model cars surface clock =
+    let
+        frame head body =
+            Feed.view
+                { attributes = [ attribute "data-events-column" "" ]
+                , corner = controls.corner
+                , head = text head
+                , body = body
+                }
+    in
     case surface of
-        Ok feed ->
-            Feed.view
-                { attributes = [ attribute "data-events-column" "" ]
-                , corner = controls.corner
-                , head = text feed.head
-                , body =
-                    Html.Lazy.lazy5 (posts controls.earlier)
-                        model
-                        cars
-                        feed
-                        (Catalog.countUpTo clock feed)
-                        (clockStep clock)
-                }
+        EventsFeed.Read feed ->
+            frame feed.head
+                (Html.Lazy.lazy5 (posts controls.earlier)
+                    model
+                    cars
+                    feed
+                    (Catalog.countUpTo clock feed)
+                    (clockStep clock)
+                )
 
-        Err problem ->
-            Feed.view
-                { attributes = [ attribute "data-events-column" "" ]
-                , corner = controls.corner
-                , head = text "Race Timeline"
-                , body =
-                    div [ Attributes.class "p-5 text-center italic text-muted-foreground" ]
-                        [ text ("The events could not be read: " ++ problem) ]
-                }
+        EventsFeed.Arriving ->
+            frame "Race Timeline" (text "")
+
+        EventsFeed.Unreadable problem ->
+            frame "Race Timeline"
+                (div [ Attributes.class "p-5 text-center italic text-muted-foreground" ]
+                    [ text ("The events could not be read: " ++ problem) ]
+                )
 
 
 {-| The race clock, bucketed to the stamp's step. The clock moves every frame; the
@@ -165,6 +171,22 @@ node carsByNumber n =
 
         Catalog.SegmentStrip (Catalog.BySectors sectors) ->
             SegmentStrip.sectorsRated sectors
+
+        Catalog.DriverName name ->
+            text (Maybe.withDefault name (Maybe.map Driver.initialsAndSurname (driverNamed name)))
+
+        Catalog.Handover { handedOver, tookOver } ->
+            text
+                (Maybe.map2 Driver.handover (driverNamed handedOver) (driverNamed tookOver)
+                    |> Maybe.withDefault (handedOver ++ " → " ++ tookOver)
+                )
+
+
+{-| A name the feed spelled with no surname in it is drawn as it was spelled.
+-}
+driverNamed : String -> Maybe Driver
+driverNamed =
+    fromUppercasedSurname >> Maybe.map Driver.fromName
 
 
 raceControl : Maybe Flag -> Html msg

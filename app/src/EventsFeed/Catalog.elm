@@ -21,8 +21,12 @@ A post is a frame of three slots, and what fills a slot is a tree of the compone
 | `ClassMark` | `carNumber` |
 | `LapTime` | `time` (milliseconds), `rating` (`ratingName`'s spelling) |
 | `SegmentStrip` | `miniSectors` or `sectors`: `[{name, time?, rating?}]` |
+| `DriverName` | `name` -- as the timing feed spells it |
+| `Handover` | `handedOver`, `tookOver` -- two names as the feed spells them |
 
 `children` is a list of ids or a template. A car is named by its number and nothing more: its colours, class and team are the field's, looked up where it is drawn.
+A driver is named as the feed spells them, and how a name is shortened is the renderer's.
+The backend's `Round.EventsFeed` is the producer this catalog is written for, and writes these names and spellings on its own side; `catalogId` is where the two agree.
 There is no property for a colour or a class name: how each component looks is the renderer's.
 
 The posts are revealed by the race clock against their `elapsed`, so a surface whose posts are out of that order is refused rather than revealed out of turn.
@@ -48,7 +52,7 @@ import Motorsport.Sector as Sector exposing (BySector)
 
 catalogId : String
 catalogId =
-    "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:2"
+    "urn:elm-motorsport-analysis:a2ui:catalog:events-feed:3"
 
 
 {-| A flag as `RaceControlAvatar.flag` spells it: the timeline file's spelling, which `Flag.fromString` reads back.
@@ -113,6 +117,8 @@ type Node
     | ClassMark CarNumber
     | LapTime { time : Duration, rating : PerformanceLevel }
     | SegmentStrip Segments
+    | DriverName String
+    | Handover { handedOver : String, tookOver : String }
 
 
 type alias Rating =
@@ -236,6 +242,12 @@ nodeComponents id n =
 
         SegmentStrip (ByMiniSectors miniSectors) ->
             leaf "SegmentStrip" [ ( "miniSectors", cells (List.map (\entry -> ( entry.name, entry.value )) miniSectors) ) ]
+
+        DriverName name ->
+            leaf "DriverName" [ ( "name", JString name ) ]
+
+        Handover names ->
+            leaf "Handover" [ ( "handedOver", JString names.handedOver ), ( "tookOver", JString names.tookOver ) ]
 
 
 cells : List ( String, Rating ) -> Value
@@ -388,6 +400,14 @@ nodeOf s depth scope c =
 
         "SegmentStrip" ->
             segmentStrip s scope c
+
+        "DriverName" ->
+            Result.map DriverName (string s scope c "name")
+
+        "Handover" ->
+            Result.map2 (\handedOver tookOver -> Handover { handedOver = handedOver, tookOver = tookOver })
+                (string s scope c "handedOver")
+                (string s scope c "tookOver")
 
         other ->
             Err (c.id ++ " is a " ++ other ++ ", which the catalog has no component for")

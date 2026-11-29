@@ -107,6 +107,7 @@ type alias Partial =
     { files : Files
     , drawing : Awaited
     , timeline : Maybe (List TimelineEvent)
+    , events : EventsFeed.Surface
     }
 
 
@@ -118,6 +119,7 @@ and is held as `GotBoth` until that one arrives.
 The timeline is not one of the three and gates nothing, so it stays the `Maybe` it
 looks like: a fraction of the size of the laps, it commonly arrives before there
 is a round to put it on, and is kept until there is.
+The events column's surface is the same, and is kept the same way.
 
 -}
 type Files
@@ -140,7 +142,7 @@ type Awaited
 
 nothingYet : Partial
 nothingYet =
-    { files = NothingYet, drawing = Unnamed, timeline = Nothing }
+    { files = NothingYet, drawing = Unnamed, timeline = Nothing, events = EventsFeed.Arriving }
 
 
 {-| A loaded round, as the pages read it. The race itself is `replay.race`, a
@@ -151,7 +153,7 @@ clock, cached because every view of a frame shares it, and the one of them
 rebuilt as playback runs.
 
 `timeline` is the events themselves, and the one field a round can go without: nothing playback reads is counted off them.
-`eventsSurface` is the events column's reading of them, built when they arrive rather than as the clock runs.
+`eventsSurface` is the events column's, which the backend says as a file of its own.
 
 -}
 type alias LoadedRound =
@@ -300,6 +302,13 @@ update msg m =
             -- read its lap off its own line.
             ( m, Effect.none )
 
+        EventsLoaded_Wec key (Ok feed) ->
+            ( { m | round = eventsArrived key (EventsFeed.Read feed) m.round }, Effect.none )
+
+        EventsLoaded_Wec key (Err error) ->
+            -- As with the timeline, the column goes without rather than the round, and here it says why.
+            ( { m | round = eventsArrived key (EventsFeed.Unreadable (httpProblem error)) m.round }, Effect.none )
+
         DrawingLoaded key circuit (Ok drawing) ->
             ( { m | drawings = Dict.insert circuit drawing m.drawings, round = forRound key (drawingArrived circuit drawing) m.round }, Effect.none )
 
@@ -371,6 +380,10 @@ askFor params carImageUrl id round m =
                     , Http.get
                         { url = round.timeline
                         , expect = expectJsonl (TimelineLoaded_Wec (keyOf id)) TimelineEvent.fromJsonl
+                        }
+                    , Http.get
+                        { url = round.events
+                        , expect = Http.expectString (EventsLoaded_Wec (keyOf id) << Result.andThen (EventsFeed.fromJsonl >> Result.mapError Http.BadBody))
                         }
                     ]
             )
@@ -444,7 +457,7 @@ arriving id partial =
                     Loading id partial
 
                 _ ->
-                    Loaded id (roundFrom summary rawLaps (eventsOf partial) partial.drawing)
+                    Loaded id (roundFrom summary rawLaps partial)
 
         _ ->
             Loading id partial
@@ -488,17 +501,55 @@ timelineArrived key events round =
                     timeline =
                         Timeline.fromList events
                 in
-                Loaded id
-                    { loaded
-                        | timeline = timeline
-                        , eventsSurface = EventsFeed.surfaceOf loaded.replay.race.cars timeline
-                    }
+                Loaded id { loaded | timeline = timeline }
 
             else
                 round
 
         _ ->
             round
+
+
+{-| The events column's surface, which like the timeline can land either side of the round being made.
+-}
+eventsArrived : { season : Int, id : String } -> EventsFeed.Surface -> Round -> Round
+eventsArrived key surface round =
+    case round of
+        Loading id partial ->
+            if keyOf id == key then
+                Loading id { partial | events = surface }
+
+            else
+                round
+
+        Loaded id loaded ->
+            if keyOf id == key then
+                Loaded id { loaded | eventsSurface = surface }
+
+            else
+                round
+
+        _ ->
+            round
+
+
+httpProblem : Http.Error -> String
+httpProblem error =
+    case error of
+        Http.BadUrl url ->
+            "no such address as " ++ url
+
+        Http.Timeout ->
+            "the request timed out"
+
+        Http.NetworkError ->
+            "the network could not be reached"
+
+        Http.BadStatus status ->
+            "the server answered " ++ String.fromInt status
+
+        Http.BadBody reason ->
+            reason
 
 
 {-| The round the response was for, given up on. A response naming another is
@@ -511,8 +562,8 @@ didNotArrive key error round =
         round
 
 
-roundFrom : Wec.Event -> List WecLaps.RawLap -> List TimelineEvent -> Awaited -> LoadedRound
-roundFrom summary rawLaps timelineEvents drawing =
+roundFrom : Wec.Event -> List WecLaps.RawLap -> Partial -> LoadedRound
+roundFrom summary rawLaps partial =
     let
         miniSectorNames =
             case summary.track.config.miniSectors of
@@ -539,15 +590,15 @@ roundFrom summary rawLaps timelineEvents drawing =
             Energy.tableOf replay.race.cars
 
         timeline =
-            Timeline.fromList timelineEvents
+            Timeline.fromList (eventsOf partial)
     in
     { replay = replay
     , snapshot = snapshotOf replay
     , pitCycles = pitCycles
     , energy = energy
-    , track = trackOf summary.track drawing
+    , track = trackOf summary.track partial.drawing
     , timeline = timeline
-    , eventsSurface = EventsFeed.surfaceOf replay.race.cars timeline
+    , eventsSurface = partial.events
     }
 
 
