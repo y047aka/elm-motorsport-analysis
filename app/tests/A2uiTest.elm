@@ -26,7 +26,7 @@ building : Test
 building =
     let
         create =
-            CreateSurface { surfaceId = "s", catalogId = "", components = [] }
+            CreateSurface { surfaceId = "s", catalogId = "" }
 
         update components =
             UpdateComponents { surfaceId = "s", components = components }

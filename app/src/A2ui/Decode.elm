@@ -18,7 +18,7 @@ version =
 
 
 {-| A message of another version, carrying no message `A2ui` reads, or carrying more than one, fails rather than being skipped: a surface built without it would be a different surface.
-`updateDataModel`, `deleteSurface` and a `createSurface` carrying a `dataModel` are among those it reads none of.
+`updateDataModel`, `deleteSurface` and a `createSurface` carrying `components` or a `dataModel` are among those it reads none of.
 
 `catalogId` is optional in v1.0; a surface created without one reads as `""`, which no catalog here answers to.
 
@@ -50,18 +50,19 @@ decoder =
 
 createSurfaceDecoder : Decoder Message
 createSurfaceDecoder =
-    optionalField "dataModel" Decode.value
+    Decode.map2 Tuple.pair
+        (optionalField "dataModel" Decode.value)
+        (optionalField "components" Decode.value)
         |> Decode.andThen
-            (\dataModel ->
-                case dataModel of
-                    Just _ ->
-                        Decode.fail "createSurface carries a data model, which this app reads none of"
-
-                    Nothing ->
-                        Decode.map3 (\s c cs -> CreateSurface { surfaceId = s, catalogId = c, components = cs })
+            (\carried ->
+                case carried of
+                    ( Nothing, Nothing ) ->
+                        Decode.map2 (\s c -> CreateSurface { surfaceId = s, catalogId = c })
                             (Decode.field "surfaceId" Decode.string)
                             (optionalField "catalogId" Decode.string |> Decode.map (Maybe.withDefault ""))
-                            (optionalField "components" (Decode.list componentDecoder) |> Decode.map (Maybe.withDefault []))
+
+                    _ ->
+                        Decode.fail "createSurface carries components or a data model, which this app reads off no message but updateComponents"
             )
 
 

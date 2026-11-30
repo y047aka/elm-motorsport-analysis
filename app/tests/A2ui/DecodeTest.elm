@@ -27,13 +27,10 @@ decoded =
 componentsOf : Maybe Message -> List ( String, String, List ( String, String ) )
 componentsOf message =
     case message of
-        Just (CreateSurface m) ->
-            List.map (\c -> ( c.id, c.component, Dict.toList c.properties |> List.map (Tuple.mapSecond (Encode.encode 0)) )) m.components
-
         Just (UpdateComponents m) ->
             List.map (\c -> ( c.id, c.component, Dict.toList c.properties |> List.map (Tuple.mapSecond (Encode.encode 0)) )) m.components
 
-        Nothing ->
+        _ ->
             []
 
 
@@ -46,17 +43,11 @@ wire =
                     |> decoded
                     |> componentsOf
                     |> Expect.equal [ ( "root", "Text", [ ( "text", "\"hi\"" ) ] ) ]
-        , test "one createSurface can carry the surface's first components" <|
-            \_ ->
-                """{"version":"1.0","createSurface":{"surfaceId":"s","catalogId":"urn:test","components":[{"id":"root","component":"Text","text":"hi"}]}}"""
-                    |> decoded
-                    |> componentsOf
-                    |> Expect.equal [ ( "root", "Text", [ ( "text", "\"hi\"" ) ] ) ]
         , test "a surface created without a catalog reads as the empty one" <|
             \_ ->
                 """{"version":"1.0","createSurface":{"surfaceId":"s"}}"""
                     |> decoded
-                    |> Expect.equal (Just (CreateSurface { surfaceId = "s", catalogId = "", components = [] }))
+                    |> Expect.equal (Just (CreateSurface { surfaceId = "s", catalogId = "" }))
         ]
 
 
@@ -77,4 +68,5 @@ refused =
         , refusedAs "updateDataModel" """{"version":"1.0","updateDataModel":{"surfaceId":"s","path":"/a","value":1}}"""
         , refusedAs "deleteSurface" """{"version":"1.0","deleteSurface":{"surfaceId":"s"}}"""
         , refusedAs "a createSurface carrying a data model" """{"version":"1.0","createSurface":{"surfaceId":"s","dataModel":{"a":1}}}"""
+        , refusedAs "a createSurface carrying components" """{"version":"1.0","createSurface":{"surfaceId":"s","components":[{"id":"root","component":"Text","text":"hi"}]}}"""
         ]

@@ -111,7 +111,7 @@ handBuilt given posts extra =
                 ]
             ]
     in
-    [ CreateSurface { surfaceId = "timeline", catalogId = given.catalogId, components = [] }
+    [ CreateSurface { surfaceId = "timeline", catalogId = given.catalogId }
     , UpdateComponents
         { surfaceId = "timeline"
         , components =
