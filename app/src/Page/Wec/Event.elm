@@ -43,6 +43,7 @@ import TimelineFeed
 import UI.Notice as Notice
 import UI.Shadcn.Card as Card
 import View exposing (View)
+import View.BattleColumn as BattleColumn
 import View.CarDetail as CarDetail
 import View.CarDetail.Header as Header
 import View.CarNumberBadge as CarNumberBadge
@@ -461,6 +462,9 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                     Columns.Tracker ->
                         trackerCard several (Columns.isCarried placement) track snapshot
 
+                    Columns.Battles ->
+                        battleColumn several standing (Columns.isCarried placement) snapshot
+
                     Columns.Timeline ->
                         TimelineColumn.view
                             { corner = cornerControls (corner several (Columns.isCarried placement) Columns.Timeline)
@@ -569,6 +573,25 @@ classColumn several standing held trace snapshot pitCycle class_ =
         snapshot
         pitCycle
         class_
+
+
+{-| The battles across the classes, whose rows pick a car as a class's column's do.
+-}
+battleColumn : Bool -> List CarNumber -> Bool -> Snapshot -> Html Msg
+battleColumn several standing held snapshot =
+    let
+        controls =
+            corner several held Columns.Battles
+    in
+    BattleColumn.view
+        { onSelect = pickCar
+        , onReveal = revealCar
+        , withColumns = standing
+        , threshold = 1000
+        , onClose = controls.onClose
+        , grip = controls.grip
+        }
+        snapshot
 
 
 {-| The answer for a class the race holds none of -- no scale, no window, and
@@ -698,10 +721,11 @@ navigation keys title maybeRound =
 Clicking one scrolls the strip along to that column; taking a column away
 stays the column's own ✕'s work.
 
-The tracker's tile stands here closed as well as open. Its corner is the only
-press that enlarges the drawing, so a reader who closes the column has taken the
-feature off the page, and this is where a closed column is asked for again -- the
-way a class's name in the standings is.
+The tracker's tile and the battle column's stand here closed as well as open.
+The tracker's corner is the only press that enlarges the drawing, so a reader who
+closes the column has taken the feature off the page, and the battle column is in
+no strip a round opens with: this is where either is asked for, the way a class's
+name in the standings is.
 
 The list is capped and scrolls within itself so a long field of open columns
 cannot crowd the controls out of the middle of the header.
@@ -714,13 +738,13 @@ columnList maybeRound keys =
         , attribute "data-header-columns" ""
         ]
         (List.map (headerColumn keys (Maybe.map .snapshot maybeRound))
-            (if List.member Columns.Tracker keys then
-                keys
-
-             else
-                Columns.Tracker :: keys
-            )
+            (List.filter (\key -> not (List.member key keys)) alwaysOffered ++ keys)
         )
+
+
+alwaysOffered : List Columns.StripKey
+alwaysOffered =
+    [ Columns.Tracker, Columns.Battles ]
 
 
 headerColumn : List Columns.StripKey -> Maybe Snapshot -> Columns.StripKey -> Html Msg
@@ -745,6 +769,9 @@ headerColumn keys maybeSnapshot key =
                 ( Columns.Timeline, _ ) ->
                     mark "TIMELINE"
 
+                ( Columns.Battles, _ ) ->
+                    mark "BATTLE"
+
         mark label =
             div [ Attributes.class "w-[35px] p-1 rounded flex flex-col items-center justify-center border border-border leading-none text-[9px] font-bold" ]
                 [ text label ]
@@ -767,8 +794,16 @@ headerColumn keys maybeSnapshot key =
                     Columns.Timeline ->
                         "Scroll to the timeline column"
 
+                    Columns.Battles ->
+                        "Scroll to the battle column"
+
             else
-                "Open the tracker column"
+                case key of
+                    Columns.Battles ->
+                        "Open the battle column"
+
+                    _ ->
+                        "Open the tracker column"
 
         -- An open column has a place in the strip to scroll to; a closed one has
         -- only `Columns.Open`, which opens it where the order ends.

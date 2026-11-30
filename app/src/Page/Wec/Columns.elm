@@ -7,8 +7,8 @@ module Page.Wec.Columns exposing
 {-| The strip of columns: what order they stand in, which one a pointer is
 carrying, and where each is drawn while that goes on.
 
-A column belongs to a class, to a car, to the tracker or to the timeline
-table; `StripKey` is that choice, and the order -- `Columns` -- is a list of
+A column belongs to a class, to a car, to the tracker, to the timeline
+table or to the battles; `StripKey` is that choice, and the order -- `Columns` -- is a list of
 them. Every edit is total.
 
 The names sort into five shelves:
@@ -40,14 +40,15 @@ import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 import Task
 
 
-{-| A column of the strip: a class's, a car's, the tracker's or the timeline
-table's.
+{-| A column of the strip: a class's, a car's, the tracker's, the timeline
+table's or the battles'.
 -}
 type StripKey
     = Car CarNumber
     | ClassColumn Class
     | Tracker
     | Timeline
+    | Battles
 
 
 keyName : StripKey -> String
@@ -64,6 +65,9 @@ keyName key =
 
         Timeline ->
             "timeline"
+
+        Battles ->
+            "battles"
 
 
 {-| What a column is called when one is spoken about, which is what the reader
@@ -84,6 +88,9 @@ name key =
         Timeline ->
             "Timeline column"
 
+        Battles ->
+            "Battle column"
+
 
 carOfKey : StripKey -> Maybe CarNumber
 carOfKey key =
@@ -100,7 +107,8 @@ in. An order nobody has touched is the strip as the round opens it -- one
 column per class the field has cars out in, in the order a classification
 lists the classes, the tracker's column and then the timeline column behind
 them -- which is what `keysOf` reads out of the field; the first open, close
-or move writes that opening down as a list.
+or move writes that opening down as a list. The battle column is not among
+them: it stands only where the reader opened it.
 -}
 type alias Columns =
     List StripKey
@@ -136,6 +144,9 @@ resolve snapshot =
                     True
 
                 Timeline ->
+                    True
+
+                Battles ->
                     True
         )
 
@@ -191,8 +202,7 @@ close key snapshot columns =
             remaining
 
 
-{-| Moving takes a key -- a class's, a car's or the tracker's -- and steps it
-along.
+{-| Moving takes a key and steps it along.
 -}
 move : StripKey -> Int -> Snapshot -> Columns -> Columns
 move key steps snapshot columns =
