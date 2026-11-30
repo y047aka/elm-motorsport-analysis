@@ -138,9 +138,6 @@ twoPosts =
 handBuiltTests : Test
 handBuiltTests =
     let
-        ring =
-            [ { id = "p0.body", component = "Row", properties = Dict.singleton "children" (ids [ "p0.body" ]) } ]
-
         unknown =
             [ { id = "p0.body", component = "Marquee", properties = Dict.empty } ]
 
@@ -157,7 +154,6 @@ handBuiltTests =
         , refused "posts out of the clock's order are refused" (handBuilt twoPosts [ 2, 1 ] [])
         , refused "another catalog's surface is refused" (handBuilt { twoPosts | catalogId = "urn:another" } [ 1, 2 ] [])
         , refused "a component the catalog has none of is refused" (handBuilt twoPosts [ 1, 2 ] unknown)
-        , refused "components that name each other in a ring are refused, not followed for ever" (handBuilt twoPosts [ 1, 2 ] ring)
         , refused "a binding is refused, not read as the text it points at"
             (handBuilt { twoPosts | text = Encode.object [ ( "@path", Encode.string "/text" ) ] } [ 1, 2 ] [])
         , refused "a template is refused, not read as the posts it would make"

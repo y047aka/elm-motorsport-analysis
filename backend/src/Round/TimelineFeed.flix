@@ -31,15 +31,7 @@ pub mod Round.TimelineFeed {
     /// The catalog's components, as this side builds them.
     pub enum Node with Eq {
         case Text(String)
-        case Row(List[Node])
-        case Column(List[Node])
-        case Line(Option[String], List[Node])
-        case CarAvatar(String)
         case RaceControlAvatar(Option[Flag])
-        case CarLabel(String)
-        case LapTime(Duration, Rating)
-        case SegmentStrip(Segments)
-        case DriverName(String)
         case Handover(String, String)
         case FastestLap(String, Option[Duration], Segments)
     }
@@ -217,50 +209,35 @@ pub mod Round.TimelineFeed {
         match p#by {
             case By.Car(carNumber) =>
                 component(id, "CarPost", List.append(moment, ("carNumber", JString(carNumber)) :: body)) ::
-                nodeComponents("${id}.body", p#body)
+                nodeComponent("${id}.body", p#body) :: Nil
             case By.Frame(avatar, headline, author) =>
                 component(id, "Post", moment ::: (
                     ("avatar", JString("${id}.avatar")) ::
                     ("headline", JString("${id}.headline")) ::
                     ("author", JString("${id}.author")) :: body)) ::
-                nodeComponents("${id}.avatar", avatar) :::
-                nodeComponents("${id}.headline", headline) :::
-                nodeComponents("${id}.author", author) :::
-                nodeComponents("${id}.body", p#body)
+                nodeComponent("${id}.avatar", avatar) ::
+                nodeComponent("${id}.headline", headline) ::
+                nodeComponent("${id}.author", author) ::
+                nodeComponent("${id}.body", p#body) :: Nil
         }
 
-    def nodeComponents(id: String, node: Node): List[Component] =
+    def nodeComponent(id: String, node: Node): Component =
         match node {
-            case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil) :: Nil
-            case Node.Row(children)         => container(id, "Row", Nil, children)
-            case Node.Column(children)      => container(id, "Column", Nil, children)
-            case Node.Line(separator, children) =>
-                container(id, "Line", separator |> Option.map(s -> ("separator", JString(s))) |> Option.toList, children)
-            case Node.CarAvatar(n)          => component(id, "CarAvatar", ("carNumber", JString(n)) :: Nil) :: Nil
+            case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil)
             case Node.RaceControlAvatar(f)  =>
                 component(id, "RaceControlAvatar", match f {
                     case Some(flag) => ("flag", JString(Motorsport.Flag.toString(flag))) :: Nil
                     case None       => Nil
-                }) :: Nil
-            case Node.CarLabel(n)           => component(id, "CarLabel", ("carNumber", JString(n)) :: Nil) :: Nil
-            case Node.LapTime(t, r)         =>
-                component(id, "LapTime", ("time", ms(t)) :: ("rating", JString(ratingName(r))) :: Nil) :: Nil
-            case Node.SegmentStrip(segments) => component(id, "SegmentStrip", segmentsJson(segments)) :: Nil
+                })
+            case Node.Handover(before, after) =>
+                component(id, "Handover", ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil)
             case Node.FastestLap(driver, time, segments) =>
                 let timed = match time {
                     case Some(t) => ("time", ms(t)) :: Nil
                     case None    => Nil
                 };
-                component(id, "FastestLap", ("driver", JString(driver)) :: timed ::: segmentsJson(segments)) :: Nil
-            case Node.DriverName(name)      => component(id, "DriverName", ("name", JString(name)) :: Nil) :: Nil
-            case Node.Handover(before, after) =>
-                component(id, "Handover", ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil) :: Nil
+                component(id, "FastestLap", ("driver", JString(driver)) :: timed ::: segmentsJson(segments))
         }
-
-    def container(id: String, name: String, properties: List[(String, Json)], children: List[Node]): List[Component] =
-        let childIds = children |> List.zipWithIndex |> List.map(match (i, _) -> "${id}.${i}");
-        component(id, name, List.append(properties, ("children", A2ui.ids(childIds)) :: Nil)) ::
-        (List.zip(childIds, children) |> List.flatMap(match (childId, child) -> nodeComponents(childId, child)))
 
     def segmentsJson(segments: Segments): List[(String, Json)] =
         match segments {

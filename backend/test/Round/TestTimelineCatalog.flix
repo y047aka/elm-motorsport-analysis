@@ -329,9 +329,9 @@ pub mod Round.TestTimelineCatalog {
             case Err(_) => false
         };
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": { \"@path\": \"/x\" } }"));
-        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Row\", \"children\": { \"componentId\": \"b\", \"path\": \"/p\" } }"));
-        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"SegmentStrip\", \"grain\": \"laps\", \"cells\": [] }"));
-        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"SegmentStrip\", \"grain\": \"sectors\", \"cells\": [{ \"name\": \"S1\", \"time\": 1 }] }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Feed\", \"empty\": \"e\", \"end\": \"n\", \"children\": { \"componentId\": \"b\", \"path\": \"/p\" } }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"FastestLap\", \"driver\": \"d\", \"grain\": \"laps\", \"cells\": [] }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"FastestLap\", \"driver\": \"d\", \"grain\": \"sectors\", \"cells\": [{ \"name\": \"S1\", \"time\": 1 }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"RaceControlAvatar\", \"flag\": \"chequered\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": \"t\", \"colour\": \"red\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Marquee\" }"));

@@ -15,7 +15,7 @@ import Html exposing (Html, div, span, text)
 import Html.Attributes as Attributes exposing (attribute)
 import Html.Lazy
 import Motorsport.Driver as Driver exposing (Driver)
-import Motorsport.Duration as Duration
+import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Flag exposing (Flag(..))
 import Motorsport.Instant as Instant exposing (Instant)
 import Motorsport.Lap.Performance as Performance
@@ -119,15 +119,19 @@ post carsByNumber bucket p =
         frame =
             case p.by of
                 Catalog.ByCar carNumber ->
-                    { avatar = node carsByNumber (Catalog.CarAvatar carNumber)
-                    , headline = node carsByNumber (Catalog.CarLabel carNumber)
-                    , author = text (Dict.get carNumber carsByNumber |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "")
+                    let
+                        car =
+                            Dict.get carNumber carsByNumber
+                    in
+                    { avatar = carAvatar car
+                    , headline = carLabel carNumber car
+                    , author = text (car |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "")
                     }
 
                 Catalog.ByFrame slots ->
-                    { avatar = node carsByNumber slots.avatar
-                    , headline = node carsByNumber slots.headline
-                    , author = node carsByNumber slots.author
+                    { avatar = node slots.avatar
+                    , headline = node slots.headline
+                    , author = node slots.author
                     }
     in
     { key = p.key
@@ -135,86 +139,70 @@ post carsByNumber bucket p =
     , headline = frame.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , author = frame.author
-    , body = node carsByNumber p.body
+    , body = node p.body
     , stamp = p.stamp
     }
 
 
-{-| A car the field has no row for wears race control's plain avatar and no class mark: the agent names cars, and the field is what says how one looks.
--}
-node : Dict String Car -> Catalog.Node -> Html msg
-node carsByNumber n =
-    let
-        car carNumber =
-            Dict.get carNumber carsByNumber
-
-        nodes =
-            List.map (node carsByNumber)
-    in
+node : Catalog.Node -> Html msg
+node n =
     case n of
         Catalog.Text string ->
             text string
 
-        Catalog.Row children ->
-            div [ Attributes.class "flex items-center gap-x-1.5" ] (nodes children)
-
-        Catalog.Column children ->
-            div [ Attributes.class "grid gap-y-1" ] (nodes children)
-
-        Catalog.Line separator children ->
-            span []
-                (case separator of
-                    Just between ->
-                        List.intersperse (text between) (nodes children)
-
-                    Nothing ->
-                        nodes children
-                )
-
-        Catalog.CarAvatar carNumber ->
-            car carNumber
-                |> Maybe.map (.metadata >> CarNumberBadge.viewAvatar)
-                |> Maybe.withDefault (raceControl Nothing)
-
         Catalog.RaceControlAvatar flag ->
             raceControl flag
-
-        Catalog.CarLabel carNumber ->
-            div [ Attributes.class "flex items-center gap-x-1.5" ]
-                (text ("#" ++ carNumber)
-                    :: (car carNumber |> Maybe.map (.metadata >> .class >> ClassMark.name >> List.singleton) |> Maybe.withDefault [])
-                )
-
-        Catalog.LapTime { time, rating } ->
-            span [ Attributes.style "color" (Performance.textColorOf rating) ]
-                [ text (Duration.toString time) ]
-
-        Catalog.SegmentStrip (Catalog.ByMiniSectors miniSectors) ->
-            SegmentStrip.miniSectorsRated miniSectors
-
-        Catalog.SegmentStrip (Catalog.BySectors sectors) ->
-            SegmentStrip.sectorsRated sectors
-
-        Catalog.DriverName name ->
-            text (Maybe.withDefault name (Maybe.map Driver.initialsAndSurname (driverNamed name)))
-
-        Catalog.FastestLap { driver, time, segments } ->
-            node carsByNumber
-                (Catalog.Column
-                    [ Catalog.Line (Just " · ")
-                        (Catalog.Text "Class Fastest Lap"
-                            :: Catalog.DriverName driver
-                            :: (time |> Maybe.map (\t -> [ Catalog.LapTime { time = t, rating = Performance.Fastest } ]) |> Maybe.withDefault [])
-                        )
-                    , Catalog.SegmentStrip segments
-                    ]
-                )
 
         Catalog.Handover { handedOver, tookOver } ->
             text
                 (Maybe.map2 Driver.handover (driverNamed handedOver) (driverNamed tookOver)
                     |> Maybe.withDefault (handedOver ++ " → " ++ tookOver)
                 )
+
+        Catalog.FastestLap { driver, time, segments } ->
+            div [ Attributes.class "grid gap-y-1" ]
+                [ span []
+                    (List.intersperse (text " · ")
+                        (text "Class Fastest Lap"
+                            :: driverName driver
+                            :: (time |> Maybe.map (\t -> [ fastestTime t ]) |> Maybe.withDefault [])
+                        )
+                    )
+                , case segments of
+                    Catalog.ByMiniSectors miniSectors ->
+                        SegmentStrip.miniSectorsRated miniSectors
+
+                    Catalog.BySectors sectors ->
+                        SegmentStrip.sectorsRated sectors
+                ]
+
+
+{-| A car the field has no row for wears race control's plain avatar and no class mark: the agent names cars, and the field is what says how one looks.
+-}
+carAvatar : Maybe Car -> Html msg
+carAvatar car =
+    car
+        |> Maybe.map (.metadata >> CarNumberBadge.viewAvatar)
+        |> Maybe.withDefault (raceControl Nothing)
+
+
+carLabel : String -> Maybe Car -> Html msg
+carLabel carNumber car =
+    div [ Attributes.class "flex items-center gap-x-1.5" ]
+        (text ("#" ++ carNumber)
+            :: (car |> Maybe.map (.metadata >> .class >> ClassMark.name >> List.singleton) |> Maybe.withDefault [])
+        )
+
+
+fastestTime : Duration -> Html msg
+fastestTime time =
+    span [ Attributes.style "color" (Performance.textColorOf Performance.Fastest) ]
+        [ text (Duration.toString time) ]
+
+
+driverName : String -> Html msg
+driverName name =
+    text (Maybe.withDefault name (Maybe.map Driver.initialsAndSurname (driverNamed name)))
 
 
 {-| A name the feed spelled with no surname in it is drawn as it was spelled.
