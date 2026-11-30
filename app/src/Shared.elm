@@ -38,6 +38,7 @@ import Motorsport.Wec.Era as Era
 import Shared.Msg exposing (Msg(..))
 import Task exposing (Task)
 import TimelineFeed
+import UI.Notice as Notice
 
 
 
@@ -303,7 +304,7 @@ update msg m =
             )
 
         TimelineLoaded_Wec key (Err error) ->
-            ( { m | round = timelineArrived key (TimelineFeed.Unreadable (httpProblem error)) m.round }, Effect.none )
+            ( { m | round = timelineArrived key (TimelineFeed.Unreadable (Notice.httpError error)) m.round }, Effect.none )
 
         DrawingLoaded key circuit (Ok drawing) ->
             ( { m | drawings = Dict.insert circuit drawing m.drawings, round = forRound key (drawingArrived circuit drawing) m.round }, Effect.none )
@@ -490,25 +491,6 @@ timelineArrived key surface round =
 
         _ ->
             round
-
-
-httpProblem : Http.Error -> String
-httpProblem error =
-    case error of
-        Http.BadUrl url ->
-            "no such address as " ++ url
-
-        Http.Timeout ->
-            "the request timed out"
-
-        Http.NetworkError ->
-            "the network could not be reached"
-
-        Http.BadStatus status ->
-            "the server answered " ++ String.fromInt status
-
-        Http.BadBody reason ->
-            reason
 
 
 {-| The round the response was for, given up on. A response naming another is
