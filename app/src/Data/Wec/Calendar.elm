@@ -1,6 +1,6 @@
 module Data.Wec.Calendar exposing
     ( Calendar, Season, Round
-    , empty, decoder, findRound
+    , decoder, findRound, url
     )
 
 {-| The rounds there are.
@@ -8,8 +8,10 @@ module Data.Wec.Calendar exposing
 Every other file the CLI writes is one race. This is the list of them, and the
 only thing the app can consult before it knows which race it wants.
 
+It arrives as `Generated.Calendar.Wec`, written by `app/codegen` from the export's `index.json`.
+
 @docs Calendar, Season, Round
-@docs empty, decoder, findRound
+@docs decoder, findRound, url
 
 -}
 
@@ -31,9 +33,13 @@ type alias Season =
     }
 
 
-{-| The paths are read, not built. The app could work them out from the season
-and the id, but that rule would then be written down twice -- here and in the
-CLI that writes the files -- with nothing to notice when the two stop agreeing.
+{-| The file names are read, not built. The app could work them out from the
+season and the id, but that rule would then be written down twice -- here and in
+the CLI that writes the files -- with nothing to notice when the two stop
+agreeing.
+
+They are read without the root they were rendered under, which [`url`](#url) puts back.
+
 -}
 type alias Round =
     { id : String
@@ -45,19 +51,63 @@ type alias Round =
     }
 
 
-{-| No seasons, rather than a guess at which: what there is before the calendar
-arrives, and in place of one that could not be read.
+{-| Where a round's file is served from, given the series the URL names.
+
+One root serves every deployment: the dev server answers `/api/<series>` from its own files when no server is up, and a build with no server behind it puts the same files where `/api/<series>` reaches them.
+
 -}
-empty : Calendar
-empty =
-    []
+url : String -> String -> String
+url series path =
+    "/api/" ++ series ++ "/" ++ path
 
 
-{-| The round a URL is asking for, if there is one.
+{-| Reading a calendar the export wrote, with every path taken off the root it was rendered under.
 
-`Nothing` covers both a round that does not exist and one the calendar has not
-arrived to list yet. The app cannot tell them apart and does not have to: both
-mean there is nothing to show.
+The file spells its paths in full because which root they were written for is the run's answer -- `/static/wec` beside the files, `/api/wec` from the server.
+A path outside the root it claims is a calendar pointing at files nothing serves from where it says, so it fails the read rather than becoming a round that will not load.
+
+-}
+decoder : String -> Decoder Calendar
+decoder root =
+    field "seasons" (list (seasonDecoder root))
+
+
+seasonDecoder : String -> Decoder Season
+seasonDecoder root =
+    Decode.map2 Season
+        (field "season" int)
+        (field "rounds" (list (roundDecoder root)))
+
+
+roundDecoder : String -> Decoder Round
+roundDecoder root =
+    Decode.map6 Round
+        (field "id" string)
+        (field "name" string)
+        (field "date" string)
+        (underRoot root "summary")
+        (underRoot root "laps")
+        (underRoot root "timeline")
+
+
+underRoot : String -> String -> Decoder String
+underRoot root name =
+    let
+        prefix =
+            root ++ "/"
+    in
+    field name string
+        |> Decode.andThen
+            (\path ->
+                if String.startsWith prefix path then
+                    Decode.succeed (String.dropLeft (String.length prefix) path)
+
+                else
+                    Decode.fail (path ++ " is not under " ++ root)
+            )
+
+
+{-| The round a URL is asking for, if there is one. `Nothing` has one meaning: no round of that season answers to that id.
 
 The season is matched as the string the URL carried, so `/wec/02025/spa_6h` is
 not this round.
@@ -70,26 +120,3 @@ findRound params calendar =
         |> List.concatMap (\season -> List.map (Tuple.pair season) season.rounds)
         |> List.filter (\( _, round ) -> round.id == params.event)
         |> List.head
-
-
-decoder : Decoder Calendar
-decoder =
-    field "seasons" (list seasonDecoder)
-
-
-seasonDecoder : Decoder Season
-seasonDecoder =
-    Decode.map2 Season
-        (field "season" int)
-        (field "rounds" (list roundDecoder))
-
-
-roundDecoder : Decoder Round
-roundDecoder =
-    Decode.map6 Round
-        (field "id" string)
-        (field "name" string)
-        (field "date" string)
-        (field "summary" string)
-        (field "laps" string)
-        (field "timeline" string)

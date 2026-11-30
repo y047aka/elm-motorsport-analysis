@@ -1,7 +1,7 @@
-# What writes the sources nobody edits: the manufacturer table, the geometry
-# fixtures the package's tests read, the benchmark fixtures, and the copy of the
-# pinned circuit bytes the app serves. A line belongs here rather than in
-# `flake.nix` when it is about a file the build generates.
+# What writes the sources nobody edits: the manufacturer table, the calendar of
+# rounds, the geometry fixtures the package's tests read, the benchmark fixtures,
+# and the copy of the pinned circuit bytes the app serves. A line belongs here
+# rather than in `flake.nix` when it is about a file the build generates.
 { circuitData }:
 
 let
@@ -63,6 +63,20 @@ let
       laps = read "laps" "${round}_laps.jsonl";
     };
 
+  # The rounds there are, as the export writes them, beside the root it wrote their paths under.
+  # The read refuses a path outside that root, so a calendar rendered for one deployment and read against another is a build failure rather than a round that will not load.
+  calendarFlags =
+    let
+      path = ../app/static/wec/index.json;
+    in
+    if builtins.pathExists path then
+      builtins.toFile "calendar-flags.json" (builtins.toJSON {
+        root = "/static/wec";
+        calendar = builtins.fromJSON (builtins.readFile path);
+      })
+    else
+      builtins.throw "app/static/wec/index.json is not there, so there is no calendar to generate from. The export writes it:\n\n    nix run .#cli-export\n";
+
   # 2025's COTA is the whole round `PerFrameBenchmark` reads half distance off,
   # and 2025's Le Mans is the field `assignPositions` costs the laps times. Both
   # are rounds a checkout keeps, so nothing has to be run before this reads.
@@ -86,10 +100,13 @@ rec {
 
   # `app/codegen`'s output — `app/generated/`, and the package's `TestHelpers/Survey/` and `TestHelpers/Map/` — is not committed, so every command that compiles the app or its tests writes it first; elm-codegen comes from `app/node_modules`.
   # elm-codegen 0.6 exits 0 when the generator itself does not compile, so the old output is removed first: a broken generator then fails the app's compile by module name instead of leaving last run's table in place.
-  # Both generators read the pinned input, so no caller runs `syncCircuitData` for them, and the helper modules are removed with `app/generated/` so a circuit dropped upstream leaves none behind.
+  # Both fixtures generators read the pinned input, so no caller runs `syncCircuitData` for them, and the helper modules are removed with `app/generated/` so a circuit dropped upstream leaves none behind.
+  # The calendar is read off `app/static/wec/index.json` at evaluation time, off whichever copy the command evaluates from.
+  # `.#tauri-build` writes every round out at run time, so it compiles the calendar the checkout already had; the two agree because both come off `data/wec/calendar.json`.
   generateElm = ''
     rm -rf app/generated package/tests/Motorsport/TestHelpers/Survey package/tests/Motorsport/TestHelpers/Map
     (cd app && pnpm exec elm-codegen run --flags-from ../data/wec/manufacturers.json --output generated)
+    (cd app && pnpm exec elm-codegen run codegen/Calendar.elm --flags-from ${calendarFlags} --output generated)
     (cd app && pnpm exec elm-codegen run codegen/TestFixtures.elm --flags-from ${testFixtureFlags} --output ../package/tests)
   '';
 

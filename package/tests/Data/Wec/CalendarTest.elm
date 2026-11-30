@@ -7,7 +7,8 @@ import Test exposing (Test, describe, test)
 
 
 {-| Two seasons running the same round, which is the case the app cannot resolve
-on the id alone. Shaped as `Manifest.toJson` writes it.
+on the id alone.
+Shaped as `Manifest.toJson` writes it: the paths carry the root the export rendered them under, which the read takes off.
 -}
 json : String
 json =
@@ -41,10 +42,17 @@ json =
     """
 
 
+{-| The root `Cli.Export.urlRoot` writes the file under.
+-}
+root : String
+root =
+    "/static/wec"
+
+
 decoded : Calendar.Calendar
 decoded =
-    Decode.decodeString Calendar.decoder json
-        |> Result.withDefault Calendar.empty
+    Decode.decodeString (Calendar.decoder root) json
+        |> Result.withDefault []
 
 
 suite : Test
@@ -69,26 +77,39 @@ suite =
                         |> List.concatMap (.rounds >> List.map (\round -> ( round.summary, round.laps )))
                         |> List.take 1
                         |> Expect.equalLists
-                            [ ( "/static/wec/2026/spa_6h.json"
-                              , "/static/wec/2026/spa_6h_laps.jsonl"
+                            [ ( "2026/spa_6h.json"
+                              , "2026/spa_6h_laps.jsonl"
                               )
                             ]
+            , test "refuses a path outside the root the calendar says it is under" <|
+                \_ ->
+                    -- A calendar rendered under `/static/wec` and read against another root points at files nothing serves from there.
+                    """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2025-05-10", "summary": "/api/wec/2025/spa_6h.json", "laps": "/api/wec/2025/spa_6h_laps.jsonl", "timeline": "/api/wec/2025/spa_6h_timeline.jsonl" } ] } ] }"""
+                        |> Decode.decodeString (Calendar.decoder "/static/wec")
+                        |> Result.toMaybe
+                        |> Expect.equal Nothing
             , test "fails rather than guessing when a round is missing its paths" <|
                 \_ ->
                     -- A CLI that stopped writing them would otherwise leave the
                     -- app fetching the empty string.
                     """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2025-05-10" } ] } ] }"""
-                        |> Decode.decodeString Calendar.decoder
+                        |> Decode.decodeString (Calendar.decoder root)
                         |> Result.toMaybe
                         |> Expect.equal Nothing
             , test "fails rather than listing a round nobody can name or date" <|
                 \_ ->
                     -- The calendar file requires both, so a feed missing one is a broken export rather than a round to be shown without a name.
-                    [ """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "date": "2025-05-10", "summary": "/s", "laps": "/l", "timeline": "/t" } ] } ] }"""
-                    , """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "summary": "/s", "laps": "/l", "timeline": "/t" } ] } ] }"""
+                    [ """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "date": "2025-05-10", "summary": "/static/wec/s", "laps": "/static/wec/l", "timeline": "/static/wec/t" } ] } ] }"""
+                    , """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "summary": "/static/wec/s", "laps": "/static/wec/l", "timeline": "/static/wec/t" } ] } ] }"""
                     ]
-                        |> List.map (\feed -> Decode.decodeString Calendar.decoder feed |> Result.toMaybe)
+                        |> List.map (\feed -> Decode.decodeString (Calendar.decoder root) feed |> Result.toMaybe)
                         |> Expect.equalLists [ Nothing, Nothing ]
+            ]
+        , describe "url"
+            [ test "puts back the root the calendar was read under" <|
+                \_ ->
+                    Calendar.url "wec" "2025/spa_6h.json"
+                        |> Expect.equal "/api/wec/2025/spa_6h.json"
             ]
         , describe "findRound"
             [ test "tells apart the same round in two different seasons" <|

@@ -1,7 +1,6 @@
 module Page.Index exposing (view)
 
-{-| The top page. It holds no state of its own, so it exposes only a `view`; the
-calendar it lists is loaded once by `Shared`.
+{-| The top page. It holds no state of its own, so it exposes only a `view`; the calendar it lists is compiled into the app by `app/codegen`.
 
 @docs view
 
@@ -12,13 +11,12 @@ import Html exposing (Html, a, div, h1, h2, h3, header, main_, p, section, span,
 import Html.Attributes exposing (class)
 import Route
 import Shared
-import UI.Notice as Notice
 import UI.Shadcn.Badge as Badge
 import UI.Shadcn.Card as Card
 import View exposing (View)
 
 
-{-| The seasons come out in the order the file lists them, first one latest.
+{-| The seasons come out in the order the calendar lists them, first one latest.
 -}
 view : Shared.Model -> View msg
 view { calendar, series } =
@@ -29,20 +27,7 @@ view { calendar, series } =
             ]
             [ pageHeader
             , main_ [ class "mx-auto flex max-w-5xl flex-col gap-12 px-6 pb-20" ]
-                (case calendar of
-                    Shared.Listed seasons ->
-                        List.indexedMap (\i season -> seasonSection series { isLatest = i == 0 } season) seasons
-
-                    Shared.Arriving ->
-                        []
-
-                    Shared.Missing error ->
-                        [ Notice.view
-                            { headline = "The race calendar could not be loaded."
-                            , detail = Notice.httpError error
-                            }
-                        ]
-                )
+                (List.indexedMap (\i season -> seasonSection series { isLatest = i == 0 } season) calendar)
             ]
         ]
     }

@@ -40,9 +40,9 @@ The flake names `--csv data/wec` and `--out app/static/wec` itself; `--database 
 A round that failed to load has no rows, fails the export too, and the rounds beside it are written either way — read the run's output rather than trusting the exit code alone.
 A round no run has loaded is then a 404 at `/api` and unwritable at the export; `Round.loaded` is where both ask.
 
-The export writes `app/static/wec/<season>/<id>.json` (summary, carries `track.circuit`), `_laps.jsonl`, `_timeline.jsonl`, and `index.json` — the calendar the app reads as its only knowledge of which rounds exist.
+The export writes `app/static/wec/<season>/<id>.json` (summary, carries `track.circuit`), `_laps.jsonl`, `_timeline.jsonl`, and `index.json` — the calendar, which `app/codegen` compiles into the app as `Generated.Calendar.Wec`, so a registered round is a round the app lists from the next build with nothing else edited.
 Of those, **`index.json` is tracked**: every export rewrites it, and its diff belongs in the commit even when the round's own three files stay ignored.
-Nothing app-side is edited for a new round at a circuit the app already draws.
+Nothing app-side is edited for a new round at a circuit the app already draws: the calendar the app lists it from is generated, and its files are asked for at `/api/<series>` off the paths the export wrote.
 
 ## 4. Read the rows back
 
