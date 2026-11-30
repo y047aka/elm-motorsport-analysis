@@ -3,7 +3,7 @@ module Motorsport.Simulation.Pace.Catch exposing (laps)
 {-| How soon a car closing on the one ahead is on it, were it to keep closing as it has been.
 
 The rate a gap comes down is read off the laps; that it holds is the assumption.
-Over five laps, a gap that closed went on closing over the next five about half the time at Le Mans 2025 and at Circuit of the Americas, however fast it had been closing, so no rate is too slow to be believed and none fast enough to be sure of.
+At Le Mans 2025 and at Circuit of the Americas, a car closing within a second of a class-mate was on it by the lap foretold, or the one after, between two times in five and three in four whatever the rate it closed at, so no rate is too slow to be believed and none fast enough to be sure of.
 
 @docs laps
 

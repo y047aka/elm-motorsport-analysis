@@ -153,8 +153,8 @@ type Trend
 
 {-| The gap of a duel as the two crossed the line, lap by lap over the range, and the straight line through it.
 
-A lap either car ran through the pit lane or under a procedure is no reading of the fight and is left out.
-`Nothing` where fewer than two laps are left: one gap has no direction.
+Only the laps since either car last ran one through the pit lane or under a procedure are read: a stop moves every gap after it by the time the stop took, and a caution closes the field up whoever is quicker.
+`Nothing` where fewer than two such laps are left: one gap has no direction.
 
 -}
 trend : LapRange -> LapHistory -> Duel -> Maybe Trend
@@ -163,21 +163,44 @@ trend range history duel =
         lapsOf car =
             LapHistory.get car.metadata.carNumber history
                 |> LapRange.within range
-                |> List.filter Lap.atRacePace
-
-        aheadCrossed =
-            lapsOf duel.ahead
-                |> List.map (\lap -> ( lap.lap, lap.elapsed ))
+                |> List.map (\lap -> ( lap.lap, lap ))
                 |> Dict.fromList
+
+        ahead =
+            lapsOf duel.ahead
+
+        behind =
+            lapsOf duel.behind
+
+        gapAt lapNumber =
+            Maybe.map2
+                (\aheadLap behindLap ->
+                    if Lap.atRacePace aheadLap && Lap.atRacePace behindLap then
+                        Just ( toFloat lapNumber, toFloat (Instant.since { from = aheadLap.elapsed, to = behindLap.elapsed }) )
+
+                    else
+                        Nothing
+                )
+                (Dict.get lapNumber ahead)
+                (Dict.get lapNumber behind)
+                |> Maybe.andThen identity
     in
-    lapsOf duel.behind
-        |> List.filterMap
-            (\lap ->
-                Dict.get lap.lap aheadCrossed
-                    |> Maybe.map (\crossed -> ( toFloat lap.lap, toFloat (Instant.since { from = crossed, to = lap.elapsed }) ))
-            )
+    List.range range.first range.last
+        |> List.reverse
+        |> List.map gapAt
+        |> takeWhileJust
         |> slope
         |> Maybe.map (round >> trendOf)
+
+
+takeWhileJust : List (Maybe a) -> List a
+takeWhileJust items =
+    case items of
+        (Just item) :: rest ->
+            item :: takeWhileJust rest
+
+        _ ->
+            []
 
 
 trendOf : Duration -> Trend

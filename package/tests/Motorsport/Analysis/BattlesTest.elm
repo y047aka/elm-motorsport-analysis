@@ -86,7 +86,7 @@ suite =
                 \_ ->
                     trendOver (always 800) identity
                         |> Expect.equal (Just Holding)
-            , test "a lap through the pit lane or under a procedure says nothing of the fight" <|
+            , test "a lap through the pit lane or under a procedure says nothing of the fight, nor do the laps before it" <|
                 \_ ->
                     -- Lap 3 lost five seconds in the lane and lap 4 behind a full course yellow.
                     trendOver
@@ -111,6 +111,29 @@ suite =
 
                                 _ ->
                                     lap
+                        )
+                        |> Expect.equal (Just (Closing 200))
+            , test "a stop moves every gap after it, so the laps before it are not read" <|
+                \_ ->
+                    -- Car 1 lost a minute stopping at the end of lap 4; car 2 has been closing by 0.200 a lap all along.
+                    trendOver
+                        (\lapNumber ->
+                            3000
+                                - 200
+                                * lapNumber
+                                - (if lapNumber <= 4 then
+                                    60000
+
+                                   else
+                                    0
+                                  )
+                        )
+                        (\lap ->
+                            if lap.lap == 4 then
+                                { lap | crossing = Lap.EntryAtEnd }
+
+                            else
+                                lap
                         )
                         |> Expect.equal (Just (Closing 200))
             , test "the laps outside the range are not read" <|
