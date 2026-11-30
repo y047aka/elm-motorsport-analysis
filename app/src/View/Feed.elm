@@ -55,7 +55,7 @@ type alias Post msg =
     , avatar : Html msg
     , headline : Html msg
     , time : String
-    , author : String
+    , author : Html msg
     , body : Html msg
     , stamp : String
     }
@@ -119,7 +119,7 @@ row : Post msg -> Html msg
 row post_ =
     div
         [ Attributes.class "grid border-t border-border/70 first:border-t-0"
-        , Attributes.attribute "data-event-row" ""
+        , Attributes.attribute "data-timeline-row" ""
         ]
         [ div [ Attributes.class "grid grid-cols-[auto_1fr] gap-x-2.5 py-2" ]
             [ post_.avatar
@@ -137,7 +137,7 @@ postText post_ =
                 [ text post_.time ]
             ]
         , div [ Attributes.class "truncate text-xs font-semibold" ]
-            [ text post_.author ]
+            [ post_.author ]
         , div [ Attributes.class "pt-1 text-xs leading-snug" ]
             [ post_.body ]
         , div [ Attributes.class "pt-1 text-[11px] tabular-nums text-muted-foreground" ]

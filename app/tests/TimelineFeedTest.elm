@@ -1,0 +1,161 @@
+module TimelineFeedTest exposing (suite)
+
+import A2ui exposing (Message(..))
+import A2ui.Decode
+import Array
+import Dict
+import Expect
+import Internal.Jsonl as Jsonl
+import Json.Encode as Encode
+import Motorsport.Flag as Flag exposing (Flag(..))
+import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
+import Test exposing (Test, describe, test)
+import TimelineFeed
+import TimelineFeed.Catalog as Catalog exposing (By(..), Node(..), Segments(..))
+
+
+suite : Test
+suite =
+    describe "TimelineFeed"
+        [ backend
+        , handBuiltTests
+        ]
+
+
+
+-- THE BACKEND'S FILE
+
+
+{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the three posts kept: race control's safety car, a fastest lap, and a driver change.
+-}
+cotaLines : String
+cotaLines =
+    [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p39"] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "avatar": "p1.avatar", "headline": "p1.headline", "author": "p1.author", "body": "p1.body" }, { "id": "p1.avatar", "component": "RaceControlAvatar", "flag": "safetyCar" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.author", "component": "Text", "text": "Race Control" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "carNumber": "83", "body": "p2.body" }, { "id": "p2.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p39", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "carNumber": "87", "body": "p39.body" }, { "id": "p39.body", "component": "Handover", "handedOver": "Clemens SCHMID", "tookOver": "Petru UMBRARESCU" }] } }"""
+    ]
+        |> String.join "\n"
+
+
+backend : Test
+backend =
+    test "the backend's lines read as the posts they say" <|
+        \_ ->
+            Jsonl.decode A2ui.Decode.decoder cotaLines
+                |> Result.andThen TimelineFeed.fromMessages
+                |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), p.by, p.body )))
+                |> Expect.equal
+                    (Ok
+                        [ ( ( "p1", 199104, "3:19" ), ByFrame { avatar = RaceControlAvatar (Just SafetyCar), headline = Text "Field", author = Text "Race Control" }, Text "Safety Car" )
+                        , ( ( "p2", 387414, "6:27 · Lap 2" )
+                          , ByCar "83"
+                          , FastestLap
+                                { driver = "Philip HANSON"
+                                , time = 188310
+                                , segments =
+                                    BySectors
+                                        { s1 = Just { time = 40152, performance = Fastest }
+                                        , s2 = Just { time = 72811, performance = Fastest }
+                                        , s3 = Just { time = 75347, performance = Standard }
+                                        }
+                                }
+                          )
+                        , ( ( "p39", 796461, "13:16 · Lap 4" )
+                          , ByCar "87"
+                          , Handover { handedOver = "Clemens SCHMID", tookOver = "Petru UMBRARESCU" }
+                          )
+                        ]
+                    )
+
+
+
+-- A SURFACE BUILT BY HAND
+
+
+{-| A surface of one `Text`-bodied post per `elapsed`, every property a literal, with `extra` added to its components and the feed's `children` and the first body's `text` as given.
+-}
+handBuilt : { catalogId : String, children : Encode.Value, text : Encode.Value } -> List Int -> List A2ui.Component -> Result String Catalog.Feed
+handBuilt given posts extra =
+    let
+        component id name properties =
+            { id = id, component = name, properties = Dict.fromList properties }
+
+        postComponents i elapsed =
+            let
+                id =
+                    "p" ++ String.fromInt i
+            in
+            [ component id
+                "Post"
+                [ ( "elapsed", Encode.int elapsed )
+                , ( "avatar", Encode.string (id ++ ".avatar") )
+                , ( "headline", Encode.string (id ++ ".headline") )
+                , ( "author", Encode.string (id ++ ".author") )
+                , ( "body", Encode.string (id ++ ".body") )
+                , ( "stamp", Encode.string "" )
+                ]
+            , component (id ++ ".avatar") "RaceControlAvatar" []
+            , component (id ++ ".headline") "Text" [ ( "text", Encode.string "Field" ) ]
+            , component (id ++ ".author") "Text" [ ( "text", Encode.string "Race Control" ) ]
+            , component (id ++ ".body")
+                "Text"
+                [ ( "text"
+                  , if i == 0 then
+                        given.text
+
+                    else
+                        Encode.string ("post " ++ String.fromInt i)
+                  )
+                ]
+            ]
+    in
+    [ CreateSurface { surfaceId = "timeline", catalogId = given.catalogId, components = [] }
+    , UpdateComponents
+        { surfaceId = "timeline"
+        , components =
+            component "root"
+                "Feed"
+                [ ( "empty", Encode.string "e" ), ( "end", Encode.string "n" ), ( "children", given.children ) ]
+                :: List.concat (List.indexedMap postComponents posts)
+                ++ extra
+        }
+    ]
+        |> TimelineFeed.fromMessages
+
+
+ids : List String -> Encode.Value
+ids =
+    Encode.list Encode.string
+
+
+twoPosts : { catalogId : String, children : Encode.Value, text : Encode.Value }
+twoPosts =
+    { catalogId = Catalog.catalogId, children = ids [ "p0", "p1" ], text = Encode.string "post 0" }
+
+
+handBuiltTests : Test
+handBuiltTests =
+    let
+        unknown =
+            [ { id = "p0.body", component = "Marquee", properties = Dict.empty } ]
+
+        refused name result =
+            test name <|
+                \_ -> result |> Result.toMaybe |> Expect.equal Nothing
+    in
+    describe "a surface built by hand"
+        [ test "reads as the posts it lists, in order" <|
+            \_ ->
+                handBuilt twoPosts [ 1, 2 ] []
+                    |> Result.map (.posts >> Array.toList >> List.map (\p -> ( p.key, p.body )))
+                    |> Expect.equal (Ok [ ( "p0", Text "post 0" ), ( "p1", Text "post 1" ) ])
+        , refused "posts out of the clock's order are refused" (handBuilt twoPosts [ 2, 1 ] [])
+        , refused "another catalog's surface is refused" (handBuilt { twoPosts | catalogId = "urn:another" } [ 1, 2 ] [])
+        , refused "a component the catalog has none of is refused" (handBuilt twoPosts [ 1, 2 ] unknown)
+        , refused "a binding is refused, not read as the text it points at"
+            (handBuilt { twoPosts | text = Encode.object [ ( "@path", Encode.string "/text" ) ] } [ 1, 2 ] [])
+        , refused "a template is refused, not read as the posts it would make"
+            (handBuilt { twoPosts | children = Encode.object [ ( "path", Encode.string "/posts" ), ( "componentId", Encode.string "p0" ) ] } [ 1, 2 ] [])
+        ]

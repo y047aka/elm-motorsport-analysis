@@ -13,7 +13,7 @@ Requests are answered on a pool of eight, and each opens a connection of its own
 
 `Server.Api` decides nothing about a round and renders none of one: `Server.Api.respond` reads alone (`\ {SqlRead, RawSql}`), runs in one transaction so it reads one state of the database, and makes the same calls `Cli.Export` makes, so what is served and what is written are the same bytes.
 An answer reads only what it is made of, rather than reading a round's laps to throw them away.
-The timeline's answer reads `Round.Index` too and walks every lap, and `Server.flix` computes the `ETag` off the rendered bytes, so even a request that comes back 304 pays for the walk.
+The timeline's answer reads `Round.Index` too and walks every lap, then reads the round's laps besides; `Server.flix` computes the `ETag` off the rendered bytes, so even a request that comes back 304 pays for the walk.
 
 A route that reads nothing is answered before connecting at all, under `Sqlitefx.DbTest.runWithRows`: the calendar is `data/wec/calendar.json` read at startup rather than a count of the rows, so a database that is down stops a round being opened and not the app being used.
 
@@ -73,7 +73,7 @@ They hold the fifteen of `Motorsport.MiniSector.all()` in track order, a null be
 `Cli.Load.Validation` runs its five rules as SQL over the round just loaded, leaving only the messages in Flix.
 `Round.Index` reads the two indices a race is read at a moment through — when the lap counter went up (a `GROUP BY`), and when each of the nineteen records changed hands (one window over every record's readings stacked into a column). They ride in the summary.
 
-`Round.Timeline` is the third walk, and is written to a file of its own, a line at a time.
+`Round.Timeline` is the third walk, and is written to a file of its own, the timeline column's A2UI surface (`_timeline.jsonl`).
 `Round.Timeline.fromLaps` is the load's; `Round.Timeline.read` sorts the rows by `elapsed_ms` with `seq` only as the tie, not by their key, which stops agreeing once a row is corrected in SQL.
 `Round.Timeline.detailed` reads each event beside its lap and is handed the `Round.Index` the answer already has; the car's own best of each time is nineteen running minima per car, read off `laps`.
 
@@ -84,14 +84,16 @@ A stop is counted at its out-lap and timed at its in-lap (`Db.Laps.pitOutLap`). 
 
 `Motorsport.Timeline` weighs each car's last crossing against the time limit, `Metadata`'s estimate, so `Round.Summary.particulars` is read first.
 It also fixes the order events sharing an instant come back in: `List.sortBy` is not stable, so the gathering order rides in the sort key and lands in `seq`.
-`Motorsport.Timeline.parts` is where the line written out and the row meet; a row that spells no event is `DbErrorKind.Other`.
+`Motorsport.Timeline.parts` is where the event and the row meet; a row that spells no event is `DbErrorKind.Other`.
 
 `Round.Laps` reads where the car stood in the field as it crossed the line with a window beside the lap.
+
+`Round.TimelineFeed` says the timeline again as an A2UI surface for the app's timeline column, arranged out of the components of `data/a2ui/timeline.catalog.json`; its header says what has to move with that catalog.
 `Round.Cars` and `Round.Drivers` say when a round is loaded by halves: a car with laps and no `cars` row, or a seat with none in `car_drivers`, is reported rather than written out as a car with no name.
 
 ## Two stages, one database, and the jar
 
-`Cli` runs in two stages: the load reads each round's CSV — of every round `data/wec/calendar.json` lists, under `--csv` — and rebuilds every table off it, and the export writes out of the rows alone, under `--out`, a round's summary `.json`, its laps `_laps.jsonl` one lap per line, its timeline `_timeline.jsonl` one event per line, and `index.json` beside them, in the same season directories.
+`Cli` runs in two stages: the load reads each round's CSV — of every round `data/wec/calendar.json` lists, under `--csv` — and rebuilds every table off it, and the export writes out of the rows alone, under `--out`, a round's summary `.json`, its laps `_laps.jsonl` one lap per line, its timeline column `_timeline.jsonl` one A2UI message per line, and `index.json` beside them, in the same season directories.
 `--load` and `--export` are those stages singly, and `--export-only <season>/<id>` narrows the writing stage alone, repeated to name more than one; a name no round on the calendar answers to fails the run before anything is written.
 
 The writing stage reads no CSV: the files are an image of the rows, a row corrected in SQL is exported, and re-exporting after a renderer change costs no decoding.

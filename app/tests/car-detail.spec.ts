@@ -145,16 +145,16 @@ function classRow(page: Page, carNumber: string, className: string) {
 }
 
 /** Every column of the strip, left to right: a class's named, a car's numbered,
- * the tracker's as `TRACKER`, the events column's as `EVENTS`. A class's column
+ * the tracker's as `TRACKER`, the timeline column's as `TIMELINE`. A class's column
  * carries its class on the card it is; a car's panel carries its number deeper
- * in, and the tracker's and the events' column carry their own marks. */
+ * in, and the tracker's column and the timeline column carry their own marks. */
 function stripOrder(page: Page) {
   return page.locator('#column-strip > div').evaluateAll((cells) =>
     cells.map(
       (cell) =>
         cell.querySelector('[data-class-column]')?.getAttribute('data-class-column') ??
         cell.querySelector('[data-car-detail]')?.getAttribute('data-car-detail') ??
-        (cell.querySelector('[data-events-column]') ? 'EVENTS' : 'TRACKER'),
+        (cell.querySelector('[data-timeline-column]') ? 'TIMELINE' : 'TRACKER'),
     ),
   );
 }
@@ -236,15 +236,15 @@ async function closeClassColumns(page: Page) {
   await settleStrip(page);
 }
 
-/** Take the events column out of the strip, as the tracker's is taken: the
+/** Take the timeline column out of the strip, as the tracker's is taken: the
  * tests that count places name every column that stands. */
-async function closeEventsColumn(page: Page) {
+async function closeTimelineColumn(page: Page) {
   const standing = page
-    .locator('[data-events-column]')
+    .locator('[data-timeline-column]')
     .getByRole('button', { name: 'Close this column' });
   if (await standing.count() === 0) return;
   await standing.click();
-  await expect(page.locator('[data-events-column]')).toHaveCount(0);
+  await expect(page.locator('[data-timeline-column]')).toHaveCount(0);
   await settleStrip(page);
 }
 
@@ -258,7 +258,7 @@ async function standCars(page: Page) {
   await selectCars(page, THREE_CARS);
   await closeClassColumns(page);
   await closeTrackerColumn(page);
-  await closeEventsColumn(page);
+  await closeTimelineColumn(page);
   await expectStrip(page, THREE_CARS);
   await stripToHead(page);
 }
@@ -272,7 +272,7 @@ async function selectOnlyCar(page: Page, carNumber: string) {
   await selectCar(page, carNumber);
   await closeClassColumns(page);
   await closeTrackerColumn(page);
-  await closeEventsColumn(page);
+  await closeTimelineColumn(page);
   const others = () => page.locator(`${DETAIL}:not([data-car-detail="${carNumber}"])`);
   for (let left = await others().count(); left > 0; left -= 1) {
     await others().first().getByRole('button', { name: 'Close this column' }).click();
@@ -394,7 +394,7 @@ test.describe('Class columns', () => {
     // A race is several races, and the front of each is a fight rather than a
     // car, so the page opens one column per class until the reader says
     // otherwise -- in the order a classification lists the classes.
-    await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER', 'EVENTS']);
+    await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER', 'TIMELINE']);
     // A column as any other is: named in the header's list of them, and the
     // reader's to close.
     for (const class_ of CLASSES) {
@@ -403,7 +403,7 @@ test.describe('Class columns', () => {
       ).toBeVisible();
     }
     await expect(page.getByRole('button', { name: 'Close this column' })).toHaveCount(
-      CLASSES.length + 2, // the tracker's column and the events column, standing from the load, are two of them
+      CLASSES.length + 2, // the tracker's column and the timeline column, standing from the load, are two of them
     );
     // Nothing has been picked, so no car is marked anywhere.
     await expect(page.locator('[data-live-standings] [aria-pressed="true"]')).toHaveCount(0);
@@ -496,7 +496,7 @@ test.describe('Class columns', () => {
     // The class is followed still, and one of its cars is followed in detail
     // beside it.
     await expectColumns(page, ['83']);
-    await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER', 'EVENTS', '83']);
+    await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER', 'TIMELINE', '83']);
     await expect(standingsRow(page, '83')).toHaveAttribute('aria-pressed', 'true');
     // The new column stood off the strip's own right edge, and the strip went to
     // it: a press whose result the reader cannot see reads as a press that did
@@ -518,20 +518,20 @@ test.describe('Class columns', () => {
     await classColumn(page, 'HYPERCAR')
       .getByRole('button', { name: 'Close this column' })
       .click();
-    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'EVENTS']);
+    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE']);
     await selectCar(page, '83');
-    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'EVENTS', '83']);
+    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE', '83']);
   });
 
   test('should call a closed class column back by its name', async ({ page }) => {
     await classColumn(page, 'HYPERCAR')
       .getByRole('button', { name: 'Close this column' })
       .click();
-    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'EVENTS']);
+    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE']);
     // The class's name in the standings is where its column is asked for again,
     // which is where the class's cars are listed already.
     await page.getByRole('button', { name: 'Open the HYPERCAR column' }).click();
-    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'EVENTS', 'HYPERCAR']);
+    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE', 'HYPERCAR']);
     await expect(page.getByRole('button', { name: 'Open the HYPERCAR column' })).toHaveCount(0);
     // A class with a column is drawn as a name, not as a thing to open.
     await expect(classColumn(page, 'HYPERCAR')).toBeVisible();
@@ -659,7 +659,7 @@ test.describe('Class columns', () => {
     // The class is what the strip opens with, and a class is moved as a car is.
     await stripGrip(page, 0).focus();
     await page.keyboard.press('ArrowRight');
-    await expectStrip(page, ['LMP2', 'HYPERCAR', 'LMGT3', 'TRACKER', 'EVENTS']);
+    await expectStrip(page, ['LMP2', 'HYPERCAR', 'LMGT3', 'TRACKER', 'TIMELINE']);
     await expect(stripGrip(page, 1)).toBeFocused();
     await expect(page.locator('[aria-live="polite"]')).toHaveText(
       'HYPERCAR column moved to column 2 of 5',
@@ -713,18 +713,18 @@ test.describe('Class columns', () => {
     // The table the foot of the page used to hold stands at the back of the
     // strip now: named in the header's list as any other column is, and the
     // reader's to close.
-    await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER', 'EVENTS']);
+    await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER', 'TIMELINE']);
     await expect(
-      page.getByRole('button', { name: 'Scroll to the events column' }),
+      page.getByRole('button', { name: 'Scroll to the timeline column' }),
     ).toBeVisible();
     // The race has run 180 laps by now, and the feed holds its events.
-    await expect(page.locator('[data-events-column] [data-event-row]').first()).not.toBeEmpty();
+    await expect(page.locator('[data-timeline-column] [data-timeline-row]').first()).not.toBeEmpty();
     // The head carries the race clock the feed is cut at.
-    await expect(page.locator('[data-events-column]').first()).toContainText('Race Timeline');
+    await expect(page.locator('[data-timeline-column]').first()).toContainText('Race Timeline');
     // It is the strip's last column, so it scrolls into view like any other.
-    await page.getByRole('button', { name: 'Scroll to the events column' }).click();
-    await expect.poll(() => inView(page, page.locator('[data-events-column]'))).toBe(true);
-    await closeEventsColumn(page);
+    await page.getByRole('button', { name: 'Scroll to the timeline column' }).click();
+    await expect.poll(() => inView(page, page.locator('[data-timeline-column]'))).toBe(true);
+    await closeTimelineColumn(page);
     await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER']);
   });
 });

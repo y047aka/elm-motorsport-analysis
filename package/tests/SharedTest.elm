@@ -5,6 +5,9 @@ so how far one has got is read back through `Shared.loadedRound` and `Shared.rou
 -- all a page can see of it either.
 -}
 
+import A2ui
+import A2ui.Decode
+import Array
 import Data.Wec as Wec
 import Data.Wec.Calendar as Calendar
 import Data.Wec.CarImage as CarImage
@@ -13,18 +16,17 @@ import Data.Wec.Manufacturer as Manufacturer
 import Dict
 import Expect
 import Http
+import Internal.Jsonl as Jsonl
 import Json.Decode as Decode
 import Motorsport.Chart.Tracker.Config as Config exposing (MiniSectorShares(..))
-import Motorsport.Instant as Instant
 import Motorsport.MiniSector as MiniSector
-import Motorsport.Race.Timeline as Timeline
-import Motorsport.Race.TimelineEvent as TimelineEvent exposing (TimelineEvent)
 import Motorsport.Replay as Replay
 import Motorsport.Wec.Era as Era
 import Shared
 import Shared.Msg exposing (Msg(..))
 import Test exposing (Test, describe, test)
 import Time
+import TimelineFeed
 
 
 {-| One season of two rounds: the pair a stale response can be mistaken for.
@@ -107,13 +109,14 @@ lapsJsonl =
 """
 
 
-{-| The timeline of that one lap: car 7 crossed the line once and never again,
-which is a long way short of the six hours the round was scheduled for.
+{-| The timeline column of that one lap, cut to its two posts: the race's start, and car 7 retiring, having crossed the line once and never again, which is a long way short of the six hours the round was scheduled for.
 -}
 timelineJsonl : String
 timelineJsonl =
-    """{ "elapsed": "0.000", "event": "raceStart" }
-{ "elapsed": "1:53.000", "event": "retired", "carNumber": "7" }
+    """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p0", "p1"] }] } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p0", "component": "Post", "elapsed": 0, "stamp": "0", "avatar": "p0.avatar", "headline": "p0.headline", "author": "p0.author", "body": "p0.body" }, { "id": "p0.avatar", "component": "RaceControlAvatar" }, { "id": "p0.headline", "component": "Text", "text": "Field" }, { "id": "p0.author", "component": "Text", "text": "Race Control" }, { "id": "p0.body", "component": "Text", "text": "Race Start" }] } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "CarPost", "elapsed": 113000, "stamp": "1:53 · Lap 1", "carNumber": "7", "body": "p1.body" }, { "id": "p1.body", "component": "Text", "text": "Retired" }] } }
 """
 
 
@@ -186,9 +189,9 @@ laps =
         |> Result.withDefault []
 
 
-timeline : List TimelineEvent
+timeline : List A2ui.Message
 timeline =
-    TimelineEvent.fromJsonl timelineJsonl
+    Jsonl.decode A2ui.Decode.decoder timelineJsonl
         |> Result.withDefault []
 
 
@@ -215,15 +218,22 @@ deliverTimeline key model =
     step (TimelineLoaded_Wec key (Ok timeline)) model
 
 
-{-| How many events the round ended up holding, which is the whole of what the
-timeline is to a page. A round that never loaded reads as -1 rather than as one
-holding none.
+{-| Where the round's timeline column has got, which is the whole of what the file is to a page. A round that never loaded reads as `"no round"`.
 -}
-eventCount : Shared.Model -> Int
-eventCount model =
-    Shared.loadedRound model
-        |> Maybe.map (.timeline >> Timeline.countUpTo (Instant.fromDuration 99999999))
-        |> Maybe.withDefault -1
+timelineState : Shared.Model -> String
+timelineState model =
+    case Maybe.map .timelineSurface (Shared.loadedRound model) of
+        Nothing ->
+            "no round"
+
+        Just TimelineFeed.Arriving ->
+            "arriving"
+
+        Just (TimelineFeed.Read feed) ->
+            "read " ++ String.fromInt (Array.length feed.posts)
+
+        Just (TimelineFeed.Unreadable _) ->
+            "unreadable"
 
 
 spa : { season : Int, id : String }
@@ -379,8 +389,8 @@ suite =
     describe "Shared"
         [ test "the fixtures decode" <|
             \_ ->
-                ( summary /= Nothing, List.length laps, List.length timeline )
-                    |> Expect.equal ( True, 1, 2 )
+                ( summary /= Nothing, List.length laps, Result.map (.posts >> Array.length) (TimelineFeed.fromMessages timeline) )
+                    |> Expect.equal ( True, 1, Ok 2 )
         , test "puts on a car the livery it carried at the round being read" <|
             \_ ->
                 ( liveryAt "spa_6h", liveryAt "le_mans_24h" )
@@ -456,15 +466,15 @@ suite =
                     ]
                         |> List.map (Shared.loadedRound >> (/=) Nothing)
                         |> Expect.equalLists [ True, True, True ]
-            , test "the timeline does not hold the round back, and lands on it either side of loading" <|
+            , test "the timeline column does not hold the round back, and lands on it either side of loading" <|
                 \_ ->
                     [ loadingSpa |> deliverSummary spa |> deliverLaps spa
                     , loadingSpa |> deliverTimeline spa |> deliverSummary spa |> deliverLaps spa
                     , loadingSpa |> deliverSummary spa |> deliverLaps spa |> deliverTimeline spa
                     ]
-                        |> List.map eventCount
-                        |> Expect.equalLists [ 0, 2, 2 ]
-            , test "a timeline that never arrives leaves the round rather than taking it away" <|
+                        |> List.map timelineState
+                        |> Expect.equalLists [ "arriving", "read 2", "read 2" ]
+            , test "a timeline column that never arrives leaves the round rather than taking it away, and says so" <|
                 \_ ->
                     loadingSpa
                         |> deliverSummary spa
@@ -472,7 +482,18 @@ suite =
                         |> step (TimelineLoaded_Wec spa (Err Http.NetworkError))
                         |> Expect.all
                             [ Shared.loadedRound >> (/=) Nothing >> Expect.equal True
-                            , eventCount >> Expect.equal 0
+                            , timelineState >> Expect.equal "unreadable"
+                            ]
+            , test "messages that arrive and build no surface leave the round too, and say so" <|
+                \_ ->
+                    -- Every message read, and the surface they build one the catalog cannot take: no root to draw from.
+                    loadingSpa
+                        |> deliverSummary spa
+                        |> deliverLaps spa
+                        |> step (TimelineLoaded_Wec spa (Ok (List.take 1 timeline)))
+                        |> Expect.all
+                            [ Shared.loadedRound >> (/=) Nothing >> Expect.equal True
+                            , timelineState >> Expect.equal "unreadable"
                             ]
             , test "drops a file left over from a round already navigated away from" <|
                 \_ ->

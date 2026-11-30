@@ -132,10 +132,13 @@ pub mod Server.Api {
             let seats = Round.Drivers.read(e);
             Render.renderSummary(Summary.read(e, seats), Index.read(e, seats)))
 
+    /// Reads every lap, as the laps' answer does, for who drove the laps either side of each driver change.
     def timeline(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
         answer(calendar, season, id, e ->
             let seats = Round.Drivers.read(e);
-            Render.renderTimelineJsonl(Timeline.detailed(e, seats, Index.read(e, seats))))
+            let index = Index.read(e, seats);
+            let field = Round.TimelineFeed.field(Summary.read(e, seats), Laps.read(e, seats));
+            Render.renderTimelineJsonl(Round.TimelineFeed.posts(field, Timeline.detailed(e, seats, index))))
 
     def laps(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
         answer(calendar, season, id, e -> Render.renderJsonl(Laps.read(e, Round.Drivers.read(e))))

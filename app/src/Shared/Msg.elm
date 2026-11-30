@@ -7,13 +7,13 @@ refer to them without creating an import cycle with `Shared`.
 
 -}
 
+import A2ui
 import Data.Wec as Wec
 import Data.Wec.Calendar as Calendar
 import Data.Wec.CarImage exposing (CarImages)
 import Data.Wec.Circuits exposing (Drawing)
 import Data.Wec.Laps as WecLaps
 import Http
-import Motorsport.Race.TimelineEvent exposing (TimelineEvent)
 import Motorsport.Replay as Replay
 
 
@@ -30,6 +30,6 @@ type Msg
     | FetchJson_Wec { season : String, event : String }
     | JsonLoaded_Wec { season : Int, id : String } (Result Http.Error Wec.Event)
     | LapsLoaded_Wec { season : Int, id : String } (Result Http.Error (List WecLaps.RawLap))
-    | TimelineLoaded_Wec { season : Int, id : String } (Result Http.Error (List TimelineEvent))
+    | TimelineLoaded_Wec { season : Int, id : String } (Result Http.Error (List A2ui.Message))
     | DrawingLoaded { season : Int, id : String } String (Result Http.Error Drawing)
     | ReplayMsg Replay.Msg

@@ -43,7 +43,8 @@ pub mod Server.TestApi {
     @Test
     def aRoundIsNamedAsTheExportNamesItsFiles(): Unit \ Assert =
         Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h.json") == Route.Summary(2025, "fuji_6h"));
-        Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h_laps.jsonl") == Route.Laps(2025, "fuji_6h"))
+        Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h_laps.jsonl") == Route.Laps(2025, "fuji_6h"));
+        Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h_timeline.jsonl") == Route.Timeline(2025, "fuji_6h"))
 
     /// The calendar is what says a round exists, so a path naming one it does
     /// not list is no route at all.
@@ -75,7 +76,8 @@ pub mod Server.TestApi {
         Assert.assertTrue(not Api.needsDatabase(Route.Calendar));
         Assert.assertTrue(not Api.needsDatabase(Route.NotFound));
         Assert.assertTrue(Api.needsDatabase(Route.Summary(2025, "fuji_6h")));
-        Assert.assertTrue(Api.needsDatabase(Route.Laps(2025, "fuji_6h")))
+        Assert.assertTrue(Api.needsDatabase(Route.Laps(2025, "fuji_6h")));
+        Assert.assertTrue(Api.needsDatabase(Route.Timeline(2025, "fuji_6h")))
 
     /// A database that answers, and answers with a failure. `offline` is the
     /// other kind -- nothing behind the request at all.
@@ -154,7 +156,7 @@ pub mod Server.TestApi {
                 Assert.assertTrue(answers#laps#body == exported#laps);
                 Assert.assertTrue(answers#timeline#status == 200);
                 Assert.assertTrue(answers#timeline#body == exported#timeline);
-                Assert.assertTrue(String.contains({substr = "\"event\": \"raceStart\""}, answers#timeline#body))
+                Assert.assertTrue(String.contains({substr = "\"text\": \"Race Start\""}, answers#timeline#body))
         }
 
     /// The three answers and, beside them, what `Cli.Export` would have written
@@ -176,10 +178,14 @@ pub mod Server.TestApi {
                     Index.read(fuji(), Round.Drivers.read(fuji()))
                 ),
                 laps     = Render.renderJsonl(Round.Laps.read(fuji(), Round.Drivers.read(fuji()))),
-                timeline = Render.renderTimelineJsonl(Round.Timeline.detailed(
-                    fuji(),
-                    Round.Drivers.read(fuji()),
-                    Index.read(fuji(), Round.Drivers.read(fuji()))))
+                timeline = Render.renderTimelineJsonl(Round.TimelineFeed.posts(
+                    Round.TimelineFeed.field(
+                        Summary.read(fuji(), Round.Drivers.read(fuji())),
+                        Round.Laps.read(fuji(), Round.Drivers.read(fuji()))),
+                    Round.Timeline.detailed(
+                        fuji(),
+                        Round.Drivers.read(fuji()),
+                        Index.read(fuji(), Round.Drivers.read(fuji())))))
             }
         ))
 

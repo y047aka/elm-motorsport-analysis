@@ -27,9 +27,9 @@ import Motorsport.Chart.Tracker.Detail exposing (Detail(..))
 import Motorsport.Class as Class exposing (Class)
 import Motorsport.Clock as Clock
 import Motorsport.Position exposing (Position)
+import Motorsport.Race exposing (Race)
 import Motorsport.Race.Car exposing (Car, CarNumber)
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
-import Motorsport.Race.Timeline as Timeline exposing (Timeline)
 import Motorsport.Replay as Replay
 import Page.Wec.Columns as Columns
 import Page.Wec.Float as Float
@@ -39,6 +39,7 @@ import Shared
 import Shared.Msg
 import Task
 import Time
+import TimelineFeed
 import UI.Notice as Notice
 import UI.Shadcn.Card as Card
 import View exposing (View)
@@ -46,10 +47,10 @@ import View.CarDetail as CarDetail
 import View.CarDetail.Header as Header
 import View.CarNumberBadge as CarNumberBadge
 import View.ClassColumn as ClassColumn
-import View.EventsColumn as EventsColumn
 import View.Feed as Feed
 import View.LiveStandings as LiveStandings
 import View.PlaybackControls as PlaybackControls
+import View.TimelineColumn as TimelineColumn
 
 
 
@@ -59,7 +60,7 @@ import View.PlaybackControls as PlaybackControls
 type alias Model =
     { strip : Columns.Model
     , rowTrace : Dict String ClassColumn.Trace
-    , eventsColumn : EventsColumn.Model
+    , timelineColumn : TimelineColumn.Model
     , comparison : CarDetail.Comparison
     , standings : Resize.Model
     , float : Float.Model
@@ -90,7 +91,7 @@ init : { season : String, event : String } -> ( Model, Effect Msg )
 init params =
     ( { strip = Columns.init
       , rowTrace = Dict.empty
-      , eventsColumn = EventsColumn.init
+      , timelineColumn = TimelineColumn.init
       , comparison = CarDetail.initialComparison
       , standings = Resize.init LiveStandings.width
       , float = Float.init
@@ -111,7 +112,7 @@ type Msg
     | ColumnsMsg Columns.Msg
     | ResizeMsg Resize.Msg
     | RowTraceChosen Class ClassColumn.Trace
-    | EventsColumnMsg Feed.Msg
+    | TimelineColumnMsg Feed.Msg
     | ReplayMsg Replay.Msg
     | CarDetailMsg CarDetail.Msg
 
@@ -164,8 +165,8 @@ update shared msg m =
         RowTraceChosen class_ trace ->
             ( { m | rowTrace = Dict.insert (Class.toString class_) trace m.rowTrace }, Effect.none )
 
-        EventsColumnMsg feedMsg ->
-            ( { m | eventsColumn = Feed.update feedMsg m.eventsColumn }, Effect.none )
+        TimelineColumnMsg feedMsg ->
+            ( { m | timelineColumn = Feed.update feedMsg m.timelineColumn }, Effect.none )
 
         ReplayMsg replayMsg ->
             ( m, Effect.sendSharedMsg (Shared.Msg.ReplayMsg replayMsg) )
@@ -337,7 +338,7 @@ mainGrid round keys m =
     div
         [ Attributes.class "row-start-2 h-full min-h-0 relative grid grid-cols-[auto_1fr] gap-2.5 p-[0_10px_10px_10px]" ]
         [ standingsCell "col-start-1 min-h-0 grid relative" keys m round.energy snapshot replay.race.cars
-        , columnStrip "col-start-2" round.track round.timeline keys m round.pitCycles replay snapshot
+        , columnStrip "col-start-2" round.track round.timelineSurface keys m round.pitCycles replay snapshot
         , Html.map FloatMsg (Float.view m.float (TrackerChart.circuit round.track) snapshot)
         , standingsPopover
         , div [ attribute "aria-live" "polite", Attributes.class "sr-only" ] [ text m.strip.announcement ]
@@ -439,8 +440,8 @@ stripColumn key width placement content =
     )
 
 
-columnStrip : String -> TrackerChart.Track -> Timeline -> List Columns.StripKey -> Model -> Dict String PitCycle -> Replay.Model -> Snapshot -> Html Msg
-columnStrip cell track timeline keys m pitCycles replay snapshot =
+columnStrip : String -> TrackerChart.Track -> TimelineFeed.Surface -> List Columns.StripKey -> Model -> Dict String PitCycle -> Replay.Model -> Snapshot -> Html Msg
+columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
     let
         several =
             List.length keys > 1
@@ -460,7 +461,7 @@ columnStrip cell track timeline keys m pitCycles replay snapshot =
                         Snapshot.get carNumber snapshot
                             |> Maybe.map
                                 (\car ->
-                                    Html.Lazy.lazy6 (carCard several) timeline (Columns.isCarried placement) m.comparison replay.race.cars snapshot car
+                                    Html.Lazy.lazy5 (carCard several) (Columns.isCarried placement) m.comparison replay.race snapshot car
                                 )
                             |> Maybe.withDefault (text "")
 
@@ -476,14 +477,14 @@ columnStrip cell track timeline keys m pitCycles replay snapshot =
                     Columns.Tracker ->
                         trackerCard several (Columns.isCarried placement) track snapshot
 
-                    Columns.Events ->
-                        EventsColumn.view
-                            { corner = cornerControls (corner several (Columns.isCarried placement) Columns.Events)
-                            , earlier = EventsColumnMsg Feed.ShowEarlierEvents
+                    Columns.Timeline ->
+                        TimelineColumn.view
+                            { corner = cornerControls (corner several (Columns.isCarried placement) Columns.Timeline)
+                            , earlier = TimelineColumnMsg Feed.ShowEarlierEvents
                             }
-                            m.eventsColumn
+                            m.timelineColumn
                             replay.race.cars
-                            timeline
+                            timelineSurface
                             (Clock.getElapsed replay.playback)
                 )
     in
@@ -596,8 +597,8 @@ rowTrace m class_ =
         |> Maybe.withDefault ClassColumn.PaceTrace
 
 
-carCard : Bool -> Timeline -> Bool -> CarDetail.Comparison -> List Car -> Snapshot -> CarAt -> Html Msg
-carCard several timeline held comparison cars snapshot car =
+carCard : Bool -> Bool -> CarDetail.Comparison -> Race -> Snapshot -> CarAt -> Html Msg
+carCard several held comparison race snapshot car =
     let
         carNumber =
             car.metadata.carNumber
@@ -621,9 +622,8 @@ carCard several timeline held comparison cars snapshot car =
                     , comparison = comparison
                     , scrollId = Columns.scrollId carNumber
                     , onScroll = Columns.PanelScrolled carNumber >> ColumnsMsg
-                    , timeline = timeline
                     }
-                    cars
+                    race
                     snapshot
                     car
                 ]
@@ -749,8 +749,8 @@ headerColumn keys maybeSnapshot key =
                 ( Columns.Tracker, _ ) ->
                     mark "TRACK"
 
-                ( Columns.Events, _ ) ->
-                    mark "EVENTS"
+                ( Columns.Timeline, _ ) ->
+                    mark "TIMELINE"
 
         mark label =
             div [ Attributes.class "w-[35px] p-1 rounded flex flex-col items-center justify-center border border-border leading-none text-[9px] font-bold" ]
@@ -771,8 +771,8 @@ headerColumn keys maybeSnapshot key =
                     Columns.Tracker ->
                         "Scroll to the tracker"
 
-                    Columns.Events ->
-                        "Scroll to the events column"
+                    Columns.Timeline ->
+                        "Scroll to the timeline column"
 
             else
                 "Open the tracker column"

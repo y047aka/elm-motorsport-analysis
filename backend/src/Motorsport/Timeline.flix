@@ -6,8 +6,6 @@
 /// counting that finds each event is `Round.Timeline`'s.
 pub mod Motorsport.Timeline {
 
-    use oj::OrderedJson
-    use oj::OrderedJson.Json.{JObject, JString, JNumber}
     use Motorsport.Flag.Flag
     use Motorsport.Flag.FlagShown
     use Util.Duration.Duration
@@ -229,26 +227,6 @@ pub mod Motorsport.Timeline {
             case "retired"         => Some(CarEvent.Retired)
             case "finished"        => Some(CarEvent.Finished)
             case _                 => None
-        }
-
-    pub def toJson(event: Event): OrderedJson.Json =
-        let p = parts(event);
-        JObject(
-            ("elapsed", JString(Util.Duration.format(event#elapsed))) ::
-            ("event", JString(p#event)) ::
-            List.append(carNumberField(p), lapField(p))
-        )
-
-    def carNumberField(p: Parts): List[(String, OrderedJson.Json)] =
-        match p#carNumber {
-            case Some(carNumber) => ("carNumber", JString(carNumber)) :: Nil
-            case None            => Nil
-        }
-
-    def lapField(p: Parts): List[(String, OrderedJson.Json)] =
-        match p#lap {
-            case Some(lap) => ("lap", JNumber(Int32.toBigDecimal(lap))) :: Nil
-            case None      => Nil
         }
 
 }

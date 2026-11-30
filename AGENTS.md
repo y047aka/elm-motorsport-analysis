@@ -9,7 +9,7 @@ SQLite → HTTP or a JSON export → Elm visualization.
 - **`/package`** — reusable Elm library (motorsport domain models), reached
   through `elm.json`.
 - **`/backend`** — Flix: the CLI that moves CSV through SQLite into JSON/JSONL, and the server that answers `/api` out of the same rows. Read `backend/README.md` before changing anything here.
-- **`/data`** — the timing CSVs and the calendar, `data/wec/<season>/<id>.csv` and `data/wec/calendar.json`, read by the CLI, and the manufacturer table, `data/wec/manufacturers.json`, which `app/codegen` compiles into the app. It sits outside `/app` because the build copies all of `app/static` into the bundle.
+- **`/data`** — the timing CSVs and the calendar, `data/wec/<season>/<id>.csv` and `data/wec/calendar.json`, read by the CLI, the manufacturer table, `data/wec/manufacturers.json`, which `app/codegen` compiles into the app, and the timeline column's A2UI catalog, `data/a2ui/`, which both sides are written against. It sits outside `/app` because the build copies all of `app/static` into the bundle.
 
 There is no manifest at the repository root; the flake is what ties the parts
 together.
