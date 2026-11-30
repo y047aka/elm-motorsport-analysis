@@ -122,8 +122,7 @@ handBuilt given posts extra =
                 ++ extra
         }
     ]
-        |> A2ui.surface "timeline"
-        |> Result.andThen Catalog.fromSurface
+        |> TimelineFeed.fromMessages
 
 
 ids : List String -> Encode.Value

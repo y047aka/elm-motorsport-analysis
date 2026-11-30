@@ -1,7 +1,7 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
     , Feed, Post, Node(..), Segments(..), Rating
-    , fromSurface, countUpTo
+    , fromSurface
     )
 
 {-| The reading of a surface written in the timeline column's A2UI catalog into a `Feed`.
@@ -9,12 +9,12 @@ module TimelineFeed.Catalog exposing
 The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their properties and what each means are its, and the backend's tests hold what `Round.TimelineFeed` writes to it.
 Nothing holds this reading to it but the lines of a backend file `TimelineFeedTest` reads, so a component or a property added there is read here by hand.
 
-A component whose properties are not what the catalog says is refused, and so is a surface whose posts are out of the order of their `elapsed`, which the race clock reveals them by.
+A component whose properties are not what the catalog says is refused.
 A surface whose components nest deeper than `maxDepth` is refused too, which is what stops one whose components name each other in a ring.
 
 @docs catalogId
 @docs Feed, Post, Node, Segments, Rating
-@docs fromSurface, countUpTo
+@docs fromSurface
 
 -}
 
@@ -25,7 +25,6 @@ import Json.Decode as Decode exposing (Decoder)
 import Json.Decode.Extra exposing (optionalNullableField)
 import Motorsport.Duration exposing (Duration)
 import Motorsport.Flag as Flag exposing (Flag)
-import Motorsport.Instant as Instant exposing (Instant)
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector exposing (MiniSectors)
 import Motorsport.Race.Car exposing (CarNumber)
@@ -95,35 +94,6 @@ type Segments
     | ByMiniSectors (MiniSectors Rating)
 
 
-{-| How many posts the race clock has reached.
--}
-countUpTo : Instant -> Feed -> Int
-countUpTo clock f =
-    search (Instant.toDuration clock) f.posts 0 (Array.length f.posts)
-
-
-search : Duration -> Array Post -> Int -> Int -> Int
-search clock all low high =
-    if low >= high then
-        low
-
-    else
-        let
-            mid =
-                low + ((high - low) // 2)
-        in
-        case Array.get mid all of
-            Just p ->
-                if p.elapsed <= clock then
-                    search clock all (mid + 1) high
-
-                else
-                    search clock all low mid
-
-            Nothing ->
-                low
-
-
 
 -- READING A SURFACE BACK
 
@@ -142,20 +112,6 @@ fromSurface s =
         A2ui.component s "root"
             |> Result.andThen (A2ui.ofType "Feed")
             |> Result.andThen (feed s)
-            |> Result.andThen inOrder
-
-
-inOrder : Feed -> Result String Feed
-inOrder f =
-    let
-        ordered p ( previous, ok ) =
-            ( p.elapsed, ok && previous <= p.elapsed )
-    in
-    if Array.foldl ordered ( 0, True ) f.posts |> Tuple.second then
-        Ok f
-
-    else
-        Err "the posts are not in the order of their elapsed time"
 
 
 feed : Surface -> Component -> Result String Feed

@@ -70,7 +70,7 @@ view controls model cars surface clock =
                     model
                     cars
                     feed
-                    (Catalog.countUpTo clock feed)
+                    (TimelineFeed.countUpTo clock feed)
                     (clockStep clock)
                 )
 
