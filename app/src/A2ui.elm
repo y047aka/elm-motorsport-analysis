@@ -9,7 +9,7 @@ module A2ui exposing
 Nothing here is the sport's, and nothing here draws: which components exist and what they look like is a catalog's.
 
 What is read is what the backend's `Round.TimelineFeed` writes, and every property it writes is a literal.
-A data model, components a `createSurface` carries, a `@path` binding, a template, an `@call` and `deleteSurface` are not read, and a surface that uses one is refused rather than read as if it did not: the messages that carry them fail in `A2ui.Decode`, and a binding or a template reads as the literal object it is, which no catalog property takes.
+A data model, a `@path` binding, a template, an `@call` and `deleteSurface` are not read, and a surface that uses one is refused rather than read as if it did not: the messages that carry them fail in `A2ui.Decode`, and a binding or a template reads as the literal object it is, which no catalog property takes.
 
 @docs Message, Component
 @docs Surface, surface
@@ -21,8 +21,10 @@ import Dict exposing (Dict)
 import Json.Decode as Decode
 
 
+{-| `CreateSurface` can carry the surface's first components, which v1.0 lets one message do.
+-}
 type Message
-    = CreateSurface { surfaceId : String, catalogId : String }
+    = CreateSurface { surfaceId : String, catalogId : String, components : List Component }
     | UpdateComponents { surfaceId : String, components : List Component }
 
 
@@ -86,7 +88,7 @@ apply surfaceId message current =
                 Err ("surface " ++ m.surfaceId ++ " was created twice")
 
             else
-                Ok (Just { surfaceId = m.surfaceId, catalogId = m.catalogId, components = Dict.empty })
+                Ok (Just (withComponents m.components { surfaceId = m.surfaceId, catalogId = m.catalogId, components = Dict.empty }))
 
         UpdateComponents m ->
             if m.surfaceId /= surfaceId then

@@ -26,7 +26,7 @@ building : Test
 building =
     let
         create =
-            CreateSurface { surfaceId = "s", catalogId = "" }
+            CreateSurface { surfaceId = "s", catalogId = "", components = [] }
 
         update components =
             UpdateComponents { surfaceId = "s", components = components }
@@ -47,6 +47,11 @@ building =
                 A2ui.surface "s" [ create ]
                     |> Result.toMaybe
                     |> Expect.equal Nothing
+        , test "the components a createSurface carries are the surface's first" <|
+            \_ ->
+                A2ui.surface "s" [ CreateSurface { surfaceId = "s", catalogId = "", components = [ component "root" "Text" [] ] } ]
+                    |> Result.map (.components >> Dict.keys)
+                    |> Expect.equal (Ok [ "root" ])
         , test "another surface's messages are passed over" <|
             \_ ->
                 A2ui.surface "s"
