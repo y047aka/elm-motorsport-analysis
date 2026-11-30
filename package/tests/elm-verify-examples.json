@@ -16,6 +16,7 @@
     "Motorsport.MiniSector",
     "Motorsport.Position",
     "Motorsport.Sector",
+    "Motorsport.Simulation.Pace.Catch",
     "Motorsport.Simulation.Pace.Neutralisation",
     "Motorsport.Simulation.Pace.ReferenceLap",
     "Motorsport.Status",
