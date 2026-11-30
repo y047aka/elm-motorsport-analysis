@@ -94,12 +94,13 @@ pub mod Round.TestRender {
             |> List.drop(1)
             |> List.map(rest -> String.takeWhile(c -> c != '"', rest))
 
-    /// Car 7 took the flag on its one lap; car 12 changed driver on its first, and set the class's first fastest lap and took the flag on its second.
+    /// Car 7 took the flag on its one lap; car 12 set the class's first fastest lap and took the flag on its second.
+    /// Car 12's driver change on its first lap is no announcement: its laps name both drivers.
     @Test
     def theSummaryCarriesWhatWasAnnouncedOfEachCar(): Unit \ {Assert, IO} =
         let json = summaryOf(sampleRawLaps());
         Assert.assertTrue(String.contains({substr = "\"announcements\""}, json));
-        Assert.assertTrue(announcementsIn(json) == "finished" :: "driverChange" :: "fastestLap" :: "finished" :: Nil)
+        Assert.assertTrue(announcementsIn(json) == "finished" :: "fastestLap" :: "finished" :: Nil)
 
     /// The race's own start falls on no car's lap, so it is no announcement, and the laps carry none.
     @Test

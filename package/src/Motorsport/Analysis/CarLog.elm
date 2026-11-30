@@ -37,10 +37,6 @@ type alias Line =
 
 {-| What has happened to the car by the clock, newest first.
 
-A driver change tells no line: the runs name their own drivers, through
-[`Race.Stint`](Motorsport-Race-Stint).
-Nor does the leader's stop, which is the field's to tell: the car's own stop line already says when it stopped.
-
 Where two lines share a moment the announcement is told first: the sort is stable, and the announcements go in ahead of the stops and the bests.
 
 -}
@@ -58,7 +54,6 @@ lines clock car =
 
         told =
             List.filter (toldByOwnBest bests >> not) announcements
-                |> List.filter (isTold << Tuple.second)
     in
     List.sortWith laterFirst
         (List.map announcementLine told
@@ -75,19 +70,6 @@ announcementsOf elapsed laps =
     Lap.completedLapsAt { elapsed = elapsed } laps
         |> List.concatMap (\lap -> List.map (Tuple.pair lap) lap.announced)
         |> List.reverse
-
-
-isTold : Announcement -> Bool
-isTold announcement =
-    case announcement of
-        DriverChange ->
-            False
-
-        LeaderInPit ->
-            False
-
-        _ ->
-            True
 
 
 {-| The moments race control announced one of the car's laps as the class's record.

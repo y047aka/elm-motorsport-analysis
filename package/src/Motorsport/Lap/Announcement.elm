@@ -2,25 +2,23 @@ module Motorsport.Lap.Announcement exposing (Announcement(..), fromString, descr
 
 {-| What race control announced about one car on one of its laps: the timing feed's events are counted off the laps, and every one that names a car falls on one of that car's.
 
-The field's own events -- a flag, the start -- fall on no car's lap, and are no announcement.
+The field's own events -- a flag, the start -- fall on no car's lap, and are no announcement; nor is what the laps say for themselves, a driver change or the leader's stop.
 
 @docs Announcement, fromString, describe
 
 -}
 
 
-{-| The lead is the car's class's. `OvertakeForLead` is about the car that came in front of its class; `LeaderInPit` is about the car that led it, and says nothing about who took the lead in its place.
+{-| The lead is the car's class's: `OvertakeForLead` is about the car that came in front of its class.
 -}
 type Announcement
     = OvertakeForLead
-    | LeaderInPit
     | FastestLap
-    | DriverChange
     | Retired
     | Finished
 
 
-{-| An announcement as a laps file spells it, which is how the Flix `Motorsport.Timeline` names the event.
+{-| An announcement as the summary's `index.announcements` spells it, which is how the Flix `Motorsport.Timeline` names the event.
 
     fromString "fastestLap"
     --> Just FastestLap
@@ -35,14 +33,8 @@ fromString name =
         "overtakeForLead" ->
             Just OvertakeForLead
 
-        "leaderInPit" ->
-            Just LeaderInPit
-
         "fastestLap" ->
             Just FastestLap
-
-        "driverChange" ->
-            Just DriverChange
 
         "retired" ->
             Just Retired
@@ -66,14 +58,8 @@ describe announcement =
         OvertakeForLead ->
             "Overtake for Lead"
 
-        LeaderInPit ->
-            "Leader In Pit"
-
         FastestLap ->
             "Fastest Lap"
-
-        DriverChange ->
-            "Driver Change"
 
         Retired ->
             "Retired"

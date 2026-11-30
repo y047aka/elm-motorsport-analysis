@@ -2050,11 +2050,6 @@
         "announcement": "fastestLap"
       },
       {
-        "carNumber": "87",
-        "lap": 4,
-        "announcement": "driverChange"
-      },
-      {
         "carNumber": "38",
         "lap": 5,
         "announcement": "fastestLap"
@@ -2135,11 +2130,6 @@
         "announcement": "fastestLap"
       },
       {
-        "carNumber": "88",
-        "lap": 11,
-        "announcement": "leaderInPit"
-      },
-      {
         "carNumber": "93",
         "lap": 11,
         "announcement": "fastestLap"
@@ -2158,16 +2148,6 @@
         "carNumber": "78",
         "lap": 13,
         "announcement": "fastestLap"
-      },
-      {
-        "carNumber": "77",
-        "lap": 16,
-        "announcement": "leaderInPit"
-      },
-      {
-        "carNumber": "83",
-        "lap": 17,
-        "announcement": "leaderInPit"
       },
       {
         "carNumber": "83",
@@ -2290,64 +2270,9 @@
         "announcement": "fastestLap"
       },
       {
-        "carNumber": "12",
-        "lap": 28,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "007",
-        "lap": 28,
-        "announcement": "driverChange"
-      },
-      {
         "carNumber": "83",
         "lap": 31,
         "announcement": "fastestLap"
-      },
-      {
-        "carNumber": "95",
-        "lap": 31,
-        "announcement": "leaderInPit"
-      },
-      {
-        "carNumber": "95",
-        "lap": 31,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "27",
-        "lap": 31,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "33",
-        "lap": 31,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "85",
-        "lap": 31,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "46",
-        "lap": 31,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "59",
-        "lap": 31,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "31",
-        "lap": 31,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "21",
-        "lap": 31,
-        "announcement": "driverChange"
       },
       {
         "carNumber": "83",
@@ -2358,26 +2283,6 @@
         "carNumber": "51",
         "lap": 32,
         "announcement": "fastestLap"
-      },
-      {
-        "carNumber": "78",
-        "lap": 32,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "10",
-        "lap": 32,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "92",
-        "lap": 32,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "54",
-        "lap": 32,
-        "announcement": "driverChange"
       },
       {
         "carNumber": "83",
@@ -2405,16 +2310,6 @@
         "announcement": "fastestLap"
       },
       {
-        "carNumber": "60",
-        "lap": 34,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "88",
-        "lap": 34,
-        "announcement": "driverChange"
-      },
-      {
         "carNumber": "85",
         "lap": 34,
         "announcement": "fastestLap"
@@ -2438,11 +2333,6 @@
         "carNumber": "93",
         "lap": 36,
         "announcement": "fastestLap"
-      },
-      {
-        "carNumber": "61",
-        "lap": 36,
-        "announcement": "driverChange"
       },
       {
         "carNumber": "50",
@@ -2460,256 +2350,6 @@
         "announcement": "overtakeForLead"
       },
       {
-        "carNumber": "50",
-        "lap": 43,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "5",
-        "lap": 43,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "7",
-        "lap": 43,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "81",
-        "lap": 42,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "8",
-        "lap": 43,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "93",
-        "lap": 43,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "36",
-        "lap": 42,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "51",
-        "lap": 44,
-        "announcement": "leaderInPit"
-      },
-      {
-        "carNumber": "51",
-        "lap": 44,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "83",
-        "lap": 44,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "6",
-        "lap": 44,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "38",
-        "lap": 44,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "94",
-        "lap": 44,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "35",
-        "lap": 44,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "77",
-        "lap": 43,
-        "announcement": "leaderInPit"
-      },
-      {
-        "carNumber": "77",
-        "lap": 43,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "87",
-        "lap": 38,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "15",
-        "lap": 44,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "27",
-        "lap": 67,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "5",
-        "lap": 71,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "009",
-        "lap": 71,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "59",
-        "lap": 69,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "92",
-        "lap": 69,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "10",
-        "lap": 69,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "93",
-        "lap": 71,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "78",
-        "lap": 69,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "46",
-        "lap": 69,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "31",
-        "lap": 69,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "8",
-        "lap": 71,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "99",
-        "lap": 70,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "21",
-        "lap": 69,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "38",
-        "lap": 71,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "36",
-        "lap": 69,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "15",
-        "lap": 71,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "35",
-        "lap": 71,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "51",
-        "lap": 72,
-        "announcement": "leaderInPit"
-      },
-      {
-        "carNumber": "51",
-        "lap": 72,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "6",
-        "lap": 72,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "50",
-        "lap": 72,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "83",
-        "lap": 72,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "77",
-        "lap": 70,
-        "announcement": "leaderInPit"
-      },
-      {
-        "carNumber": "7",
-        "lap": 70,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "33",
-        "lap": 68,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "95",
-        "lap": 70,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "94",
-        "lap": 72,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "85",
-        "lap": 70,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "60",
-        "lap": 70,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "54",
-        "lap": 70,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "88",
-        "lap": 70,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "51",
-        "lap": 77,
-        "announcement": "leaderInPit"
-      },
-      {
         "carNumber": "87",
         "lap": 72,
         "announcement": "retired"
@@ -2718,16 +2358,6 @@
         "carNumber": "33",
         "lap": 76,
         "announcement": "retired"
-      },
-      {
-        "carNumber": "99",
-        "lap": 84,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "81",
-        "lap": 83,
-        "announcement": "driverChange"
       },
       {
         "carNumber": "59",
@@ -2775,29 +2405,9 @@
         "announcement": "fastestLap"
       },
       {
-        "carNumber": "12",
-        "lap": 100,
-        "announcement": "driverChange"
-      },
-      {
-        "carNumber": "77",
-        "lap": 97,
-        "announcement": "leaderInPit"
-      },
-      {
-        "carNumber": "77",
-        "lap": 97,
-        "announcement": "driverChange"
-      },
-      {
         "carNumber": "007",
         "lap": 102,
         "announcement": "retired"
-      },
-      {
-        "carNumber": "54",
-        "lap": 100,
-        "announcement": "leaderInPit"
       },
       {
         "carNumber": "92",
@@ -2808,11 +2418,6 @@
         "carNumber": "15",
         "lap": 102,
         "announcement": "fastestLap"
-      },
-      {
-        "carNumber": "95",
-        "lap": 101,
-        "announcement": "leaderInPit"
       },
       {
         "carNumber": "15",
@@ -2865,11 +2470,6 @@
         "announcement": "fastestLap"
       },
       {
-        "carNumber": "6",
-        "lap": 113,
-        "announcement": "leaderInPit"
-      },
-      {
         "carNumber": "46",
         "lap": 108,
         "announcement": "fastestLap"
@@ -2883,11 +2483,6 @@
         "carNumber": "59",
         "lap": 109,
         "announcement": "fastestLap"
-      },
-      {
-        "carNumber": "51",
-        "lap": 114,
-        "announcement": "leaderInPit"
       },
       {
         "carNumber": "31",

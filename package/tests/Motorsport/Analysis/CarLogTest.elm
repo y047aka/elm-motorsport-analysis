@@ -27,11 +27,6 @@ suite =
                         |> linesBy 200000
                         |> List.map (\line -> ( line.lap, line.label ))
                         |> Expect.equal [ ( 2, "Retired" ), ( 1, "Overtake for Lead" ) ]
-            , test "a leader in the pits is the field's to tell" <|
-                \_ ->
-                    [ lapAt 1 60000 |> announcing [ LeaderInPit ] ]
-                        |> linesBy 200000
-                        |> Expect.equal []
             , test "the class's record is left to the lap that set it" <|
                 \_ ->
                     -- The announcement and the lap's own line name 60000 and
@@ -61,11 +56,6 @@ suite =
                         |> linesBy 100000
                         |> List.map (\line -> ( line.lap, line.label, line.level ))
                         |> Expect.equal [ ( 1, "1:01.000", Performance.Fastest ) ]
-            , test "a driver change is told by the runs, not the log" <|
-                \_ ->
-                    [ lapAt 1 60000 |> announcing [ DriverChange ], lapAt 2 120000 |> drivenBy conway ]
-                        |> linesBy 200000
-                        |> Expect.equal []
             , test "a lap the clock has not reached announces nothing yet" <|
                 \_ ->
                     [ lapAt 1 60000, lapAt 2 120000 |> announcing [ Retired ] ]
@@ -191,11 +181,6 @@ outOfLane laneTime lap =
 announcing : List Announcement -> Lap -> Lap
 announcing announced lap =
     { lap | announced = announced }
-
-
-drivenBy : Driver -> Lap -> Lap
-drivenBy driver lap =
-    { lap | driver = driver }
 
 
 carWith : List Lap -> Car

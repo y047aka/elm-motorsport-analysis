@@ -74,7 +74,7 @@ They hold the fifteen of `Motorsport.MiniSector.all()` in track order, a null be
 `Cli.Load.Validation` runs its five rules as SQL over the round just loaded, leaving only the messages in Flix.
 `Round.Index` reads the two indices a race is read at a moment through — when the lap counter went up (a `GROUP BY`), and when each of the nineteen records changed hands (one window over every record's readings stacked into a column). They ride in the summary.
 
-`Round.Timeline` is the third walk, and is written out twice: each car's events, with the lap of its own each fell on, as the summary's `index.announcements` beside `flagChanges` (`Round.Render.renderSummary`), and the whole of it, the field's flags and start among it, as the timeline column's A2UI surface (`_timeline.jsonl`).
+`Round.Timeline` is the third walk, and is written out twice: what the timeline says of each car that its laps cannot, with the lap of its own each fell on, as the summary's `index.announcements` beside `flagChanges` (`Round.Render.renderSummary`), and the whole of it, the field's flags and start among it, as the timeline column's A2UI surface (`_timeline.jsonl`).
 `Round.Timeline.fromLaps` is the load's; `Round.Timeline.read` sorts the rows by `elapsed_ms` with `seq` only as the tie, not by their key, which stops agreeing once a row is corrected in SQL.
 `Round.Timeline.detailed` reads each event beside its lap and is handed the `Round.Index` the answer already has; the car's own best of each time is nineteen running minima per car, read off `laps`.
 
