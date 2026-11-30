@@ -139,8 +139,8 @@ fromSurface s =
         Err ("catalog " ++ s.catalogId ++ " is not " ++ catalogId)
 
     else
-        named s "root"
-            |> Result.andThen (expect "Feed")
+        A2ui.component s "root"
+            |> Result.andThen (A2ui.ofType "Feed")
             |> Result.andThen (feed s)
             |> Result.andThen inOrder
 
@@ -163,8 +163,8 @@ feed s c =
     Result.map3 Feed
         (string c "empty")
         (string c "end")
-        (childrenOf c
-            |> Result.andThen (List.map (\id -> named s id |> Result.andThen (expect "Post") |> Result.andThen (post s)) >> combine)
+        (A2ui.children c "children"
+            |> Result.andThen (List.map (\id -> A2ui.component s id |> Result.andThen (A2ui.ofType "Post") |> Result.andThen (post s)) >> combine)
             |> Result.map Array.fromList
         )
 
@@ -190,14 +190,14 @@ node s depth id =
         Err (id ++ " is nested deeper than " ++ String.fromInt maxDepth)
 
     else
-        named s id |> Result.andThen (nodeOf s depth)
+        A2ui.component s id |> Result.andThen (nodeOf s depth)
 
 
 nodeOf : Surface -> Int -> Component -> Result String Node
 nodeOf s depth c =
     let
         container tag =
-            childrenOf c
+            A2ui.children c "children"
                 |> Result.andThen (List.map (node s (depth - 1)) >> combine)
                 |> Result.map tag
     in
@@ -218,7 +218,7 @@ nodeOf s depth c =
             Result.map CarAvatar (string c "carNumber")
 
         "RaceControlAvatar" ->
-            optional flagDecoder c "flag"
+            A2ui.optional flagDecoder c "flag"
                 |> Result.map RaceControlAvatar
 
         "ClassMark" ->
@@ -227,7 +227,7 @@ nodeOf s depth c =
         "LapTime" ->
             Result.map2 (\time rating -> LapTime { time = time, rating = rating })
                 (int_ c "time")
-                (required ratingDecoder c "rating")
+                (A2ui.required ratingDecoder c "rating")
 
         "SegmentStrip" ->
             segmentStrip c
@@ -248,10 +248,10 @@ segmentStrip : Component -> Result String Node
 segmentStrip c =
     case ( Dict.get "miniSectors" c.properties, Dict.get "sectors" c.properties ) of
         ( Just _, Nothing ) ->
-            required (Decode.list cellDecoder) c "miniSectors" |> Result.map (ByMiniSectors >> SegmentStrip)
+            A2ui.required (Decode.list cellDecoder) c "miniSectors" |> Result.map (ByMiniSectors >> SegmentStrip)
 
         ( Nothing, Just _ ) ->
-            required (Decode.list cellDecoder) c "sectors" |> Result.map (bySector >> BySectors >> SegmentStrip)
+            A2ui.required (Decode.list cellDecoder) c "sectors" |> Result.map (bySector >> BySectors >> SegmentStrip)
 
         _ ->
             Err (c.id ++ " holds neither miniSectors nor sectors, or both")
@@ -305,57 +305,14 @@ ratingDecoder =
 -- HELPERS
 
 
-named : Surface -> String -> Result String Component
-named s id =
-    Dict.get id s.components |> Result.fromMaybe ("no component " ++ id)
-
-
-expect : String -> Component -> Result String Component
-expect name c =
-    if c.component == name then
-        Ok c
-
-    else
-        Err (c.id ++ " is a " ++ c.component ++ ", not a " ++ name)
-
-
-childrenOf : Component -> Result String (List String)
-childrenOf c =
-    A2ui.children c "children" |> Result.fromMaybe (c.id ++ " has no list of children")
-
-
 string : Component -> String -> Result String String
 string =
-    required Decode.string
+    A2ui.required Decode.string
 
 
 int_ : Component -> String -> Result String Int
 int_ =
-    required Decode.int
-
-
-required : Decoder a -> Component -> String -> Result String a
-required decoder c name =
-    optional decoder c name
-        |> Result.andThen (Result.fromMaybe (c.id ++ "." ++ name ++ " is missing"))
-
-
-{-| A property that is not there, or is null, is `Nothing`; one that is there and of the wrong shape is an error.
--}
-optional : Decoder a -> Component -> String -> Result String (Maybe a)
-optional decoder c name =
-    case Dict.get name c.properties of
-        Nothing ->
-            Ok Nothing
-
-        Just value ->
-            Decode.decodeValue (Decode.nullable decoder) value
-                |> Result.mapError (Decode.errorToString >> prefix c name)
-
-
-prefix : Component -> String -> String -> String
-prefix c name problem =
-    c.id ++ "." ++ name ++ " " ++ problem
+    A2ui.required Decode.int
 
 
 andMap : Result String a -> Result String (a -> b) -> Result String b

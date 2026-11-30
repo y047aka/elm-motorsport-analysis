@@ -83,13 +83,16 @@ children =
         [ test "a list of ids, in order" <|
             \_ ->
                 A2ui.children (holding (Encode.list identity [ Encode.string "a", Encode.string "b" ])) "children"
+                    |> Result.toMaybe
                     |> Expect.equal (Just [ "a", "b" ])
         , test "a template is not a list of ids" <|
             \_ ->
                 A2ui.children (holding (Encode.object [ ( "path", Encode.string "/items" ), ( "componentId", Encode.string "row" ) ])) "children"
+                    |> Result.toMaybe
                     |> Expect.equal Nothing
         , test "a list holding anything but ids is not one" <|
             \_ ->
                 A2ui.children (holding (Encode.list identity [ Encode.string "a", Encode.int 1 ])) "children"
+                    |> Result.toMaybe
                     |> Expect.equal Nothing
         ]

@@ -1,7 +1,7 @@
 module A2ui exposing
     ( Message(..), Component
     , Surface, surface
-    , children
+    , component, ofType, children, required, optional
     )
 
 {-| The part of [A2UI v1.0](https://a2ui.org/specification/v1.0-a2ui/) this app reads: the messages that create a surface and put components on it, and a surface as they leave it.
@@ -13,12 +13,12 @@ A data model, a `@path` binding, a template, an `@call` and `deleteSurface` are 
 
 @docs Message, Component
 @docs Surface, surface
-@docs children
+@docs component, ofType, children, required, optional
 
 -}
 
 import Dict exposing (Dict)
-import Json.Decode as Decode
+import Json.Decode as Decode exposing (Decoder)
 
 
 {-| `CreateSurface` can carry the surface's first components, which v1.0 lets one message do.
@@ -107,9 +107,45 @@ apply surfaceId message current =
 -- READING A COMPONENT
 
 
-{-| A container's children: the ids it lists, in order. A template, or anything but a list of ids, is `Nothing`.
+{-| The component `id` names on the surface.
 -}
-children : Component -> String -> Maybe (List String)
-children c name =
-    Dict.get name c.properties
-        |> Maybe.andThen (Decode.decodeValue (Decode.list Decode.string) >> Result.toMaybe)
+component : Surface -> String -> Result String Component
+component s id =
+    Dict.get id s.components |> Result.fromMaybe ("no component " ++ id)
+
+
+{-| The component, if it is a `name`.
+-}
+ofType : String -> Component -> Result String Component
+ofType name c =
+    if c.component == name then
+        Ok c
+
+    else
+        Err (c.id ++ " is a " ++ c.component ++ ", not a " ++ name)
+
+
+{-| A container's children: the ids it lists, in order. A template, or anything but a list of ids, is an error.
+-}
+children : Component -> String -> Result String (List String)
+children =
+    required (Decode.list Decode.string)
+
+
+required : Decoder a -> Component -> String -> Result String a
+required decoder c name =
+    optional decoder c name
+        |> Result.andThen (Result.fromMaybe (c.id ++ "." ++ name ++ " is missing"))
+
+
+{-| A property that is not there, or is null, is `Nothing`; one that is there and of the wrong shape is an error.
+-}
+optional : Decoder a -> Component -> String -> Result String (Maybe a)
+optional decoder c name =
+    case Dict.get name c.properties of
+        Nothing ->
+            Ok Nothing
+
+        Just value ->
+            Decode.decodeValue (Decode.nullable decoder) value
+                |> Result.mapError (\problem -> c.id ++ "." ++ name ++ " " ++ Decode.errorToString problem)
