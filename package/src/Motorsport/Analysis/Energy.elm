@@ -381,13 +381,13 @@ runOf laps stint =
     let
         paced =
             laps
-                |> List.filter (\lap -> lap.lap >= stint.firstLap && lap.lap <= stint.lastLap)
+                |> List.filter (\lap -> lap.lap >= stint.startLap && lap.lap <= stint.endLap)
                 |> List.filter Lap.atRacePace
 
         endLap =
             case stint.end of
                 RaceStint.Ended _ ->
-                    Just stint.lastLap
+                    Just stint.endLap
 
                 _ ->
                     Nothing

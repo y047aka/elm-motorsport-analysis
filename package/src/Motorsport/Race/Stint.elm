@@ -44,24 +44,24 @@ import Motorsport.Race.Car exposing (Car, CarNumber)
 `bestLapTime` leaves out the laps that touched the pit lane -- the one the
 run begins on and the one it ends on -- whose times carry it.
 
-`firstPlace` and `lastPlace` are read the other way round: the place the
+`startPosition` and `endPosition` are read the other way round: the place the
 crossing-out and crossing-in laps carry, which is the standing at those
-lines. The stop's own cost is the drop from one run's `lastPlace` to the
-next run's `firstPlace`. A crossing the feed left unranked is no place, and
+lines. The stop's own cost is the drop from one run's `endPosition` to the
+next run's `startPosition`. A crossing the feed left unranked is no place, and
 each end then reads the nearest place the run knows.
 
 `heldLaps` counts the racing laps of the run that were run under a procedure.
 
 -}
 type alias Stint =
-    { number : Int
+    { stintNumber : Int
     , driver : Driver
-    , firstLap : Int
-    , lastLap : Int
+    , startLap : Int
+    , endLap : Int
     , lapCount : Int
     , bestLapTime : Maybe Duration
-    , firstPlace : Maybe Position
-    , lastPlace : Maybe Position
+    , startPosition : Maybe Position
+    , endPosition : Maybe Position
     , heldLaps : Int
     , end : End
     }
@@ -69,7 +69,7 @@ type alias Stint =
 
 {-| How a run finished.
 
-`InPit` is a run that is over as much as `Ended` is: `lastLap` is the lap the
+`InPit` is a run that is over as much as `Ended` is: `endLap` is the lap the
 car came in on either way. What separates them is where the lane's time is
 recorded -- on the lap the car came back out on -- so a run reads as `InPit`
 until that lap is complete. That is the whole of the out lap as well as the
@@ -127,14 +127,14 @@ toStint index ( laps, endedBy ) =
                         |> List.length
             in
             Just
-                { number = index + 1
+                { stintNumber = index + 1
                 , driver = first.driver
-                , firstLap = first.lap
-                , lastLap = last.lap
+                , startLap = first.lap
+                , endLap = last.lap
                 , lapCount = List.length laps
                 , bestLapTime = List.minimum racingTimes
-                , firstPlace = List.head places
-                , lastPlace = List.Extra.last places
+                , startPosition = List.head places
+                , endPosition = List.Extra.last places
                 , heldLaps = held
                 , end =
                     case ( Lap.isInLap last, endedBy ) of

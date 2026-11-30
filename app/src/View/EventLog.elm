@@ -84,7 +84,7 @@ rows race snapshot carNumber =
                     stints
                         |> List.map
                             (\stint ->
-                                stintBlock baselines (stint.number == last) ( stint, linesOf stint lines )
+                                stintBlock baselines (stint.stintNumber == last) ( stint, linesOf stint lines )
                             )
                         |> div [ class "grid gap-y-1" ]
 
@@ -108,11 +108,11 @@ linesOf stint =
 
 recordedBy : Stint -> CarLog.Line -> Bool
 recordedBy stint line =
-    if line.lap < stint.firstLap then
-        stint.number == 1
+    if line.lap < stint.startLap then
+        stint.stintNumber == 1
 
     else
-        line.lap <= stint.lastLap
+        line.lap <= stint.endLap
 
 
 {-| One run: its head, and under it the lines it took, shut behind the head
@@ -139,7 +139,7 @@ stintBlock baselines isMostRecent ( stint, lines ) =
             , div [ class "grid gap-y-0.5 flex-grow min-w-0" ]
                 [ div [ class "flex items-baseline gap-x-2" ]
                     [ div [ class "text-[11px] uppercase tracking-[0.03em] text-muted-foreground shrink-0" ]
-                        [ text ("Stint " ++ String.fromInt stint.number) ]
+                        [ text ("Stint " ++ String.fromInt stint.stintNumber) ]
                     , div [ class "text-[11px] text-foreground/90 truncate" ]
                         [ text (Driver.initialsAndSurname stint.driver) ]
                     , placeTally stint
@@ -169,7 +169,7 @@ car runs in.
 -}
 placeTally : Stint -> Html msg
 placeTally stint =
-    case ( stint.firstPlace, stint.lastPlace ) of
+    case ( stint.startPosition, stint.endPosition ) of
         ( Just first, Just last ) ->
             let
                 movement =

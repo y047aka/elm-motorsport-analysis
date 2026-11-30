@@ -160,8 +160,8 @@ stintSegment metadata totalLaps stint =
 
 stintTitle : Stint -> String
 stintTitle stint =
-    [ "Stint " ++ String.fromInt stint.number
-    , "L" ++ String.fromInt stint.firstLap ++ "-L" ++ String.fromInt stint.lastLap
+    [ "Stint " ++ String.fromInt stint.stintNumber
+    , "L" ++ String.fromInt stint.startLap ++ "-L" ++ String.fromInt stint.endLap
     , inLaps stint.lapCount
     , Driver.fullName stint.driver
     , case stint.end of
@@ -254,14 +254,14 @@ stintLine { isRunning } stint trailing =
         [ div []
             [ text
                 ("Stint "
-                    ++ String.fromInt stint.number
+                    ++ String.fromInt stint.stintNumber
                     ++ " · L"
-                    ++ String.fromInt stint.firstLap
+                    ++ String.fromInt stint.startLap
                     ++ (if isRunning then
                             "-"
 
                         else
-                            "-L" ++ String.fromInt stint.lastLap
+                            "-L" ++ String.fromInt stint.endLap
                        )
                     ++ " · "
                     ++ inLaps stint.lapCount

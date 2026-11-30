@@ -20,13 +20,13 @@ suite =
                 \_ ->
                     [ lap 1 95000, lap 2 96000, lap 3 97000 ]
                         |> Stint.fromLaps
-                        |> List.map (\stint -> ( stint.number, stint.firstLap, stint.lastLap ))
+                        |> List.map (\stint -> ( stint.stintNumber, stint.startLap, stint.endLap ))
                         |> Expect.equal [ ( 1, 1, 3 ) ]
             , test "the lap the car came in on closes the run, and the lap it came out on opens the next" <|
                 \_ ->
                     [ lap 1 95000, inLap 2 101000, outLap 3 165000 63000 ]
                         |> Stint.fromLaps
-                        |> List.map (\stint -> ( stint.firstLap, stint.lastLap ))
+                        |> List.map (\stint -> ( stint.startLap, stint.endLap ))
                         |> Expect.equal [ ( 1, 2 ), ( 3, 3 ) ]
             , test "a run that ended carries the stop that ended it, read off the lap after it" <|
                 \_ ->
@@ -73,13 +73,13 @@ suite =
                     , inLap 3 150000
                     ]
                         |> Stint.fromLaps
-                        |> List.map (\stint -> ( stint.firstPlace, stint.lastPlace ))
+                        |> List.map (\stint -> ( stint.startPosition, stint.endPosition ))
                         |> Expect.equal [ ( Just 14, Just 9 ) ]
             , test "laps read in any order are cut in race order" <|
                 \_ ->
                     [ outLap 3 165000 63000, lap 1 95000, inLap 2 101000 ]
                         |> Stint.fromLaps
-                        |> List.map .lastLap
+                        |> List.map .endLap
                         |> Expect.equal [ 2, 3 ]
             , test "a car that has turned no lap has run nothing" <|
                 \_ ->

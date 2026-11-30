@@ -765,8 +765,8 @@ ghostBar scale index prediction =
 -}
 stintNote : Stint -> String
 stintNote stint =
-    [ "S" ++ String.fromInt stint.number
-    , "L" ++ String.fromInt stint.firstLap ++ "-L" ++ String.fromInt stint.lastLap
+    [ "S" ++ String.fromInt stint.stintNumber
+    , "L" ++ String.fromInt stint.startLap ++ "-L" ++ String.fromInt stint.endLap
     , String.fromInt stint.lapCount ++ " laps"
     , Driver.initialsAndSurname stint.driver
     , case stint.end of

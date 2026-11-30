@@ -17,7 +17,7 @@ suite =
                     [ lap 1 95000, lap 2 96000, lap 3 97000 ]
                         |> Stint.summarize
                         |> .current
-                        |> Maybe.map (\stint -> ( stint.number, stint.firstLap, stint.lastLap ))
+                        |> Maybe.map (\stint -> ( stint.stintNumber, stint.startLap, stint.endLap ))
                         |> Expect.equal (Just ( 1, 1, 3 ))
             , test "a car sitting in the pits is on no run" <|
                 \_ ->
