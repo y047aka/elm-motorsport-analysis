@@ -124,7 +124,7 @@ pub mod Round.TestTimelineFeed {
         let lines = eventsOf(sampleRawLaps());
         Assert.assertTrue(List.length(lines) == 7);
         Assert.assertTrue(List.head(lines) == Some(
-            "{ \"version\": \"1.0\", \"createSurface\": { \"surfaceId\": \"timeline\", \"catalogId\": \"urn:elm-motorsport-analysis:a2ui:catalog:timeline:2\" } }"));
+            "{ \"version\": \"1.0\", \"createSurface\": { \"surfaceId\": \"timeline\", \"catalogId\": \"urn:elm-motorsport-analysis:a2ui:catalog:timeline:1\" } }"));
         Assert.assertTrue(lines |> List.drop(1) |> List.forAll(l ->
             String.startsWith({prefix = "{ \"version\": \"1.0\", \"updateComponents\": { \"surfaceId\": \"timeline\", \"components\": ["}, l)));
         Assert.assertTrue(lineHolding("\"id\": \"root\", \"component\": \"Feed\"", lines))

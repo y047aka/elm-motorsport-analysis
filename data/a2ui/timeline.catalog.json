@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:2",
-  "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:2",
+  "$id": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
+  "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
   "protocolVersion": "1.0",
   "title": "Race timeline",
   "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each a frame of four slots filled by trees of the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",

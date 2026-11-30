@@ -19,7 +19,7 @@ pub mod Round.TimelineFeed {
 
     pub def surfaceId(): String = "timeline"
 
-    pub def catalogId(): String = "urn:elm-motorsport-analysis:a2ui:catalog:timeline:2"
+    pub def catalogId(): String = "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1"
 
     /// How a time reads against the record and the car's own best when it was set.
     pub enum Rating with Eq {

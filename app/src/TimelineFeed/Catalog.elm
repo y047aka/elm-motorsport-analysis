@@ -34,7 +34,7 @@ import Motorsport.Sector as Sector exposing (BySector)
 
 catalogId : String
 catalogId =
-    "urn:elm-motorsport-analysis:a2ui:catalog:timeline:2"
+    "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1"
 
 
 {-| A rating as `LapTime.rating` and a segment's `rating` spell it.
