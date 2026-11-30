@@ -2,7 +2,7 @@ module Motorsport.Analysis.BattlesTest exposing (suite)
 
 import Expect
 import Internal.ChangePoints as ChangePoints
-import Motorsport.Analysis.Battles as Battles exposing (Battle)
+import Motorsport.Analysis.Battles as Battles exposing (Battle, Trend(..))
 import Motorsport.BestTimes as BestTimes
 import Motorsport.Class as Class exposing (Class)
 import Motorsport.Duration exposing (Duration)
@@ -73,6 +73,58 @@ suite =
                         |> List.map carNumbers
                         |> Expect.equal [ [ "7", "8" ] ]
             ]
+        , describe "which way a duel is going"
+            [ test "a gap that comes down at the line lap after lap is closing, by that much a lap" <|
+                \_ ->
+                    trendOver (\lapNumber -> 3000 - 200 * lapNumber) identity
+                        |> Expect.equal (Just (Closing 200))
+            , test "and one that goes up is opening" <|
+                \_ ->
+                    trendOver (\lapNumber -> 1000 + 150 * lapNumber) identity
+                        |> Expect.equal (Just (Opening 150))
+            , test "and one that stays where it is is holding" <|
+                \_ ->
+                    trendOver (always 800) identity
+                        |> Expect.equal (Just Holding)
+            , test "a lap through the pit lane or under a procedure says nothing of the fight" <|
+                \_ ->
+                    -- Lap 3 lost five seconds in the lane and lap 4 behind a full course yellow.
+                    trendOver
+                        (\lapNumber ->
+                            3000
+                                - 200
+                                * lapNumber
+                                + (if lapNumber == 3 || lapNumber == 4 then
+                                    5000
+
+                                   else
+                                    0
+                                  )
+                        )
+                        (\lap ->
+                            case lap.lap of
+                                3 ->
+                                    { lap | crossing = Lap.EntryAtEnd }
+
+                                4 ->
+                                    { lap | flag = Lap.FullCourseYellow }
+
+                                _ ->
+                                    lap
+                        )
+                        |> Expect.equal (Just (Closing 200))
+            , test "the laps outside the range are not read" <|
+                \_ ->
+                    -- Opening by 1.000 a lap until lap 4, holding from there.
+                    trendOverRange { first = 4, last = 8 }
+                        (\lapNumber -> 1000 * min lapNumber 4)
+                        identity
+                        |> Expect.equal (Just Holding)
+            , test "one lap has no direction" <|
+                \_ ->
+                    trendOverRange { first = 8, last = 8 } (always 800) identity
+                        |> Expect.equal Nothing
+            ]
         ]
 
 
@@ -80,6 +132,36 @@ carNumbers : Battle -> List String
 carNumbers =
     Battles.cars >> List.map (.metadata >> .carNumber)
 
+
+
+
+{-| Hypercar 2 behind Hypercar 1 at `gapAt` each lap's line, read over all eight laps, with `alter` applied to car 2's laps.
+-}
+trendOver : (Int -> Duration) -> (Lap -> Lap) -> Maybe Trend
+trendOver =
+    trendOverRange { first = 1, last = 8 }
+
+
+trendOverRange : { first : Int, last : Int } -> (Int -> Duration) -> (Lap -> Lap) -> Maybe Trend
+trendOverRange range gapAt alter =
+    let
+        carOf carNumber offsetAt =
+            { metadata = metadataOf carNumber (classOf "HYPERCAR")
+            , startPosition = 1
+            , laps = List.range 1 8 |> List.map (\lapNumber -> lapOf carNumber lapNumber (lapNumber * 100000 + offsetAt lapNumber))
+            }
+
+        snapshot =
+            Race.fromCars { timeLimit = Instant.fromDuration 10000000, index = noIndex }
+                [ carOf "1" (always 0)
+                , carOf "2" gapAt |> (\car -> { car | laps = List.map alter car.laps })
+                ]
+                |> Snapshot.at { elapsed = Instant.fromDuration 850000 }
+    in
+    Maybe.map2 (\ahead behind -> { ahead = ahead, behind = behind, gap = 0 })
+        (Snapshot.get "1" snapshot)
+        (Snapshot.get "2" snapshot)
+        |> Maybe.andThen (Battles.trend range (Snapshot.lapHistory snapshot))
 
 
 

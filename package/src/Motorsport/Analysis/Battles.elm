@@ -2,6 +2,7 @@ module Motorsport.Analysis.Battles exposing
     ( Battle, Duel
     , within
     , cars, tightest
+    , Trend(..), trend
     )
 
 {-| Where the field is fighting: the cars of a class running close enough behind a class-mate to be racing it rather than following it.
@@ -12,11 +13,17 @@ Only class-mates count: a car of another class close up the road is traffic, not
 @docs Battle, Duel
 @docs within
 @docs cars, tightest
+@docs Trend, trend
 
 -}
 
+import Dict
 import Motorsport.Class exposing (Class)
 import Motorsport.Duration exposing (Duration)
+import Motorsport.Instant as Instant
+import Motorsport.Lap as Lap
+import Motorsport.LapRange as LapRange exposing (LapRange)
+import Motorsport.Race.LapHistory as LapHistory exposing (LapHistory)
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 import Motorsport.Status as Status
 import NonEmpty exposing (NonEmpty(..))
@@ -130,3 +137,86 @@ tightest battle =
             battle.duels
     in
     List.foldl (\duel closest -> min duel.gap closest) first.gap rest
+
+
+
+-- TREND
+
+
+{-| Which way the gap of a duel has been going, by how much a lap.
+-}
+type Trend
+    = Closing Duration
+    | Opening Duration
+    | Holding
+
+
+{-| The gap of a duel as the two crossed the line, lap by lap over the range, and the straight line through it.
+
+A lap either car ran through the pit lane or under a procedure is no reading of the fight and is left out.
+`Nothing` where fewer than two laps are left: one gap has no direction.
+
+-}
+trend : LapRange -> LapHistory -> Duel -> Maybe Trend
+trend range history duel =
+    let
+        lapsOf car =
+            LapHistory.get car.metadata.carNumber history
+                |> LapRange.within range
+                |> List.filter Lap.atRacePace
+
+        aheadCrossed =
+            lapsOf duel.ahead
+                |> List.map (\lap -> ( lap.lap, lap.elapsed ))
+                |> Dict.fromList
+    in
+    lapsOf duel.behind
+        |> List.filterMap
+            (\lap ->
+                Dict.get lap.lap aheadCrossed
+                    |> Maybe.map (\crossed -> ( toFloat lap.lap, toFloat (Instant.since { from = crossed, to = lap.elapsed }) ))
+            )
+        |> slope
+        |> Maybe.map (round >> trendOf)
+
+
+trendOf : Duration -> Trend
+trendOf perLap =
+    if perLap < 0 then
+        Closing (negate perLap)
+
+    else if perLap > 0 then
+        Opening perLap
+
+    else
+        Holding
+
+
+{-| The least-squares slope of the points.
+-}
+slope : List ( Float, Float ) -> Maybe Float
+slope points =
+    let
+        n =
+            toFloat (List.length points)
+
+        sumX =
+            List.sum (List.map Tuple.first points)
+
+        sumY =
+            List.sum (List.map Tuple.second points)
+
+        sumXY =
+            List.sum (List.map (\( x, y ) -> x * y) points)
+
+        sumXX =
+            List.sum (List.map (\( x, _ ) -> x * x) points)
+
+        spread =
+            n * sumXX - sumX * sumX
+    in
+    if n < 2 || spread == 0 then
+        Nothing
+
+    else
+        Just ((n * sumXY - sumX * sumY) / spread)
