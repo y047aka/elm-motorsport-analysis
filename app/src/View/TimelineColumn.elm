@@ -146,8 +146,15 @@ node carsByNumber n =
         Catalog.Column children ->
             div [ Attributes.class "grid gap-y-1" ] (nodes children)
 
-        Catalog.Line children ->
-            span [] (nodes children)
+        Catalog.Line separator children ->
+            span []
+                (case separator of
+                    Just between ->
+                        List.intersperse (text between) (nodes children)
+
+                    Nothing ->
+                        nodes children
+                )
 
         Catalog.CarAvatar carNumber ->
             car carNumber

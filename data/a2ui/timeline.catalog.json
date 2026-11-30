@@ -59,9 +59,10 @@
     },
     "Line": {
       "type": "object",
-      "description": "Children run together as one line of text.",
+      "description": "Children run together as one line of text, with the separator, where there is one, between each two.",
       "properties": {
         "component": { "const": "Line" },
+        "separator": { "type": "string" },
         "children": { "$ref": "#/$defs/ChildIds" }
       },
       "required": ["component", "children"]

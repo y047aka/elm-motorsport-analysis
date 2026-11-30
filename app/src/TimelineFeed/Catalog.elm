@@ -75,7 +75,7 @@ type Node
     = Text String
     | Row (List Node)
     | Column (List Node)
-    | Line (List Node)
+    | Line (Maybe String) (List Node)
     | CarAvatar CarNumber
     | RaceControlAvatar (Maybe Flag)
     | CarLabel CarNumber
@@ -168,7 +168,8 @@ nodeOf s depth c =
             container Column
 
         "Line" ->
-            container Line
+            A2ui.optional Decode.string c "separator"
+                |> Result.andThen (\separator -> container (Line separator))
 
         "CarAvatar" ->
             Result.map CarAvatar (string c "carNumber")

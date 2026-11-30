@@ -33,7 +33,7 @@ pub mod Round.TimelineFeed {
         case Text(String)
         case Row(List[Node])
         case Column(List[Node])
-        case Line(List[Node])
+        case Line(Option[String], List[Node])
         case CarAvatar(String)
         case RaceControlAvatar(Option[Flag])
         case CarLabel(String)
@@ -132,7 +132,7 @@ pub mod Round.TimelineFeed {
     /// The segments are rated against the records as they stood when the lap was set, not as they stand at the app's clock: a post two hours old would otherwise be recoloured by a sector beaten since.
     def fastestLap(d: Detail): Node =
         let time = match d#lap#time {
-            case Some(t) => Node.Text(" · ") :: Node.LapTime(t, Rating.Fastest) :: Nil
+            case Some(t) => Node.LapTime(t, Rating.Fastest) :: Nil
             case None    => Nil
         };
         let segments = match d#miniSectors {
@@ -142,7 +142,7 @@ pub mod Round.TimelineFeed {
                 Node.Sectors(d#sectors |> List.map(match (sector, rated) -> (sectorName(sector), rate(rated))))
         };
         Node.Column(
-            Node.Line(Node.Text("Class Fastest Lap · ") :: Node.DriverName(d#driver) :: time) ::
+            Node.Line(Some(" · "), Node.Text("Class Fastest Lap") :: Node.DriverName(d#driver) :: time) ::
             segments :: Nil
         )
 
@@ -230,9 +230,10 @@ pub mod Round.TimelineFeed {
     def nodeComponents(id: String, node: Node): List[Component] =
         match node {
             case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil) :: Nil
-            case Node.Row(children)         => container(id, "Row", children)
-            case Node.Column(children)      => container(id, "Column", children)
-            case Node.Line(children)        => container(id, "Line", children)
+            case Node.Row(children)         => container(id, "Row", Nil, children)
+            case Node.Column(children)      => container(id, "Column", Nil, children)
+            case Node.Line(separator, children) =>
+                container(id, "Line", separator |> Option.map(s -> ("separator", JString(s))) |> Option.toList, children)
             case Node.CarAvatar(n)          => component(id, "CarAvatar", ("carNumber", JString(n)) :: Nil) :: Nil
             case Node.RaceControlAvatar(f)  =>
                 component(id, "RaceControlAvatar", match f {
@@ -249,9 +250,9 @@ pub mod Round.TimelineFeed {
                 component(id, "Handover", ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil) :: Nil
         }
 
-    def container(id: String, name: String, children: List[Node]): List[Component] =
+    def container(id: String, name: String, properties: List[(String, Json)], children: List[Node]): List[Component] =
         let childIds = children |> List.zipWithIndex |> List.map(match (i, _) -> "${id}.${i}");
-        component(id, name, ("children", A2ui.ids(childIds)) :: Nil) ::
+        component(id, name, List.append(properties, ("children", A2ui.ids(childIds)) :: Nil)) ::
         (List.zip(childIds, children) |> List.flatMap(match (childId, child) -> nodeComponents(childId, child)))
 
     def cellsJson(cells: List[(String, Option[(Duration, Rating)])]): Json =
