@@ -18,7 +18,6 @@ suite : Test
 suite =
     describe "TimelineFeed"
         [ backend
-        , spellings
         , handBuiltTests
         ]
 
@@ -69,15 +68,6 @@ backend =
                           )
                         ]
                     )
-
-
-spellings : Test
-spellings =
-    test "every flag the catalog spells, Flag.fromString reads back" <|
-        \_ ->
-            [ FullCourseYellow, SafetyCar, RedFlag, GreenFlag ]
-                |> List.map (Catalog.flagName >> Flag.fromString)
-                |> Expect.equal (List.map Just [ FullCourseYellow, SafetyCar, RedFlag, GreenFlag ])
 
 
 

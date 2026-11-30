@@ -5,15 +5,9 @@ pub mod Round.Render {
     use Util.Json.Extra
     use Motorsport.Index
     use Motorsport.Metadata
-    use Motorsport.MiniSector
     use Motorsport.Timeline
     use Motorsport.Wec
-    use Motorsport.Sector
     use Round.Laps.Placed
-    use Round.Timeline.Detail
-    use Round.Timeline.Detailed
-    use Round.Timeline.Rated
-    use Util.Duration.Duration
 
     /// The round's summary and the indices read off the same rows, written as
     /// one document.

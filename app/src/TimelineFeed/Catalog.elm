@@ -1,10 +1,10 @@
 module TimelineFeed.Catalog exposing
-    ( catalogId, flagName, ratingName
+    ( catalogId
     , Feed, Post, Node(..), Segments(..), Rating
     , fromSurface, countUpTo
     )
 
-{-| The reading of a surface written in the timeline column's A2UI catalog into a `Feed`, and the catalog's spellings the renderer needs.
+{-| The reading of a surface written in the timeline column's A2UI catalog into a `Feed`.
 
 The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their properties and what each means are its, and the backend's tests hold what `Round.TimelineFeed` writes to it.
 Nothing holds this reading to it but the lines of a backend file `TimelineFeedTest` reads, so a component or a property added there is read here by hand.
@@ -12,7 +12,7 @@ Nothing holds this reading to it but the lines of a backend file `TimelineFeedTe
 A component whose properties are not what the catalog says is refused, and so is a surface whose posts are out of the order of their `elapsed`, which the race clock reveals them by.
 A surface whose components nest deeper than `maxDepth` is refused too, which is what stops one whose components name each other in a ring.
 
-@docs catalogId, flagName, ratingName
+@docs catalogId
 @docs Feed, Post, Node, Segments, Rating
 @docs fromSurface, countUpTo
 
@@ -24,7 +24,7 @@ import Dict
 import Json.Decode as Decode exposing (Decoder)
 import Json.Decode.Extra exposing (optionalNullableField)
 import Motorsport.Duration exposing (Duration)
-import Motorsport.Flag as Flag exposing (Flag(..))
+import Motorsport.Flag as Flag exposing (Flag)
 import Motorsport.Instant as Instant exposing (Instant)
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector exposing (MiniSectors)
@@ -35,24 +35,6 @@ import Motorsport.Sector as Sector exposing (BySector)
 catalogId : String
 catalogId =
     "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1"
-
-
-{-| A flag as `RaceControlAvatar.flag` spells it: the spelling the Flix `Motorsport.Flag` writes, which `Flag.fromString` reads back.
--}
-flagName : Flag -> String
-flagName flag =
-    case flag of
-        FullCourseYellow ->
-            "fullCourseYellow"
-
-        SafetyCar ->
-            "safetyCar"
-
-        RedFlag ->
-            "redFlag"
-
-        GreenFlag ->
-            "greenFlag"
 
 
 {-| A rating as `LapTime.rating` and a segment's `rating` spell it.
