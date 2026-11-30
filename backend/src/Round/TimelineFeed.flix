@@ -3,7 +3,7 @@
 /// Which events are posted, what each is called and how each post is arranged are decided here; how a component looks is the app's.
 /// A car is named by its number and a driver by the name the feed spells, and the app looks up the one and formats the other.
 ///
-/// What may be written is `data/a2ui/timeline.catalog.json`'s, which `Round.TestTimelineCatalog` holds this to; the app's `TimelineFeed.Catalog` reads it, and refuses a surface whole for one component or property it does not read, so a change to the catalog lands on both sides and under a new `catalogId`.
+/// What may be written is `data/a2ui/timeline.catalog.json`'s, which `Round.TestTimelineCatalog` holds this to; the app's `TimelineFeed.Catalog` reads it, and refuses a surface whole for one component or property it does not read, so a change to the catalog lands on both sides.
 pub mod Round.TimelineFeed {
 
     use oj::OrderedJson.Json

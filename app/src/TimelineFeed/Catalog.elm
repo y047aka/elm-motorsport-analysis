@@ -35,7 +35,7 @@ catalogId =
     "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1"
 
 
-{-| A rating as `LapTime.rating` and a segment's `rating` spell it.
+{-| A rating as a segment's `rating` spells it.
 -}
 ratingName : PerformanceLevel -> String
 ratingName level =
