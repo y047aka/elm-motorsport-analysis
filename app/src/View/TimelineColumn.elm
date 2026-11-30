@@ -162,12 +162,7 @@ node n =
         Catalog.FastestLap { driver, time, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
                 [ span []
-                    (List.intersperse (text " · ")
-                        (text "Class Fastest Lap"
-                            :: driverName driver
-                            :: (time |> Maybe.map (\t -> [ fastestTime t ]) |> Maybe.withDefault [])
-                        )
-                    )
+                    (List.intersperse (text " · ") [ text "Class Fastest Lap", driverName driver, fastestTime time ])
                 , case segments of
                     Catalog.ByMiniSectors miniSectors ->
                         SegmentStrip.miniSectorsRated miniSectors

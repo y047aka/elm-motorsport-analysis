@@ -53,7 +53,7 @@ backend =
                           , ByCar "83"
                           , FastestLap
                                 { driver = "Philip HANSON"
-                                , time = Just 188310
+                                , time = 188310
                                 , segments =
                                     BySectors
                                         { s1 = Just { time = 40152, performance = Fastest }

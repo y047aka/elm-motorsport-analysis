@@ -33,7 +33,7 @@ pub mod Round.TimelineFeed {
         case Text(String)
         case RaceControlAvatar(Option[Flag])
         case Handover(String, String)
-        case FastestLap(String, Option[Duration], Segments)
+        case FastestLap(String, Duration, Segments)
     }
 
     /// A lap's cells, each named and, where it was timed, rated.
@@ -101,18 +101,13 @@ pub mod Round.TimelineFeed {
     def raceControl(flag: Option[Flag]): By =
         By.Frame(Node.RaceControlAvatar(flag), Node.Text("Field"), Node.Text("Race Control"))
 
-    /// A fastest lap is the class's, whether or not it is also the field's -- which is why the post says `Class Fastest Lap`.
     def body(f: Field, item: Detailed, onTheGrid: Bool): Node =
-        match item#event#eventType {
-            case EventType.Of(carNumber, CarEvent.DriverChange) if onTheGrid =>
+        match (item#event#eventType, item#detail) {
+            case (EventType.Of(carNumber, CarEvent.DriverChange), _) if onTheGrid =>
                 handover(f, carNumber, item#event#lap)
                     |> Option.getWithDefault(Node.Text(describe(item#event#eventType)))
-            case EventType.Of(_, CarEvent.FastestLap) =>
-                match item#detail {
-                    case Some(d) => fastestLap(d)
-                    case None    => Node.Text("Class Fastest Lap")
-                }
-            case other => Node.Text(describe(other))
+            case (EventType.Of(_, CarEvent.FastestLap), Some(d)) => fastestLap(d)
+            case (other, _) => Node.Text(describe(other))
         }
 
     /// The driver of the lap the change fell on, and of the car's next: the change is stamped on the last crossing the driver before made.
@@ -133,7 +128,10 @@ pub mod Round.TimelineFeed {
             case None =>
                 Segments.Sectors(d#sectors |> List.map(match (sector, rated) -> (sectorName(sector), rate(rated))))
         };
-        Node.FastestLap(d#driver, d#lap#time, segments)
+        match d#lap#time {
+            case Some(time) => Node.FastestLap(d#driver, time, segments)
+            case None       => bug!("a fastest lap with no time: `Round.Timeline.fastestLaps` counts only timed laps")
+        }
 
     /// `None` where there is no time to rate, which is a segment the lap has none of.
     def rate(rated: Rated): Option[(Duration, Rating)] =
@@ -232,11 +230,7 @@ pub mod Round.TimelineFeed {
             case Node.Handover(before, after) =>
                 component(id, "Handover", ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil)
             case Node.FastestLap(driver, time, segments) =>
-                let timed = match time {
-                    case Some(t) => ("time", ms(t)) :: Nil
-                    case None    => Nil
-                };
-                component(id, "FastestLap", ("driver", JString(driver)) :: timed ::: segmentsJson(segments))
+                component(id, "FastestLap", ("driver", JString(driver)) :: ("time", ms(time)) :: segmentsJson(segments))
         }
 
     def segmentsJson(segments: Segments): List[(String, Json)] =

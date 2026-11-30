@@ -79,7 +79,7 @@ type Node
     = Text String
     | RaceControlAvatar (Maybe Flag)
     | Handover { handedOver : String, tookOver : String }
-    | FastestLap { driver : String, time : Maybe Duration, segments : Segments }
+    | FastestLap { driver : String, time : Duration, segments : Segments }
 
 
 type alias Rating =
@@ -162,7 +162,7 @@ node c =
         "FastestLap" ->
             Result.map3 (\driver time segments_ -> FastestLap { driver = driver, time = time, segments = segments_ })
                 (string c "driver")
-                (A2ui.optional Decode.int c "time")
+                (int_ c "time")
                 (segments c)
 
         other ->

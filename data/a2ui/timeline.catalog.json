@@ -66,11 +66,11 @@
       "properties": {
         "component": { "const": "FastestLap" },
         "driver": { "type": "string", "description": "As the timing feed spells it; shortened by the renderer." },
-        "time": { "type": "integer", "minimum": 0, "description": "Milliseconds. Absent where the feed did not time the lap." },
+        "time": { "type": "integer", "minimum": 0, "description": "Milliseconds." },
         "grain": { "$ref": "#/$defs/Grain" },
         "cells": { "$ref": "#/$defs/Segments" }
       },
-      "required": ["component", "driver", "grain", "cells"]
+      "required": ["component", "driver", "time", "grain", "cells"]
     },
     "Handover": {
       "type": "object",
