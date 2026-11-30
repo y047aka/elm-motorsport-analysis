@@ -117,7 +117,7 @@ pub mod Round.TestTimelineFeed {
     def lineHolding(fragment: String, lines: List[String]): Bool =
         List.exists(l -> String.contains({substr = fragment}, l), lines)
 
-    /// The surface, its feed, and a line per event: five events, `Round.TestRender` counts the same five.
+    /// The surface, its feed, and a line per event: five events.
     @Test
     def theSurfaceComesFirstThenTheFeedThenAPostALine(): Unit \ {Assert, IO} =
         let lines = eventsOf(sampleRawLaps());

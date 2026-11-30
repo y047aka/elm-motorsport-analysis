@@ -13,8 +13,7 @@ Requests are answered on a pool of eight, and each opens a connection of its own
 
 `Server.Api` decides nothing about a round and renders none of one: `Server.Api.respond` reads alone (`\ {SqlRead, RawSql}`), runs in one transaction so it reads one state of the database, and makes the same calls `Cli.Export` makes, so what is served and what is written are the same bytes.
 An answer reads only what it is made of, rather than reading a round's laps to throw them away.
-The timeline's answer reads `Round.Index` too and walks every lap, then reads the round's laps besides, for who drove either side of each driver change; `Server.flix` computes the `ETag` off the rendered bytes, so even a request that comes back 304 pays for the walk.
-The summary's answer reads the timeline's rows as well, which is a scan of `timeline_events` and no walk.
+The timeline's answer reads `Round.Index` too and walks every lap, then reads the round's laps besides; `Server.flix` computes the `ETag` off the rendered bytes, so even a request that comes back 304 pays for the walk.
 
 A route that reads nothing is answered before connecting at all, under `Sqlitefx.DbTest.runWithRows`: the calendar is `data/wec/calendar.json` read at startup rather than a count of the rows, so a database that is down stops a round being opened and not the app being used.
 

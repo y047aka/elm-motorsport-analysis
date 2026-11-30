@@ -8,8 +8,8 @@ module A2ui exposing
 
 Nothing here is the sport's, and nothing here draws: which components exist and what they look like is a catalog's.
 
-What is read is what the backend's `Round.TimelineFeed` writes, and every property it writes is a literal.
-A data model, a `@path` binding, a template, an `@call` and `deleteSurface` are not read, and a surface that uses one is refused rather than read as if it did not: the messages that carry them fail in `A2ui.Decode`, and a binding or a template reads as the literal object it is, which no catalog property takes.
+A binding, a template and a function call are not read, and a surface that uses one is refused rather than read as if it did not: each reads as the literal object it is, which no catalog property takes.
+The messages this module has no `Message` for fail in `A2ui.Decode`.
 
 @docs Message, Component
 @docs Surface, surface
@@ -107,15 +107,11 @@ apply surfaceId message current =
 -- READING A COMPONENT
 
 
-{-| The component `id` names on the surface.
--}
 component : Surface -> String -> Result String Component
 component s id =
     Dict.get id s.components |> Result.fromMaybe ("no component " ++ id)
 
 
-{-| The component, if it is a `name`.
--}
 ofType : String -> Component -> Result String Component
 ofType name c =
     if c.component == name then

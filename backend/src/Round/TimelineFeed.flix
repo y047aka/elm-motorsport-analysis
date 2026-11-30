@@ -3,7 +3,7 @@
 /// Which events are posted, what each is called and how each post is arranged are decided here; how a component looks is the app's.
 /// A car is named by its number and a driver by the name the feed spells, and the app looks up the one and formats the other.
 ///
-/// What may be written is `data/a2ui/timeline.catalog.json`'s, which `Round.TestTimelineCatalog` holds this to; the app's `TimelineFeed.Catalog` reads it, and refuses a surface whole for one component or property it does not read, so a change to the catalog lands on both sides.
+/// What may be written is `data/a2ui/timeline.catalog.json`'s, which `Round.TestTimelineCatalog` holds this to; the app's `TimelineFeed.Catalog` reads it.
 pub mod Round.TimelineFeed {
 
     use oj::OrderedJson.Json
@@ -28,7 +28,7 @@ pub mod Round.TimelineFeed {
         case Standard
     }
 
-    /// The catalog's components, as this side builds them.
+    /// The components a post's slots hold, as this side builds them.
     pub enum Node with Eq {
         case Text(String)
         case RaceControlAvatar(Option[Flag])
@@ -55,7 +55,7 @@ pub mod Round.TimelineFeed {
         stamp    = String
     }
 
-    /// What a post reads off the round beside its event: the team each car on the grid runs for, and who drove each of a car's laps.
+    /// What a post reads off the round beside its event: which cars are on the grid, and who drove each of a car's laps.
     pub type alias Field = {
         teams   = Map[String, String],
         drivers = Map[(String, Int32), String]
