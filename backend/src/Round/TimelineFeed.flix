@@ -38,10 +38,16 @@ pub mod Round.TimelineFeed {
         case RaceControlAvatar(Option[Flag])
         case CarLabel(String)
         case LapTime(Duration, Rating)
-        case Sectors(List[(String, Option[(Duration, Rating)])])
-        case MiniSectors(List[(String, Option[(Duration, Rating)])])
+        case SegmentStrip(Segments)
         case DriverName(String)
         case Handover(String, String)
+        case FastestLap(String, Option[Duration], Segments)
+    }
+
+    /// A lap's cells, each named and, where it was timed, rated.
+    pub enum Segments with Eq {
+        case Sectors(List[(String, Option[(Duration, Rating)])])
+        case MiniSectors(List[(String, Option[(Duration, Rating)])])
     }
 
     /// Who posted: a car on the grid, which the app draws from its number alone, or anyone else, drawn from the avatar, the headline and the author given.
@@ -129,20 +135,13 @@ pub mod Round.TimelineFeed {
 
     /// The segments are rated against the records as they stood when the lap was set, not as they stand at the app's clock: a post two hours old would otherwise be recoloured by a sector beaten since.
     def fastestLap(d: Detail): Node =
-        let time = match d#lap#time {
-            case Some(t) => Node.LapTime(t, Rating.Fastest) :: Nil
-            case None    => Nil
-        };
         let segments = match d#miniSectors {
             case Some(minis) =>
-                Node.MiniSectors(minis |> List.map(match (id, rated) -> (Motorsport.MiniSector.csvName(id), rate(rated))))
+                Segments.MiniSectors(minis |> List.map(match (id, rated) -> (Motorsport.MiniSector.csvName(id), rate(rated))))
             case None =>
-                Node.Sectors(d#sectors |> List.map(match (sector, rated) -> (sectorName(sector), rate(rated))))
+                Segments.Sectors(d#sectors |> List.map(match (sector, rated) -> (sectorName(sector), rate(rated))))
         };
-        Node.Column(
-            Node.Line(Some(" · "), Node.Text("Class Fastest Lap") :: Node.DriverName(d#driver) :: time) ::
-            segments :: Nil
-        )
+        Node.FastestLap(d#driver, d#lap#time, segments)
 
     /// `None` where there is no time to rate, which is a segment the lap has none of.
     def rate(rated: Rated): Option[(Duration, Rating)] =
@@ -246,8 +245,13 @@ pub mod Round.TimelineFeed {
             case Node.CarLabel(n)           => component(id, "CarLabel", ("carNumber", JString(n)) :: Nil) :: Nil
             case Node.LapTime(t, r)         =>
                 component(id, "LapTime", ("time", ms(t)) :: ("rating", JString(ratingName(r))) :: Nil) :: Nil
-            case Node.Sectors(cells)        => segmentStrip(id, "sectors", cells)
-            case Node.MiniSectors(cells)    => segmentStrip(id, "miniSectors", cells)
+            case Node.SegmentStrip(segments) => component(id, "SegmentStrip", segmentsJson(segments)) :: Nil
+            case Node.FastestLap(driver, time, segments) =>
+                let timed = match time {
+                    case Some(t) => ("time", ms(t)) :: Nil
+                    case None    => Nil
+                };
+                component(id, "FastestLap", ("driver", JString(driver)) :: timed ::: segmentsJson(segments)) :: Nil
             case Node.DriverName(name)      => component(id, "DriverName", ("name", JString(name)) :: Nil) :: Nil
             case Node.Handover(before, after) =>
                 component(id, "Handover", ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil) :: Nil
@@ -258,8 +262,11 @@ pub mod Round.TimelineFeed {
         component(id, name, List.append(properties, ("children", A2ui.ids(childIds)) :: Nil)) ::
         (List.zip(childIds, children) |> List.flatMap(match (childId, child) -> nodeComponents(childId, child)))
 
-    def segmentStrip(id: String, grain: String, cells: List[(String, Option[(Duration, Rating)])]): List[Component] =
-        component(id, "SegmentStrip", ("grain", JString(grain)) :: ("cells", cellsJson(cells)) :: Nil) :: Nil
+    def segmentsJson(segments: Segments): List[(String, Json)] =
+        match segments {
+            case Segments.Sectors(cells)     => ("grain", JString("sectors")) :: ("cells", cellsJson(cells)) :: Nil
+            case Segments.MiniSectors(cells) => ("grain", JString("miniSectors")) :: ("cells", cellsJson(cells)) :: Nil
+        }
 
     def cellsJson(cells: List[(String, Option[(Duration, Rating)])]): Json =
         JArray(cells |> List.map(match (name, rated) ->

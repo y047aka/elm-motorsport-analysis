@@ -121,10 +121,22 @@
       "description": "A lap's segments, each coloured by how it rated when the lap was set: the mini-sectors where the feed timed them, or else the three sectors.",
       "properties": {
         "component": { "const": "SegmentStrip" },
-        "grain": { "type": "string", "enum": ["sectors", "miniSectors"], "description": "What the cells are: the three sectors, named S1, S2 and S3, a sector left out having no time to rate; or the mini-sectors, in track order, each named as the feed names it." },
+        "grain": { "$ref": "#/$defs/Grain" },
         "cells": { "$ref": "#/$defs/Segments" }
       },
       "required": ["component", "grain", "cells"]
+    },
+    "FastestLap": {
+      "type": "object",
+      "description": "A class's fastest lap: who drove it, its time, which is the record and so rated fastest, and its segments as a SegmentStrip holds them.",
+      "properties": {
+        "component": { "const": "FastestLap" },
+        "driver": { "type": "string", "description": "As the timing feed spells it; shortened by the renderer." },
+        "time": { "type": "integer", "minimum": 0, "description": "Milliseconds. Absent where the feed did not time the lap." },
+        "grain": { "$ref": "#/$defs/Grain" },
+        "cells": { "$ref": "#/$defs/Segments" }
+      },
+      "required": ["component", "driver", "grain", "cells"]
     },
     "DriverName": {
       "type": "object",
@@ -164,6 +176,11 @@
       "enum": ["fastest", "personalBest", "standard"],
       "description": "Against the record and the car's own best as they stood when the time was set."
     },
+    "Grain": {
+      "type": "string",
+      "enum": ["sectors", "miniSectors"],
+      "description": "What a lap's cells are: the three sectors, named S1, S2 and S3, a sector left out having no time to rate; or the mini-sectors, in track order, each named as the feed names it."
+    },
     "Segments": {
       "type": "array",
       "items": {
@@ -193,6 +210,7 @@
         { "$ref": "#/components/CarLabel" },
         { "$ref": "#/components/LapTime" },
         { "$ref": "#/components/SegmentStrip" },
+        { "$ref": "#/components/FastestLap" },
         { "$ref": "#/components/DriverName" },
         { "$ref": "#/components/Handover" }
       ]

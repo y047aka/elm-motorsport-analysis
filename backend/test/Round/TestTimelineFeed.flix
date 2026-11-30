@@ -145,8 +145,7 @@ pub mod Round.TestTimelineFeed {
     @Test
     def theFastestLapIsTheDriverTheTimeAndTheSegmentsRated(): Unit \ {Assert, IO} =
         let lines = eventsOf(sampleRawLaps());
-        Assert.assertTrue(lineHolding("\"component\": \"DriverName\", \"name\": \"Robin FRIJNS\"", lines));
-        Assert.assertTrue(lineHolding("\"component\": \"LapTime\", \"time\": 92245, \"rating\": \"fastest\"", lines));
+        Assert.assertTrue(lineHolding("\"component\": \"FastestLap\", \"driver\": \"Robin FRIJNS\", \"time\": 92245, \"grain\": \"sectors\"", lines));
         Assert.assertTrue(lineHolding("{ \"name\": \"S1\", \"time\": 22500, \"rating\": \"fastest\" }", lines))
 
     /// A round with no laps has no cars in it, and the race still started.

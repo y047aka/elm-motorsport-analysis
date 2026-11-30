@@ -88,6 +88,7 @@ type Node
     | SegmentStrip Segments
     | DriverName String
     | Handover { handedOver : String, tookOver : String }
+    | FastestLap { driver : String, time : Maybe Duration, segments : Segments }
 
 
 type alias Rating =
@@ -204,7 +205,13 @@ nodeOf s depth c =
                 (A2ui.required ratingDecoder c "rating")
 
         "SegmentStrip" ->
-            segmentStrip c
+            Result.map SegmentStrip (segments c)
+
+        "FastestLap" ->
+            Result.map3 (\driver time segments_ -> FastestLap { driver = driver, time = time, segments = segments_ })
+                (string c "driver")
+                (A2ui.optional Decode.int c "time")
+                (segments c)
 
         "DriverName" ->
             Result.map DriverName (string c "name")
@@ -218,8 +225,8 @@ nodeOf s depth c =
             Err (c.id ++ " is a " ++ other ++ ", which the catalog has no component for")
 
 
-segmentStrip : Component -> Result String Node
-segmentStrip c =
+segments : Component -> Result String Segments
+segments c =
     Result.map2 (|>)
         (A2ui.required (Decode.list cellDecoder) c "cells")
         (string c "grain"
@@ -227,10 +234,10 @@ segmentStrip c =
                 (\grain ->
                     case grain of
                         "sectors" ->
-                            Ok (bySector >> BySectors >> SegmentStrip)
+                            Ok (bySector >> BySectors)
 
                         "miniSectors" ->
-                            Ok (ByMiniSectors >> SegmentStrip)
+                            Ok ByMiniSectors
 
                         _ ->
                             Err (c.id ++ ".grain is " ++ grain ++ ", which is neither sectors nor miniSectors")

@@ -198,6 +198,18 @@ node carsByNumber n =
         Catalog.DriverName name ->
             text (Maybe.withDefault name (Maybe.map Driver.initialsAndSurname (driverNamed name)))
 
+        Catalog.FastestLap { driver, time, segments } ->
+            node carsByNumber
+                (Catalog.Column
+                    [ Catalog.Line (Just " · ")
+                        (Catalog.Text "Class Fastest Lap"
+                            :: Catalog.DriverName driver
+                            :: (time |> Maybe.map (\t -> [ Catalog.LapTime { time = t, rating = Performance.Fastest } ]) |> Maybe.withDefault [])
+                        )
+                    , Catalog.SegmentStrip segments
+                    ]
+                )
+
         Catalog.Handover { handedOver, tookOver } ->
             text
                 (Maybe.map2 Driver.handover (driverNamed handedOver) (driverNamed tookOver)

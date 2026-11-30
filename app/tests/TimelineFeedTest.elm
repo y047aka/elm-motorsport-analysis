@@ -33,7 +33,7 @@ cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p39"] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "avatar": "p1.avatar", "headline": "p1.headline", "author": "p1.author", "body": "p1.body" }, { "id": "p1.avatar", "component": "RaceControlAvatar", "flag": "safetyCar" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.author", "component": "Text", "text": "Race Control" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "carNumber": "83", "body": "p2.body" }, { "id": "p2.body", "component": "Column", "children": ["p2.body.0", "p2.body.1"] }, { "id": "p2.body.0", "component": "Line", "separator": " · ", "children": ["p2.body.0.0", "p2.body.0.1", "p2.body.0.2"] }, { "id": "p2.body.0.0", "component": "Text", "text": "Class Fastest Lap" }, { "id": "p2.body.0.1", "component": "DriverName", "name": "Philip HANSON" }, { "id": "p2.body.0.2", "component": "LapTime", "time": 188310, "rating": "fastest" }, { "id": "p2.body.1", "component": "SegmentStrip", "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "carNumber": "83", "body": "p2.body" }, { "id": "p2.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p39", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "carNumber": "87", "body": "p39.body" }, { "id": "p39.body", "component": "Handover", "handedOver": "Clemens SCHMID", "tookOver": "Petru UMBRARESCU" }] } }"""
     ]
         |> String.join "\n"
@@ -51,16 +51,16 @@ backend =
                         [ ( ( "p1", 199104, "3:19" ), ByFrame { avatar = RaceControlAvatar (Just SafetyCar), headline = Text "Field", author = Text "Race Control" }, Text "Safety Car" )
                         , ( ( "p2", 387414, "6:27 · Lap 2" )
                           , ByCar "83"
-                          , Column
-                                [ Line (Just " · ") [ Text "Class Fastest Lap", DriverName "Philip HANSON", LapTime { time = 188310, rating = Fastest } ]
-                                , SegmentStrip
-                                    (BySectors
+                          , FastestLap
+                                { driver = "Philip HANSON"
+                                , time = Just 188310
+                                , segments =
+                                    BySectors
                                         { s1 = Just { time = 40152, performance = Fastest }
                                         , s2 = Just { time = 72811, performance = Fastest }
                                         , s3 = Just { time = 75347, performance = Standard }
                                         }
-                                    )
-                                ]
+                                }
                           )
                         , ( ( "p39", 796461, "13:16 · Lap 4" )
                           , ByCar "87"
