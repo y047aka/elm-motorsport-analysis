@@ -4,7 +4,7 @@
   "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
   "protocolVersion": "1.0",
   "title": "Race timeline",
-  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each a frame of four slots filled by trees of the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class. A new kind of post that only arranges these components and text is a new tree of them, and changes nothing here; one that needs a layout or an emphasis of its own is one new component for that kind, whose properties are its data and never its look. Text, Row, Column and Line are kept for the first kind, whether or not a post uses them now.",
+  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, a car's drawn from its number, anyone else's a frame of four slots filled by trees of the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class. A new kind of post that only arranges these components and text is a new tree of them, and changes nothing here; one that needs a layout or an emphasis of its own is one new component for that kind, whose properties are its data and never its look. Text, Row, Column and Line are kept for the first kind, whether or not a post uses them now.",
   "components": {
     "Feed": {
       "type": "object",
@@ -13,7 +13,7 @@
         "component": { "const": "Feed" },
         "empty": { "type": "string" },
         "end": { "type": "string" },
-        "children": { "$ref": "#/$defs/ChildIds", "description": "The Post components, oldest first." }
+        "children": { "$ref": "#/$defs/ChildIds", "description": "The Post and CarPost components, oldest first." }
       },
       "required": ["component", "empty", "end", "children"]
     },
@@ -30,6 +30,18 @@
         "body": { "$ref": "common_types.json#/$defs/Child" }
       },
       "required": ["component", "elapsed", "stamp", "avatar", "headline", "author", "body"]
+    },
+    "CarPost": {
+      "type": "object",
+      "description": "A Post by a car on the grid: its avatar, its CarLabel and its team are all read off the field by the car's number, so they are not sent. Its id is unchanged however far the race clock runs.",
+      "properties": {
+        "component": { "const": "CarPost" },
+        "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
+        "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
+        "carNumber": { "type": "string" },
+        "body": { "$ref": "common_types.json#/$defs/Child" }
+      },
+      "required": ["component", "elapsed", "stamp", "carNumber", "body"]
     },
     "Text": {
       "type": "object",
@@ -171,6 +183,7 @@
       "oneOf": [
         { "$ref": "#/components/Feed" },
         { "$ref": "#/components/Post" },
+        { "$ref": "#/components/CarPost" },
         { "$ref": "#/components/Text" },
         { "$ref": "#/components/Row" },
         { "$ref": "#/components/Column" },

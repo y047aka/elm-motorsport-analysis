@@ -115,11 +115,26 @@ posts earlier model cars feed occurred bucket =
 
 post : Dict String Car -> Int -> Catalog.Post -> Feed.Post msg
 post carsByNumber bucket p =
+    let
+        frame =
+            case p.by of
+                Catalog.ByCar carNumber ->
+                    { avatar = node carsByNumber (Catalog.CarAvatar carNumber)
+                    , headline = node carsByNumber (Catalog.CarLabel carNumber)
+                    , author = text (Dict.get carNumber carsByNumber |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "")
+                    }
+
+                Catalog.ByFrame slots ->
+                    { avatar = node carsByNumber slots.avatar
+                    , headline = node carsByNumber slots.headline
+                    , author = node carsByNumber slots.author
+                    }
+    in
     { key = p.key
-    , avatar = node carsByNumber p.avatar
-    , headline = node carsByNumber p.headline
+    , avatar = frame.avatar
+    , headline = frame.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
-    , author = node carsByNumber p.author
+    , author = frame.author
     , body = node carsByNumber p.body
     , stamp = p.stamp
     }

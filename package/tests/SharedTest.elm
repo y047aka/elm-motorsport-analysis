@@ -116,7 +116,7 @@ timelineJsonl =
     """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }
 { "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p0", "p1"] }] } }
 { "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p0", "component": "Post", "elapsed": 0, "stamp": "0", "avatar": "p0.avatar", "headline": "p0.headline", "author": "p0.author", "body": "p0.body" }, { "id": "p0.avatar", "component": "RaceControlAvatar" }, { "id": "p0.headline", "component": "Text", "text": "Field" }, { "id": "p0.author", "component": "Text", "text": "Race Control" }, { "id": "p0.body", "component": "Text", "text": "Race Start" }] } }
-{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 113000, "stamp": "1:53 · Lap 1", "avatar": "p1.avatar", "headline": "p1.headline", "author": "p1.author", "body": "p1.body" }, { "id": "p1.avatar", "component": "CarAvatar", "carNumber": "7" }, { "id": "p1.headline", "component": "Text", "text": "#7" }, { "id": "p1.author", "component": "Text", "text": "Toyota Gazoo Racing" }, { "id": "p1.body", "component": "Text", "text": "Retired" }] } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "CarPost", "elapsed": 113000, "stamp": "1:53 · Lap 1", "carNumber": "7", "body": "p1.body" }, { "id": "p1.body", "component": "Text", "text": "Retired" }] } }
 """
 
 

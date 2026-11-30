@@ -9,7 +9,7 @@ pub mod Round.TestTimelineFeed {
     use Motorsport.Wec.RawLap
     use Round.Drivers
     use Round.TimelineFeed
-    use Round.TimelineFeed.Node
+    use Round.TimelineFeed.{By, Node}
     use Round.Index
     use Round.Laps
     use Round.Render
@@ -49,17 +49,16 @@ pub mod Round.TestTimelineFeed {
     @Test
     def raceControlWearsTheFlagItShows(): Unit \ Assert =
         let posts = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil);
-        Assert.assertTrue(List.map(p -> p#avatar, posts) == Node.RaceControlAvatar(None) :: Node.RaceControlAvatar(Some(Flag.SafetyCar)) :: Nil);
-        Assert.assertTrue(List.map(p -> p#headline, posts) == Node.Text("Field") :: Node.Text("Field") :: Nil);
-        Assert.assertTrue(List.map(p -> p#author, posts) == Node.Text("Race Control") :: Node.Text("Race Control") :: Nil)
+        Assert.assertTrue(List.map(p -> p#by, posts) ==
+            By.Frame(Node.RaceControlAvatar(None), Node.Text("Field"), Node.Text("Race Control")) ::
+            By.Frame(Node.RaceControlAvatar(Some(Flag.SafetyCar)), Node.Text("Field"), Node.Text("Race Control")) :: Nil)
 
     /// A car the grid has no row for is posted by race control, as the app would have drawn it with nothing to look it up by.
     @Test
     def aCarOffTheGridIsPostedByRaceControl(): Unit \ Assert =
         match TimelineFeed.posts(noField(), at(0, EventType.Of("99", CarEvent.Retired), Some(3)) :: Nil) {
             case p :: Nil =>
-                Assert.assertTrue(p#avatar == Node.RaceControlAvatar(None));
-                Assert.assertTrue(p#author == Node.Text("Race Control"));
+                Assert.assertTrue(p#by == By.Frame(Node.RaceControlAvatar(None), Node.Text("Field"), Node.Text("Race Control")));
                 Assert.assertTrue(p#body == Node.Text("Retired"))
             case _ => Assert.assertTrue(false)
         }
@@ -130,11 +129,11 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(lineHolding("\"id\": \"root\", \"component\": \"Feed\"", lines))
 
     @Test
-    def aCarOnTheGridIsPostedByItsTeamAndNamedByItsNumber(): Unit \ {Assert, IO} =
+    def aCarOnTheGridIsPostedByItsNumberAlone(): Unit \ {Assert, IO} =
         let lines = eventsOf(sampleRawLaps());
-        Assert.assertTrue(lineHolding("\"component\": \"Text\", \"text\": \"Hertz Team JOTA\"", lines));
-        Assert.assertTrue(lineHolding("\"component\": \"CarAvatar\", \"carNumber\": \"12\"", lines));
-        Assert.assertTrue(lineHolding("\"component\": \"CarLabel\", \"carNumber\": \"12\"", lines))
+        Assert.assertTrue(lineHolding("\"component\": \"CarPost\", \"elapsed\"", lines));
+        Assert.assertTrue(lineHolding("\"carNumber\": \"12\", \"body\"", lines));
+        Assert.assertTrue(not lineHolding("Hertz Team JOTA", lines))
 
     /// The two names travel as the feed spells them: how a name is shortened is the app's.
     @Test

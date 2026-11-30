@@ -44,11 +44,15 @@ pub mod Round.TimelineFeed {
         case Handover(String, String)
     }
 
+    /// Who posted: a car on the grid, which the app draws from its number alone, or anyone else, drawn from the avatar, the headline and the author given.
+    pub enum By with Eq {
+        case Car(String)
+        case Frame(Node, Node, Node)
+    }
+
     pub type alias Post = {
         elapsed  = Duration,
-        avatar   = Node,
-        headline = Node,
-        author   = Node,
+        by       = By,
         body     = Node,
         stamp    = String
     }
@@ -74,13 +78,10 @@ pub mod Round.TimelineFeed {
 
     def post(f: Field, item: Detailed): Post =
         let event = item#event;
-        let team = carOf(event#eventType) |> Option.flatMap(n -> Map.get(n, f#teams));
-        let onTheGrid = Option.nonEmpty(team);
+        let onTheGrid = carOf(event#eventType) |> Option.flatMap(n -> Map.get(n, f#teams)) |> Option.nonEmpty;
         {
             elapsed  = event#elapsed,
-            avatar   = avatar(event#eventType, onTheGrid),
-            headline = headline(event#eventType, onTheGrid),
-            author   = Node.Text(Option.getWithDefault("Race Control", team)),
+            by       = by(event#eventType, onTheGrid),
             body     = body(f, item, onTheGrid),
             stamp    = stamp(event#elapsed, event#lap)
         }
@@ -92,18 +93,15 @@ pub mod Round.TimelineFeed {
             case _                          => None
         }
 
-    def avatar(eventType: EventType, onTheGrid: Bool): Node =
+    def by(eventType: EventType, onTheGrid: Bool): By =
         match (eventType, onTheGrid) {
-            case (EventType.Of(carNumber, _), true) => Node.CarAvatar(carNumber)
-            case (EventType.Flag(flag), _)          => Node.RaceControlAvatar(Some(flag))
-            case _                                  => Node.RaceControlAvatar(None)
+            case (EventType.Of(carNumber, _), true) => By.Car(carNumber)
+            case (EventType.Flag(flag), _)          => raceControl(Some(flag))
+            case _                                  => raceControl(None)
         }
 
-    def headline(eventType: EventType, onTheGrid: Bool): Node =
-        match (eventType, onTheGrid) {
-            case (EventType.Of(carNumber, _), true) => Node.CarLabel(carNumber)
-            case _                                  => Node.Text("Field")
-        }
+    def raceControl(flag: Option[Flag]): By =
+        By.Frame(Node.RaceControlAvatar(flag), Node.Text("Field"), Node.Text("Race Control"))
 
     /// A fastest lap is the class's, whether or not it is also the field's -- which is why the post says `Class Fastest Lap`.
     def body(f: Field, item: Detailed, onTheGrid: Bool): Node =
@@ -215,17 +213,22 @@ pub mod Round.TimelineFeed {
             ("children", A2ui.ids(postIds)) :: Nil)
 
     def postComponents(id: String, p: Post): List[Component] =
-        component(id, "Post",
-            ("elapsed", ms(p#elapsed)) ::
-            ("stamp", JString(p#stamp)) ::
-            ("avatar", JString("${id}.avatar")) ::
-            ("headline", JString("${id}.headline")) ::
-            ("author", JString("${id}.author")) ::
-            ("body", JString("${id}.body")) :: Nil) ::
-        nodeComponents("${id}.avatar", p#avatar) :::
-        nodeComponents("${id}.headline", p#headline) :::
-        nodeComponents("${id}.author", p#author) :::
-        nodeComponents("${id}.body", p#body)
+        let moment = ("elapsed", ms(p#elapsed)) :: ("stamp", JString(p#stamp)) :: Nil;
+        let body = ("body", JString("${id}.body")) :: Nil;
+        match p#by {
+            case By.Car(carNumber) =>
+                component(id, "CarPost", List.append(moment, ("carNumber", JString(carNumber)) :: body)) ::
+                nodeComponents("${id}.body", p#body)
+            case By.Frame(avatar, headline, author) =>
+                component(id, "Post", moment ::: (
+                    ("avatar", JString("${id}.avatar")) ::
+                    ("headline", JString("${id}.headline")) ::
+                    ("author", JString("${id}.author")) :: body)) ::
+                nodeComponents("${id}.avatar", avatar) :::
+                nodeComponents("${id}.headline", headline) :::
+                nodeComponents("${id}.author", author) :::
+                nodeComponents("${id}.body", p#body)
+        }
 
     def nodeComponents(id: String, node: Node): List[Component] =
         match node {

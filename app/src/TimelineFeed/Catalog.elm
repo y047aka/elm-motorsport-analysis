@@ -1,6 +1,6 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, Node(..), Segments(..), Rating
+    , Feed, Post, By(..), Node(..), Segments(..), Rating
     , fromSurface
     )
 
@@ -13,7 +13,7 @@ A component whose properties are not what the catalog says is refused.
 A surface whose components nest deeper than `maxDepth` is refused too, which is what stops one whose components name each other in a ring.
 
 @docs catalogId
-@docs Feed, Post, Node, Segments, Rating
+@docs Feed, Post, By, Node, Segments, Rating
 @docs fromSurface
 
 -}
@@ -63,12 +63,17 @@ type alias Feed =
 type alias Post =
     { key : String
     , elapsed : Duration
-    , avatar : Node
-    , headline : Node
-    , author : Node
+    , by : By
     , body : Node
     , stamp : String
     }
+
+
+{-| A `CarPost`'s car, or a `Post`'s three slots.
+-}
+type By
+    = ByCar CarNumber
+    | ByFrame { avatar : Node, headline : Node, author : Node }
 
 
 type Node
@@ -120,7 +125,7 @@ feed s c =
         (string c "empty")
         (string c "end")
         (A2ui.children c "children"
-            |> Result.andThen (List.map (\id -> A2ui.component s id |> Result.andThen (A2ui.ofType "Post") |> Result.andThen (post s)) >> combine)
+            |> Result.andThen (List.map (A2ui.component s >> Result.andThen (post s)) >> combine)
             |> Result.map Array.fromList
         )
 
@@ -130,14 +135,26 @@ post s c =
     let
         slot name =
             string c name |> Result.andThen (node s maxDepth)
+
+        by =
+            case c.component of
+                "CarPost" ->
+                    Result.map ByCar (string c "carNumber")
+
+                "Post" ->
+                    Result.map3 (\avatar headline author -> ByFrame { avatar = avatar, headline = headline, author = author })
+                        (slot "avatar")
+                        (slot "headline")
+                        (slot "author")
+
+                other ->
+                    Err (c.id ++ " is a " ++ other ++ ", not a Post or a CarPost")
     in
-    Ok (Post c.id)
-        |> andMap (int_ c "elapsed")
-        |> andMap (slot "avatar")
-        |> andMap (slot "headline")
-        |> andMap (slot "author")
-        |> andMap (slot "body")
-        |> andMap (string c "stamp")
+    Result.map4 (Post c.id)
+        (int_ c "elapsed")
+        by
+        (slot "body")
+        (string c "stamp")
 
 
 node : Surface -> Int -> String -> Result String Node
