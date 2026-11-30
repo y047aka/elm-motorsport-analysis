@@ -92,8 +92,6 @@ head config battles =
         ]
 
 
-{-| The gaps a reader can call a battle, the one a round opens with in the middle.
--}
 thresholds : List Duration
 thresholds =
     [ 500, 1000, 2000 ]

@@ -128,7 +128,7 @@ cars battle =
     first.ahead :: List.map .behind (first :: rest)
 
 
-{-| The smallest gap in the battle, which is what the battles are ordered by.
+{-| The smallest gap in the battle.
 -}
 tightest : Battle -> Duration
 tightest battle =
@@ -215,8 +215,6 @@ trendOf perLap =
         Holding
 
 
-{-| The least-squares slope of the points.
--}
 slope : List ( Float, Float ) -> Maybe Float
 slope points =
     let

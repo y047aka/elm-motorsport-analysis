@@ -584,7 +584,7 @@ classColumn several standing held trace snapshot pitCycle class_ =
 
 {-| The battles across the classes, whose rows pick a car as a class's column's do.
 
-Lazy on the strip's order rather than on the keys `columnStrip` resolves: those are a new list on every render, and the order is the same one until a column is opened, closed or let go of, so a carry's every pointer move leaves this column as it was drawn.
+`Html.Lazy` compares what it is handed by reference, the function included, so it is handed this function unapplied and the strip's order rather than the keys `columnStrip` resolves: both of those are new on every render, and the order stays the same one through a carry's pointer moves.
 
 -}
 battleColumn : Bool -> Bool -> Duration -> List Columns.StripKey -> Snapshot -> Html Msg
