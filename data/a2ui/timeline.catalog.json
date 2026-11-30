@@ -4,7 +4,7 @@
   "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
   "protocolVersion": "1.0",
   "title": "Race timeline",
-  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each a frame of four slots filled by trees of the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
+  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each a frame of four slots filled by trees of the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class. A new kind of post that only arranges these components and text is a new tree of them, and changes nothing here; one that needs a layout or an emphasis of its own is one new component for that kind, whose properties are its data and never its look. Text, Row, Column and Line are kept for the first kind, whether or not a post uses them now.",
   "components": {
     "Feed": {
       "type": "object",
