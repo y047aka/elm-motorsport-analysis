@@ -119,7 +119,7 @@ row : Post msg -> Html msg
 row post_ =
     div
         [ Attributes.class "grid border-t border-border/70 first:border-t-0"
-        , Attributes.attribute "data-event-row" ""
+        , Attributes.attribute "data-timeline-row" ""
         ]
         [ div [ Attributes.class "grid grid-cols-[auto_1fr] gap-x-2.5 py-2" ]
             [ post_.avatar

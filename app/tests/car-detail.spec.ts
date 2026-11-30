@@ -718,7 +718,7 @@ test.describe('Class columns', () => {
       page.getByRole('button', { name: 'Scroll to the timeline column' }),
     ).toBeVisible();
     // The race has run 180 laps by now, and the feed holds its events.
-    await expect(page.locator('[data-timeline-column] [data-event-row]').first()).not.toBeEmpty();
+    await expect(page.locator('[data-timeline-column] [data-timeline-row]').first()).not.toBeEmpty();
     // The head carries the race clock the feed is cut at.
     await expect(page.locator('[data-timeline-column]').first()).toContainText('Race Timeline');
     // It is the strip's last column, so it scrolls into view like any other.
