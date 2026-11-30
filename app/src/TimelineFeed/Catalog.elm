@@ -203,15 +203,22 @@ nodeOf s depth c =
 
 segmentStrip : Component -> Result String Node
 segmentStrip c =
-    case ( Dict.get "miniSectors" c.properties, Dict.get "sectors" c.properties ) of
-        ( Just _, Nothing ) ->
-            A2ui.required (Decode.list cellDecoder) c "miniSectors" |> Result.map (ByMiniSectors >> SegmentStrip)
+    Result.map2 (|>)
+        (A2ui.required (Decode.list cellDecoder) c "cells")
+        (string c "grain"
+            |> Result.andThen
+                (\grain ->
+                    case grain of
+                        "sectors" ->
+                            Ok (bySector >> BySectors >> SegmentStrip)
 
-        ( Nothing, Just _ ) ->
-            A2ui.required (Decode.list cellDecoder) c "sectors" |> Result.map (bySector >> BySectors >> SegmentStrip)
+                        "miniSectors" ->
+                            Ok (ByMiniSectors >> SegmentStrip)
 
-        _ ->
-            Err (c.id ++ " holds neither miniSectors nor sectors, or both")
+                        _ ->
+                            Err (c.id ++ ".grain is " ++ grain ++ ", which is neither sectors nor miniSectors")
+                )
+        )
 
 
 cellDecoder : Decoder { name : String, value : Rating }

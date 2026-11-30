@@ -243,8 +243,8 @@ pub mod Round.TimelineFeed {
             case Node.CarLabel(n)           => component(id, "CarLabel", ("carNumber", JString(n)) :: Nil) :: Nil
             case Node.LapTime(t, r)         =>
                 component(id, "LapTime", ("time", ms(t)) :: ("rating", JString(ratingName(r))) :: Nil) :: Nil
-            case Node.Sectors(cells)        => component(id, "SegmentStrip", ("sectors", cellsJson(cells)) :: Nil) :: Nil
-            case Node.MiniSectors(cells)    => component(id, "SegmentStrip", ("miniSectors", cellsJson(cells)) :: Nil) :: Nil
+            case Node.Sectors(cells)        => segmentStrip(id, "sectors", cells)
+            case Node.MiniSectors(cells)    => segmentStrip(id, "miniSectors", cells)
             case Node.DriverName(name)      => component(id, "DriverName", ("name", JString(name)) :: Nil) :: Nil
             case Node.Handover(before, after) =>
                 component(id, "Handover", ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil) :: Nil
@@ -254,6 +254,9 @@ pub mod Round.TimelineFeed {
         let childIds = children |> List.zipWithIndex |> List.map(match (i, _) -> "${id}.${i}");
         component(id, name, List.append(properties, ("children", A2ui.ids(childIds)) :: Nil)) ::
         (List.zip(childIds, children) |> List.flatMap(match (childId, child) -> nodeComponents(childId, child)))
+
+    def segmentStrip(id: String, grain: String, cells: List[(String, Option[(Duration, Rating)])]): List[Component] =
+        component(id, "SegmentStrip", ("grain", JString(grain)) :: ("cells", cellsJson(cells)) :: Nil) :: Nil
 
     def cellsJson(cells: List[(String, Option[(Duration, Rating)])]): Json =
         JArray(cells |> List.map(match (name, rated) ->

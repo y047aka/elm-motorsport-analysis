@@ -109,14 +109,10 @@
       "description": "A lap's segments, each coloured by how it rated when the lap was set: the mini-sectors where the feed timed them, or else the three sectors.",
       "properties": {
         "component": { "const": "SegmentStrip" },
-        "miniSectors": { "$ref": "#/$defs/Segments", "description": "In track order, each named as the feed names it." },
-        "sectors": { "$ref": "#/$defs/Segments", "description": "Named S1, S2 and S3; a sector left out has no time to rate." }
+        "grain": { "type": "string", "enum": ["sectors", "miniSectors"], "description": "What the cells are: the three sectors, named S1, S2 and S3, a sector left out having no time to rate; or the mini-sectors, in track order, each named as the feed names it." },
+        "cells": { "$ref": "#/$defs/Segments" }
       },
-      "required": ["component"],
-      "oneOf": [
-        { "required": ["miniSectors"] },
-        { "required": ["sectors"] }
-      ]
+      "required": ["component", "grain", "cells"]
     },
     "DriverName": {
       "type": "object",
