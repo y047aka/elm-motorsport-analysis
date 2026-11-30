@@ -84,11 +84,11 @@
       },
       "required": ["component"]
     },
-    "ClassMark": {
+    "CarLabel": {
       "type": "object",
-      "description": "The mark of the class a car runs in, read off the field.",
+      "description": "A car's number, and beside it the mark of the class it runs in, read off the field.",
       "properties": {
-        "component": { "const": "ClassMark" },
+        "component": { "const": "CarLabel" },
         "carNumber": { "type": "string" }
       },
       "required": ["component", "carNumber"]
@@ -180,7 +180,7 @@
         { "$ref": "#/components/Line" },
         { "$ref": "#/components/CarAvatar" },
         { "$ref": "#/components/RaceControlAvatar" },
-        { "$ref": "#/components/ClassMark" },
+        { "$ref": "#/components/CarLabel" },
         { "$ref": "#/components/LapTime" },
         { "$ref": "#/components/SegmentStrip" },
         { "$ref": "#/components/DriverName" },

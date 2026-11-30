@@ -157,10 +157,11 @@ node carsByNumber n =
         Catalog.RaceControlAvatar flag ->
             raceControl flag
 
-        Catalog.ClassMark carNumber ->
-            car carNumber
-                |> Maybe.map (.metadata >> .class >> ClassMark.name)
-                |> Maybe.withDefault (text "")
+        Catalog.CarLabel carNumber ->
+            div [ Attributes.class "flex items-center gap-x-1.5" ]
+                (text ("#" ++ carNumber)
+                    :: (car carNumber |> Maybe.map (.metadata >> .class >> ClassMark.name >> List.singleton) |> Maybe.withDefault [])
+                )
 
         Catalog.LapTime { time, rating } ->
             span [ Attributes.style "color" (Performance.textColorOf rating) ]

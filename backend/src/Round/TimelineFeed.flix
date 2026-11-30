@@ -36,7 +36,7 @@ pub mod Round.TimelineFeed {
         case Line(List[Node])
         case CarAvatar(String)
         case RaceControlAvatar(Option[Flag])
-        case ClassMark(String)
+        case CarLabel(String)
         case LapTime(Duration, Rating)
         case Sectors(List[(String, Option[(Duration, Rating)])])
         case MiniSectors(List[(String, Option[(Duration, Rating)])])
@@ -101,7 +101,7 @@ pub mod Round.TimelineFeed {
 
     def headline(eventType: EventType, onTheGrid: Bool): Node =
         match (eventType, onTheGrid) {
-            case (EventType.Of(carNumber, _), true) => Node.Row(Node.Text("#${carNumber}") :: Node.ClassMark(carNumber) :: Nil)
+            case (EventType.Of(carNumber, _), true) => Node.CarLabel(carNumber)
             case _                                  => Node.Text("Field")
         }
 
@@ -239,7 +239,7 @@ pub mod Round.TimelineFeed {
                     case Some(flag) => ("flag", JString(Motorsport.Flag.toString(flag))) :: Nil
                     case None       => Nil
                 }) :: Nil
-            case Node.ClassMark(n)          => component(id, "ClassMark", ("carNumber", JString(n)) :: Nil) :: Nil
+            case Node.CarLabel(n)           => component(id, "CarLabel", ("carNumber", JString(n)) :: Nil) :: Nil
             case Node.LapTime(t, r)         =>
                 component(id, "LapTime", ("time", ms(t)) :: ("rating", JString(ratingName(r))) :: Nil) :: Nil
             case Node.Sectors(cells)        => component(id, "SegmentStrip", ("sectors", cellsJson(cells)) :: Nil) :: Nil

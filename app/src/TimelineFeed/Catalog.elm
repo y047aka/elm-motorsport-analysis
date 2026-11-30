@@ -78,7 +78,7 @@ type Node
     | Line (List Node)
     | CarAvatar CarNumber
     | RaceControlAvatar (Maybe Flag)
-    | ClassMark CarNumber
+    | CarLabel CarNumber
     | LapTime { time : Duration, rating : PerformanceLevel }
     | SegmentStrip Segments
     | DriverName String
@@ -177,8 +177,8 @@ nodeOf s depth c =
             A2ui.optional flagDecoder c "flag"
                 |> Result.map RaceControlAvatar
 
-        "ClassMark" ->
-            Result.map ClassMark (string c "carNumber")
+        "CarLabel" ->
+            Result.map CarLabel (string c "carNumber")
 
         "LapTime" ->
             Result.map2 (\time rating -> LapTime { time = time, rating = rating })

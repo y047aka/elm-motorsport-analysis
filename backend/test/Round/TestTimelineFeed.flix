@@ -134,7 +134,7 @@ pub mod Round.TestTimelineFeed {
         let lines = eventsOf(sampleRawLaps());
         Assert.assertTrue(lineHolding("\"component\": \"Text\", \"text\": \"Hertz Team JOTA\"", lines));
         Assert.assertTrue(lineHolding("\"component\": \"CarAvatar\", \"carNumber\": \"12\"", lines));
-        Assert.assertTrue(lineHolding("\"component\": \"Text\", \"text\": \"#12\"", lines))
+        Assert.assertTrue(lineHolding("\"component\": \"CarLabel\", \"carNumber\": \"12\"", lines))
 
     /// The two names travel as the feed spells them: how a name is shortened is the app's.
     @Test
