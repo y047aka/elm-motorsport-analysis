@@ -1,37 +1,35 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
-  "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
+  "$id": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:2",
+  "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:2",
   "protocolVersion": "1.0",
   "title": "Race timeline",
-  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each a frame of three slots filled by trees of the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
+  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each a frame of four slots filled by trees of the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
   "components": {
     "Feed": {
       "type": "object",
-      "description": "The column: its heading, what it says before anything has happened and once the reader has paged back to the start, and its posts, oldest first. The posts are revealed by the race clock against their elapsed time, so they are listed in that order.",
+      "description": "The column: what it says before anything has happened and once the reader has paged back to the start, and its posts, oldest first. The posts are revealed by the race clock against their elapsed time, so they are listed in that order.",
       "properties": {
         "component": { "const": "Feed" },
-        "head": { "type": "string" },
         "empty": { "type": "string" },
         "end": { "type": "string" },
         "children": { "$ref": "#/$defs/ChildIds", "description": "The Post components, oldest first." }
       },
-      "required": ["component", "head", "empty", "end", "children"]
+      "required": ["component", "empty", "end", "children"]
     },
     "Post": {
       "type": "object",
-      "description": "One thing that happened: who posted it, when, and the three slots it is drawn in.",
+      "description": "One thing that happened: when, and the four slots it is drawn in. Its id is unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it.",
       "properties": {
         "component": { "const": "Post" },
-        "key": { "type": "string", "description": "Unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it." },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
-        "author": { "type": "string" },
         "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
         "avatar": { "$ref": "common_types.json#/$defs/Child" },
         "headline": { "$ref": "common_types.json#/$defs/Child" },
+        "author": { "$ref": "common_types.json#/$defs/Child", "description": "Who posted it." },
         "body": { "$ref": "common_types.json#/$defs/Child" }
       },
-      "required": ["component", "key", "elapsed", "author", "stamp", "avatar", "headline", "body"]
+      "required": ["component", "elapsed", "stamp", "avatar", "headline", "author", "body"]
     },
     "Text": {
       "type": "object",

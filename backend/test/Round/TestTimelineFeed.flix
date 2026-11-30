@@ -36,12 +36,14 @@ pub mod Round.TestTimelineFeed {
             at(25614321, EventType.Of("7", CarEvent.Finished), Some(380)) :: Nil
         ) == "4" :: "6:27 · Lap 2" :: "1:00:20" :: "7:06:54 · Lap 380" :: Nil)
 
-    /// A key is the event's place in the timeline, so it is the same however far the clock has run.
+    /// A post's id is the event's place in the timeline, so it is the same however far the clock has run.
     @Test
-    def aPostIsKeyedByItsPlaceInTheTimeline(): Unit \ Assert =
-        let keys = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil)
-            |> List.map(p -> p#key);
-        Assert.assertTrue(keys == "0" :: "1" :: Nil)
+    def aPostIsNamedByItsPlaceInTheTimeline(): Unit \ Assert =
+        let lines = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil)
+            |> Render.renderTimelineJsonl
+            |> String.splitOn({substr = "\n"});
+        Assert.assertTrue(lineHolding("{ \"id\": \"p0\", \"component\": \"Post\"", lines));
+        Assert.assertTrue(lineHolding("{ \"id\": \"p1\", \"component\": \"Post\"", lines))
 
     /// Race control posts the field's own events, and wears the flag it shows.
     @Test
@@ -49,7 +51,7 @@ pub mod Round.TestTimelineFeed {
         let posts = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil);
         Assert.assertTrue(List.map(p -> p#avatar, posts) == Node.RaceControlAvatar(None) :: Node.RaceControlAvatar(Some(Flag.SafetyCar)) :: Nil);
         Assert.assertTrue(List.map(p -> p#headline, posts) == Node.Text("Field") :: Node.Text("Field") :: Nil);
-        Assert.assertTrue(List.map(p -> p#author, posts) == "Race Control" :: "Race Control" :: Nil)
+        Assert.assertTrue(List.map(p -> p#author, posts) == Node.Text("Race Control") :: Node.Text("Race Control") :: Nil)
 
     /// A car the grid has no row for is posted by race control, as the app would have drawn it with nothing to look it up by.
     @Test
@@ -57,7 +59,7 @@ pub mod Round.TestTimelineFeed {
         match TimelineFeed.posts(noField(), at(0, EventType.Of("99", CarEvent.Retired), Some(3)) :: Nil) {
             case p :: Nil =>
                 Assert.assertTrue(p#avatar == Node.RaceControlAvatar(None));
-                Assert.assertTrue(p#author == "Race Control");
+                Assert.assertTrue(p#author == Node.Text("Race Control"));
                 Assert.assertTrue(p#body == Node.Text("Retired"))
             case _ => Assert.assertTrue(false)
         }
@@ -122,7 +124,7 @@ pub mod Round.TestTimelineFeed {
         let lines = eventsOf(sampleRawLaps());
         Assert.assertTrue(List.length(lines) == 7);
         Assert.assertTrue(List.head(lines) == Some(
-            "{ \"version\": \"1.0\", \"createSurface\": { \"surfaceId\": \"timeline\", \"catalogId\": \"urn:elm-motorsport-analysis:a2ui:catalog:timeline:1\" } }"));
+            "{ \"version\": \"1.0\", \"createSurface\": { \"surfaceId\": \"timeline\", \"catalogId\": \"urn:elm-motorsport-analysis:a2ui:catalog:timeline:2\" } }"));
         Assert.assertTrue(lines |> List.drop(1) |> List.forAll(l ->
             String.startsWith({prefix = "{ \"version\": \"1.0\", \"updateComponents\": { \"surfaceId\": \"timeline\", \"components\": ["}, l)));
         Assert.assertTrue(lineHolding("\"id\": \"root\", \"component\": \"Feed\"", lines))
@@ -130,7 +132,7 @@ pub mod Round.TestTimelineFeed {
     @Test
     def aCarOnTheGridIsPostedByItsTeamAndNamedByItsNumber(): Unit \ {Assert, IO} =
         let lines = eventsOf(sampleRawLaps());
-        Assert.assertTrue(lineHolding("\"author\": \"Hertz Team JOTA\"", lines));
+        Assert.assertTrue(lineHolding("\"component\": \"Text\", \"text\": \"Hertz Team JOTA\"", lines));
         Assert.assertTrue(lineHolding("\"component\": \"CarAvatar\", \"carNumber\": \"12\"", lines));
         Assert.assertTrue(lineHolding("\"component\": \"Text\", \"text\": \"#12\"", lines))
 

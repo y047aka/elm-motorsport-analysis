@@ -55,7 +55,7 @@ type alias Post msg =
     , avatar : Html msg
     , headline : Html msg
     , time : String
-    , author : String
+    , author : Html msg
     , body : Html msg
     , stamp : String
     }
@@ -137,7 +137,7 @@ postText post_ =
                 [ text post_.time ]
             ]
         , div [ Attributes.class "truncate text-xs font-semibold" ]
-            [ text post_.author ]
+            [ post_.author ]
         , div [ Attributes.class "pt-1 text-xs leading-snug" ]
             [ post_.body ]
         , div [ Attributes.class "pt-1 text-[11px] tabular-nums text-muted-foreground" ]

@@ -55,17 +55,17 @@ view :
     -> Html msg
 view controls model cars surface clock =
     let
-        frame head body =
+        frame body =
             Feed.view
                 { attributes = [ attribute "data-timeline-column" "" ]
                 , corner = controls.corner
-                , head = text head
+                , head = text "Race Timeline"
                 , body = body
                 }
     in
     case surface of
         TimelineFeed.Read feed ->
-            frame feed.head
+            frame
                 (Html.Lazy.lazy5 (posts controls.earlier)
                     model
                     cars
@@ -75,10 +75,10 @@ view controls model cars surface clock =
                 )
 
         TimelineFeed.Arriving ->
-            frame "Race Timeline" (text "")
+            frame (text "")
 
         TimelineFeed.Unreadable problem ->
-            frame "Race Timeline"
+            frame
                 (div [ Attributes.class "p-5 text-center italic text-muted-foreground" ]
                     [ text ("The timeline could not be read: " ++ problem) ]
                 )
@@ -119,7 +119,7 @@ post carsByNumber bucket p =
     , avatar = node carsByNumber p.avatar
     , headline = node carsByNumber p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
-    , author = p.author
+    , author = node carsByNumber p.author
     , body = node carsByNumber p.body
     , stamp = p.stamp
     }

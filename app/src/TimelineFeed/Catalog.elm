@@ -34,7 +34,7 @@ import Motorsport.Sector as Sector exposing (BySector)
 
 catalogId : String
 catalogId =
-    "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1"
+    "urn:elm-motorsport-analysis:a2ui:catalog:timeline:2"
 
 
 {-| A rating as `LapTime.rating` and a segment's `rating` spell it.
@@ -53,19 +53,20 @@ ratingName level =
 
 
 type alias Feed =
-    { head : String
-    , empty : String
+    { empty : String
     , end : String
     , posts : Array Post
     }
 
 
+{-| `key` is the post's component id.
+-}
 type alias Post =
     { key : String
     , elapsed : Duration
     , avatar : Node
     , headline : Node
-    , author : String
+    , author : Node
     , body : Node
     , stamp : String
     }
@@ -159,8 +160,7 @@ inOrder f =
 
 feed : Surface -> Component -> Result String Feed
 feed s c =
-    Result.map4 Feed
-        (string c "head")
+    Result.map3 Feed
         (string c "empty")
         (string c "end")
         (childrenOf c
@@ -175,12 +175,11 @@ post s c =
         slot name =
             string c name |> Result.andThen (node s maxDepth)
     in
-    Ok Post
-        |> andMap (string c "key")
+    Ok (Post c.id)
         |> andMap (int_ c "elapsed")
         |> andMap (slot "avatar")
         |> andMap (slot "headline")
-        |> andMap (string c "author")
+        |> andMap (slot "author")
         |> andMap (slot "body")
         |> andMap (string c "stamp")
 

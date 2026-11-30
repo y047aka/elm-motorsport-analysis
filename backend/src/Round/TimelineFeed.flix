@@ -19,7 +19,7 @@ pub mod Round.TimelineFeed {
 
     pub def surfaceId(): String = "timeline"
 
-    pub def catalogId(): String = "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1"
+    pub def catalogId(): String = "urn:elm-motorsport-analysis:a2ui:catalog:timeline:2"
 
     /// How a time reads against the record and the car's own best when it was set.
     pub enum Rating with Eq {
@@ -45,11 +45,10 @@ pub mod Round.TimelineFeed {
     }
 
     pub type alias Post = {
-        key      = String,
         elapsed  = Duration,
         avatar   = Node,
         headline = Node,
-        author   = String,
+        author   = Node,
         body     = Node,
         stamp    = String
     }
@@ -69,22 +68,19 @@ pub mod Round.TimelineFeed {
                     Map.insert((placed#lap#car#carNumber, placed#lap#lapNumber), placed#lap#driver#name, acc), Map.empty())
         }
 
-    /// One post per event, in the timeline's order. A post's key is the event's place in it, so a post keeps its key however far the app's clock has run.
+    /// One post per event, in the timeline's order.
     pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
-        timeline
-            |> List.zipWithIndex
-            |> List.map(match (i, item) -> post(f, i, item))
+        timeline |> List.map(item -> post(f, item))
 
-    def post(f: Field, i: Int32, item: Detailed): Post =
+    def post(f: Field, item: Detailed): Post =
         let event = item#event;
         let team = carOf(event#eventType) |> Option.flatMap(n -> Map.get(n, f#teams));
         let onTheGrid = Option.nonEmpty(team);
         {
-            key      = Int32.toString(i),
             elapsed  = event#elapsed,
             avatar   = avatar(event#eventType, onTheGrid),
             headline = headline(event#eventType, onTheGrid),
-            author   = Option.getWithDefault("Race Control", team),
+            author   = Node.Text(Option.getWithDefault("Race Control", team)),
             body     = body(f, item, onTheGrid),
             stamp    = stamp(event#elapsed, event#lap)
         }
@@ -205,6 +201,7 @@ pub mod Round.TimelineFeed {
     // WRITING THE SURFACE OUT
 
     /// The surface as JSON Lines: the surface, its `Feed`, and one `updateComponents` per post, every property a literal.
+    /// A post's id is its place in the timeline, so a post keeps its id however far the app's clock has run.
     pub def messages(posts: List[Post]): List[Json] =
         let postIds = posts |> List.zipWithIndex |> List.map(match (i, _) -> "p${i}");
         A2ui.createSurface(surfaceId(), catalogId()) ::
@@ -213,22 +210,21 @@ pub mod Round.TimelineFeed {
 
     def feed(postIds: List[String]): Component =
         component("root", "Feed",
-            ("head", JString("Race Timeline")) ::
             ("empty", JString("Nothing has happened yet")) ::
             ("end", JString("You have reached the start of the race")) ::
             ("children", A2ui.ids(postIds)) :: Nil)
 
     def postComponents(id: String, p: Post): List[Component] =
         component(id, "Post",
-            ("key", JString(p#key)) ::
             ("elapsed", ms(p#elapsed)) ::
-            ("author", JString(p#author)) ::
             ("stamp", JString(p#stamp)) ::
             ("avatar", JString("${id}.avatar")) ::
             ("headline", JString("${id}.headline")) ::
+            ("author", JString("${id}.author")) ::
             ("body", JString("${id}.body")) :: Nil) ::
         nodeComponents("${id}.avatar", p#avatar) :::
         nodeComponents("${id}.headline", p#headline) :::
+        nodeComponents("${id}.author", p#author) :::
         nodeComponents("${id}.body", p#body)
 
     def nodeComponents(id: String, node: Node): List[Component] =
