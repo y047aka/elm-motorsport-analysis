@@ -1,6 +1,5 @@
 module A2ui exposing
     ( Message(..), Component
-    , Value(..)
     , Surface, surface
     , children
     )
@@ -13,14 +12,13 @@ What is read is what the backend's `Round.TimelineFeed` writes, and every proper
 A data model, a `@path` binding, a template, an `@call` and `deleteSurface` are not read, and a surface that uses one is refused rather than read as if it did not: the messages that carry them fail in `A2ui.Decode`, and a binding or a template reads as the literal object it is, which no catalog property takes.
 
 @docs Message, Component
-@docs Value
 @docs Surface, surface
 @docs children
 
 -}
 
-import Array exposing (Array)
 import Dict exposing (Dict)
+import Json.Decode as Decode
 
 
 {-| `CreateSurface` can carry the surface's first components, which v1.0 lets one message do.
@@ -30,22 +28,13 @@ type Message
     | UpdateComponents { surfaceId : String, components : List Component }
 
 
-{-| A component as the wire has it: flat, its properties beside `id` and `component`.
+{-| A component as the wire has it: flat, its properties beside `id` and `component`, each the JSON it was sent as, for a catalog to read with the type it knows the property has.
 -}
 type alias Component =
     { id : String
     , component : String
-    , properties : Dict String Value
+    , properties : Dict String Decode.Value
     }
-
-
-type Value
-    = JNull
-    | JBool Bool
-    | JNumber Float
-    | JString String
-    | JArray (Array Value)
-    | JObject (Dict String Value)
 
 
 
@@ -122,19 +111,5 @@ apply surfaceId message current =
 -}
 children : Component -> String -> Maybe (List String)
 children c name =
-    case Dict.get name c.properties of
-        Just (JArray ids) ->
-            Array.foldr
-                (\id acc ->
-                    case id of
-                        JString string ->
-                            Maybe.map ((::) string) acc
-
-                        _ ->
-                            Nothing
-                )
-                (Just [])
-                ids
-
-        _ ->
-            Nothing
+    Dict.get name c.properties
+        |> Maybe.andThen (Decode.decodeValue (Decode.list Decode.string) >> Result.toMaybe)

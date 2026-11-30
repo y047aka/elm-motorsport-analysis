@@ -18,9 +18,11 @@ A surface whose components nest deeper than `maxDepth` is refused too, which is 
 
 -}
 
-import A2ui exposing (Component, Surface, Value(..))
+import A2ui exposing (Component, Surface)
 import Array exposing (Array)
 import Dict
+import Json.Decode as Decode exposing (Decoder)
+import Json.Decode.Extra exposing (optionalNullableField)
 import Motorsport.Duration exposing (Duration)
 import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Instant as Instant exposing (Instant)
@@ -189,12 +191,7 @@ post : Surface -> Component -> Result String Post
 post s c =
     let
         slot name =
-            case Dict.get name c.properties of
-                Just (JString id) ->
-                    node s maxDepth id
-
-                _ ->
-                    Err (c.id ++ "." ++ name ++ " names no component")
+            string c name |> Result.andThen (node s maxDepth)
     in
     Ok Post
         |> andMap (string c "key")
@@ -240,7 +237,7 @@ nodeOf s depth c =
             Result.map CarAvatar (string c "carNumber")
 
         "RaceControlAvatar" ->
-            optional (expectString >> Result.andThen flagOf) c "flag"
+            optional flagDecoder c "flag"
                 |> Result.map RaceControlAvatar
 
         "ClassMark" ->
@@ -249,7 +246,7 @@ nodeOf s depth c =
         "LapTime" ->
             Result.map2 (\time rating -> LapTime { time = time, rating = rating })
                 (int_ c "time")
-                (required (expectString >> Result.andThen ratingOf) c "rating")
+                (required ratingDecoder c "rating")
 
         "SegmentStrip" ->
             segmentStrip c
@@ -269,49 +266,22 @@ nodeOf s depth c =
 segmentStrip : Component -> Result String Node
 segmentStrip c =
     case ( Dict.get "miniSectors" c.properties, Dict.get "sectors" c.properties ) of
-        ( Just miniSectors, Nothing ) ->
-            cellsOf miniSectors |> Result.map (ByMiniSectors >> SegmentStrip) |> Result.mapError (prefix c "miniSectors")
+        ( Just _, Nothing ) ->
+            required (Decode.list cellDecoder) c "miniSectors" |> Result.map (ByMiniSectors >> SegmentStrip)
 
-        ( Nothing, Just sectors ) ->
-            cellsOf sectors |> Result.map (bySector >> BySectors >> SegmentStrip) |> Result.mapError (prefix c "sectors")
+        ( Nothing, Just _ ) ->
+            required (Decode.list cellDecoder) c "sectors" |> Result.map (bySector >> BySectors >> SegmentStrip)
 
         _ ->
             Err (c.id ++ " holds neither miniSectors nor sectors, or both")
 
 
-cellsOf : Value -> Result String (List { name : String, value : Rating })
-cellsOf value =
-    case value of
-        JArray elements ->
-            Array.toList elements |> List.map cellOf |> combine
-
-        _ ->
-            Err "is not a list"
-
-
-cellOf : Value -> Result String { name : String, value : Rating }
-cellOf value =
-    case value of
-        JObject fields ->
-            let
-                field name read =
-                    case Dict.get name fields of
-                        Nothing ->
-                            Ok Nothing
-
-                        Just JNull ->
-                            Ok Nothing
-
-                        Just v ->
-                            Result.map Just (read v)
-            in
-            Result.map3 (\name time level -> { name = name, value = Maybe.map2 Performance.RatedTime time level })
-                (Dict.get "name" fields |> Result.fromMaybe "a cell has no name" |> Result.andThen expectString)
-                (field "time" expectInt)
-                (field "rating" (expectString >> Result.andThen ratingOf))
-
-        _ ->
-            Err "a cell is not an object"
+cellDecoder : Decoder { name : String, value : Rating }
+cellDecoder =
+    Decode.map3 (\name time level -> { name = name, value = Maybe.map2 Performance.RatedTime time level })
+        (Decode.field "name" Decode.string)
+        (optionalNullableField "time" Decode.int)
+        (optionalNullableField "rating" ratingDecoder)
 
 
 {-| A sector the list does not name has no rating, as a sector the feed gave no time for has none.
@@ -325,19 +295,29 @@ bySector list =
     Sector.initialize (\sector -> Dict.get (Sector.toString sector) byName |> Maybe.andThen identity)
 
 
-flagOf : String -> Result String Flag
-flagOf name =
-    Flag.fromString name |> Result.fromMaybe ("no flag " ++ name)
+flagDecoder : Decoder Flag
+flagDecoder =
+    Decode.string
+        |> Decode.andThen
+            (\name ->
+                Flag.fromString name
+                    |> Maybe.map Decode.succeed
+                    |> Maybe.withDefault (Decode.fail ("no flag " ++ name))
+            )
 
 
-ratingOf : String -> Result String PerformanceLevel
-ratingOf name =
-    case List.filter (\level -> ratingName level == name) [ Fastest, PersonalBest, Standard ] of
-        level :: _ ->
-            Ok level
+ratingDecoder : Decoder PerformanceLevel
+ratingDecoder =
+    Decode.string
+        |> Decode.andThen
+            (\name ->
+                case List.filter (\level -> ratingName level == name) [ Fastest, PersonalBest, Standard ] of
+                    level :: _ ->
+                        Decode.succeed level
 
-        [] ->
-            Err ("no rating " ++ name)
+                    [] ->
+                        Decode.fail ("no rating " ++ name)
+            )
 
 
 
@@ -365,57 +345,31 @@ childrenOf c =
 
 string : Component -> String -> Result String String
 string =
-    required expectString
+    required Decode.string
 
 
 int_ : Component -> String -> Result String Int
 int_ =
-    required expectInt
+    required Decode.int
 
 
-required : (Value -> Result String a) -> Component -> String -> Result String a
-required read c name =
-    optional read c name
+required : Decoder a -> Component -> String -> Result String a
+required decoder c name =
+    optional decoder c name
         |> Result.andThen (Result.fromMaybe (c.id ++ "." ++ name ++ " is missing"))
 
 
 {-| A property that is not there, or is null, is `Nothing`; one that is there and of the wrong shape is an error.
 -}
-optional : (Value -> Result String a) -> Component -> String -> Result String (Maybe a)
-optional read c name =
+optional : Decoder a -> Component -> String -> Result String (Maybe a)
+optional decoder c name =
     case Dict.get name c.properties of
         Nothing ->
             Ok Nothing
 
-        Just JNull ->
-            Ok Nothing
-
         Just value ->
-            read value |> Result.map Just |> Result.mapError (prefix c name)
-
-
-expectString : Value -> Result String String
-expectString value =
-    case value of
-        JString s ->
-            Ok s
-
-        _ ->
-            Err "is not a string"
-
-
-expectInt : Value -> Result String Int
-expectInt value =
-    case value of
-        JNumber n ->
-            if toFloat (round n) == n then
-                Ok (round n)
-
-            else
-                Err "is not a whole number"
-
-        _ ->
-            Err "is not a number"
+            Decode.decodeValue (Decode.nullable decoder) value
+                |> Result.mapError (Decode.errorToString >> prefix c name)
 
 
 prefix : Component -> String -> String -> String

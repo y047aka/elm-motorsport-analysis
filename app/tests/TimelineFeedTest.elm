@@ -1,11 +1,12 @@
 module TimelineFeedTest exposing (suite)
 
-import A2ui exposing (Message(..), Value(..))
+import A2ui exposing (Message(..))
 import A2ui.Decode
 import Array
 import Dict
 import Expect
 import Internal.Jsonl as Jsonl
+import Json.Encode as Encode
 import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Test exposing (Test, describe, test)
@@ -85,7 +86,7 @@ spellings =
 
 {-| A surface of one `Text`-bodied post per `( key, elapsed )`, every property a literal, with `extra` added to its components and the feed's `children` and the first body's `text` as given.
 -}
-handBuilt : { catalogId : String, children : Value, text : Value } -> List ( String, Int ) -> List A2ui.Component -> Result String Catalog.Feed
+handBuilt : { catalogId : String, children : Encode.Value, text : Encode.Value } -> List ( String, Int ) -> List A2ui.Component -> Result String Catalog.Feed
 handBuilt given posts extra =
     let
         component id name properties =
@@ -98,16 +99,16 @@ handBuilt given posts extra =
             in
             [ component id
                 "Post"
-                [ ( "key", JString key )
-                , ( "elapsed", JNumber (toFloat elapsed) )
-                , ( "avatar", JString (id ++ ".avatar") )
-                , ( "headline", JString (id ++ ".headline") )
-                , ( "author", JString "Race Control" )
-                , ( "body", JString (id ++ ".body") )
-                , ( "stamp", JString "" )
+                [ ( "key", Encode.string key )
+                , ( "elapsed", Encode.int elapsed )
+                , ( "avatar", Encode.string (id ++ ".avatar") )
+                , ( "headline", Encode.string (id ++ ".headline") )
+                , ( "author", Encode.string "Race Control" )
+                , ( "body", Encode.string (id ++ ".body") )
+                , ( "stamp", Encode.string "" )
                 ]
             , component (id ++ ".avatar") "RaceControlAvatar" []
-            , component (id ++ ".headline") "Text" [ ( "text", JString "Field" ) ]
+            , component (id ++ ".headline") "Text" [ ( "text", Encode.string "Field" ) ]
             , component (id ++ ".body")
                 "Text"
                 [ ( "text"
@@ -115,7 +116,7 @@ handBuilt given posts extra =
                         given.text
 
                     else
-                        JString ("post " ++ key)
+                        Encode.string ("post " ++ key)
                   )
                 ]
             ]
@@ -126,7 +127,7 @@ handBuilt given posts extra =
         , components =
             component "root"
                 "Feed"
-                [ ( "head", JString "h" ), ( "empty", JString "e" ), ( "end", JString "n" ), ( "children", given.children ) ]
+                [ ( "head", Encode.string "h" ), ( "empty", Encode.string "e" ), ( "end", Encode.string "n" ), ( "children", given.children ) ]
                 :: List.concat (List.indexedMap postComponents posts)
                 ++ extra
         }
@@ -135,14 +136,14 @@ handBuilt given posts extra =
         |> Result.andThen Catalog.fromSurface
 
 
-ids : List String -> Value
+ids : List String -> Encode.Value
 ids =
-    List.map JString >> Array.fromList >> JArray
+    Encode.list Encode.string
 
 
-twoPosts : { catalogId : String, children : Value, text : Value }
+twoPosts : { catalogId : String, children : Encode.Value, text : Encode.Value }
 twoPosts =
-    { catalogId = Catalog.catalogId, children = ids [ "p0", "p1" ], text = JString "post 0" }
+    { catalogId = Catalog.catalogId, children = ids [ "p0", "p1" ], text = Encode.string "post 0" }
 
 
 handBuiltTests : Test
@@ -169,7 +170,7 @@ handBuiltTests =
         , refused "a component the catalog has none of is refused" (handBuilt twoPosts [ ( "0", 1 ), ( "1", 2 ) ] unknown)
         , refused "components that name each other in a ring are refused, not followed for ever" (handBuilt twoPosts [ ( "0", 1 ), ( "1", 2 ) ] ring)
         , refused "a binding is refused, not read as the text it points at"
-            (handBuilt { twoPosts | text = JObject (Dict.singleton "@path" (JString "/text")) } [ ( "0", 1 ), ( "1", 2 ) ] [])
+            (handBuilt { twoPosts | text = Encode.object [ ( "@path", Encode.string "/text" ) ] } [ ( "0", 1 ), ( "1", 2 ) ] [])
         , refused "a template is refused, not read as the posts it would make"
-            (handBuilt { twoPosts | children = JObject (Dict.fromList [ ( "path", JString "/posts" ), ( "componentId", JString "p0" ) ]) } [ ( "0", 1 ), ( "1", 2 ) ] [])
+            (handBuilt { twoPosts | children = Encode.object [ ( "path", Encode.string "/posts" ), ( "componentId", Encode.string "p0" ) ] } [ ( "0", 1 ), ( "1", 2 ) ] [])
         ]

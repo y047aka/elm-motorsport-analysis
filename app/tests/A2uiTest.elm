@@ -1,9 +1,11 @@
 module A2uiTest exposing (suite)
 
-import A2ui exposing (Message(..), Value(..))
+import A2ui exposing (Message(..))
 import Array
 import Dict
 import Expect
+import Json.Decode as Decode
+import Json.Encode as Encode
 import Test exposing (Test, describe, test)
 
 
@@ -15,7 +17,7 @@ suite =
         ]
 
 
-component : String -> String -> List ( String, Value ) -> A2ui.Component
+component : String -> String -> List ( String, Encode.Value ) -> A2ui.Component
 component id name properties =
     { id = id, component = name, properties = Dict.fromList properties }
 
@@ -58,11 +60,11 @@ building =
             \_ ->
                 A2ui.surface "s"
                     [ create
-                    , update [ component "root" "Text" [ ( "text", JString "first" ) ] ]
-                    , update [ component "root" "Text" [ ( "text", JString "second" ) ] ]
+                    , update [ component "root" "Text" [ ( "text", Encode.string "first" ) ] ]
+                    , update [ component "root" "Text" [ ( "text", Encode.string "second" ) ] ]
                     ]
-                    |> Result.map (.components >> Dict.get "root" >> Maybe.andThen (.properties >> Dict.get "text"))
-                    |> Expect.equal (Ok (Just (JString "second")))
+                    |> Result.map (.components >> Dict.get "root" >> Maybe.andThen (.properties >> Dict.get "text") >> Maybe.andThen (Decode.decodeValue Decode.string >> Result.toMaybe))
+                    |> Expect.equal (Ok (Just "second"))
         ]
 
 
@@ -75,14 +77,14 @@ children =
     describe "A2ui.children"
         [ test "a list of ids, in order" <|
             \_ ->
-                A2ui.children (holding (JArray (Array.fromList [ JString "a", JString "b" ]))) "children"
+                A2ui.children (holding (Encode.list identity [ Encode.string "a", Encode.string "b" ])) "children"
                     |> Expect.equal (Just [ "a", "b" ])
         , test "a template is not a list of ids" <|
             \_ ->
-                A2ui.children (holding (JObject (Dict.fromList [ ( "path", JString "/items" ), ( "componentId", JString "row" ) ]))) "children"
+                A2ui.children (holding (Encode.object [ ( "path", Encode.string "/items" ), ( "componentId", Encode.string "row" ) ])) "children"
                     |> Expect.equal Nothing
         , test "a list holding anything but ids is not one" <|
             \_ ->
-                A2ui.children (holding (JArray (Array.fromList [ JString "a", JNumber 1 ]))) "children"
+                A2ui.children (holding (Encode.list identity [ Encode.string "a", Encode.int 1 ])) "children"
                     |> Expect.equal Nothing
         ]

@@ -6,9 +6,10 @@ module A2ui.Decode exposing (decoder)
 
 -}
 
-import A2ui exposing (Component, Message(..), Value(..))
+import A2ui exposing (Component, Message(..))
 import Dict
 import Json.Decode as Decode exposing (Decoder)
+import Json.Decode.Extra exposing (optionalField)
 
 
 version : String
@@ -64,38 +65,11 @@ createSurfaceDecoder =
             )
 
 
-{-| A field that may be absent; one that is there and of the wrong shape fails, where `Decode.maybe` would read it as absent.
--}
-optionalField : String -> Decoder a -> Decoder (Maybe a)
-optionalField name fieldDecoder =
-    Decode.keyValuePairs Decode.value
-        |> Decode.andThen
-            (\fields ->
-                if List.any (Tuple.first >> (==) name) fields then
-                    Decode.field name fieldDecoder |> Decode.map Just
-
-                else
-                    Decode.succeed Nothing
-            )
-
-
 componentDecoder : Decoder Component
 componentDecoder =
     Decode.map3 Component
         (Decode.field "id" Decode.string)
         (Decode.field "component" Decode.string)
-        (Decode.dict valueDecoder
+        (Decode.dict Decode.value
             |> Decode.map (Dict.remove "id" >> Dict.remove "component")
         )
-
-
-valueDecoder : Decoder Value
-valueDecoder =
-    Decode.oneOf
-        [ Decode.null JNull
-        , Decode.map JBool Decode.bool
-        , Decode.map JNumber Decode.float
-        , Decode.map JString Decode.string
-        , Decode.map JArray (Decode.array (Decode.lazy (\_ -> valueDecoder)))
-        , Decode.map JObject (Decode.dict (Decode.lazy (\_ -> valueDecoder)))
-        ]

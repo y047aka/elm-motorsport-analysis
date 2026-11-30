@@ -1,10 +1,11 @@
 module A2ui.DecodeTest exposing (suite)
 
-import A2ui exposing (Message(..), Value(..))
+import A2ui exposing (Message(..))
 import A2ui.Decode
 import Dict
 import Expect
 import Json.Decode as Decode
+import Json.Encode as Encode
 import Test exposing (Test, describe, test)
 
 
@@ -21,14 +22,16 @@ decoded =
     Decode.decodeString A2ui.Decode.decoder >> Result.toMaybe
 
 
-componentsOf : Maybe Message -> List ( String, String, List ( String, Value ) )
+{-| Each component's properties printed back, since JSON values are compared as the text they print as.
+-}
+componentsOf : Maybe Message -> List ( String, String, List ( String, String ) )
 componentsOf message =
     case message of
         Just (CreateSurface m) ->
-            List.map (\c -> ( c.id, c.component, Dict.toList c.properties )) m.components
+            List.map (\c -> ( c.id, c.component, Dict.toList c.properties |> List.map (Tuple.mapSecond (Encode.encode 0)) )) m.components
 
         Just (UpdateComponents m) ->
-            List.map (\c -> ( c.id, c.component, Dict.toList c.properties )) m.components
+            List.map (\c -> ( c.id, c.component, Dict.toList c.properties |> List.map (Tuple.mapSecond (Encode.encode 0)) )) m.components
 
         Nothing ->
             []
@@ -42,13 +45,13 @@ wire =
                 """{"version":"1.0","updateComponents":{"surfaceId":"s","components":[{"id":"root","component":"Text","text":"hi"}]}}"""
                     |> decoded
                     |> componentsOf
-                    |> Expect.equal [ ( "root", "Text", [ ( "text", JString "hi" ) ] ) ]
+                    |> Expect.equal [ ( "root", "Text", [ ( "text", "\"hi\"" ) ] ) ]
         , test "one createSurface can carry the surface's first components" <|
             \_ ->
                 """{"version":"1.0","createSurface":{"surfaceId":"s","catalogId":"urn:test","components":[{"id":"root","component":"Text","text":"hi"}]}}"""
                     |> decoded
                     |> componentsOf
-                    |> Expect.equal [ ( "root", "Text", [ ( "text", JString "hi" ) ] ) ]
+                    |> Expect.equal [ ( "root", "Text", [ ( "text", "\"hi\"" ) ] ) ]
         , test "a surface created without a catalog reads as the empty one" <|
             \_ ->
                 """{"version":"1.0","createSurface":{"surfaceId":"s"}}"""
