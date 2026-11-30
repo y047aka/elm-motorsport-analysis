@@ -20,6 +20,17 @@ test.describe('Le Mans 2025 Visual Tests', () => {
     });
   });
 
+  // The battle column, opened from the header where it stands closed: the class-mates
+  // within a second of the one ahead, each chasing car's gap with which way it has
+  // been going. At lap 180 every one of them has just been passed and is opening.
+  test('should render the battle column at mid-race', async ({ page }) => {
+    await setLapCount(page, LE_MANS, 180);
+    await page.getByRole('button', { name: 'Open the battle column' }).click();
+    const battles = page.locator('[data-battle-column]');
+    await expect(battles.locator('[data-battle-trend]').first()).toBeVisible();
+    await expect(battles).toHaveScreenshot('battle-column.png');
+  });
+
   // The tracker drew the surveyed lap and not the ring it falls back to --
   // asserted without a baseline, as the circuit's own drawing is held to its
   // bytes by the geometry project's fences rather than by pixels.
