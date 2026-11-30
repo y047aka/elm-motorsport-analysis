@@ -10,7 +10,6 @@ module Data.Wec exposing
 
 -}
 
-import Data.Wec.Laps as WecLaps
 import Data.Wec.Manufacturer as Manufacturer exposing (Manufacturers)
 import Decode.Driver as Driver
 import Json.Decode as Decode exposing (Decoder, field, float, int, list, string)
@@ -53,7 +52,6 @@ type alias Event =
     , track : Track
     , startingGrid : StartingGrid
     , index : Race.Index
-    , announcements : List WecLaps.Announced
     }
 
 
@@ -112,13 +110,12 @@ type alias StartingGridEntry =
 
 eventDecoder : Era -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder Event
 eventDecoder era manufacturers carImageUrl =
-    Decode.map6 Event
+    Decode.map5 Event
         (field "race" (field "timeLimit" Instant.decoder))
         (field "race" (field "duration" Instant.decoder))
         (field "track" trackDecoder)
         (field "startingGrid" (startingGridDecoder era manufacturers carImageUrl))
         (field "index" Race.indexDecoder)
-        (field "index" (field "announcements" (list WecLaps.announcedDecoder)))
 
 
 {-| Two keys the CLI leaves out when it has nothing to say, and `optional`

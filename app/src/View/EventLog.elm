@@ -23,7 +23,8 @@ import Motorsport.Instant as Instant
 import Motorsport.Lap as Lap
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Position as Position
-import Motorsport.Race.Car exposing (Car, CarNumber)
+import Motorsport.Race exposing (Race)
+import Motorsport.Race.Car exposing (CarNumber)
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
 import Motorsport.Race.Stint as RaceStint exposing (Stint)
 
@@ -36,9 +37,9 @@ them, so no run appears that the clock has not reached, and the run in progress
 is the last one, at the bottom.
 
 -}
-rows : List Car -> Snapshot -> CarNumber -> Html msg
-rows cars snapshot carNumber =
-    case List.Extra.find (\car -> car.metadata.carNumber == carNumber) cars of
+rows : Race -> Snapshot -> CarNumber -> Html msg
+rows race snapshot carNumber =
+    case List.Extra.find (\car -> car.metadata.carNumber == carNumber) race.cars of
         Nothing ->
             nothingYet
 
@@ -54,7 +55,7 @@ rows cars snapshot carNumber =
                     RaceStint.fromLaps laps
 
                 lines =
-                    CarLog.lines { elapsed = elapsed } car
+                    CarLog.lines { elapsed = elapsed } race car
 
                 baselines =
                     { personalBest = List.filterMap .best laps |> List.minimum
@@ -67,8 +68,7 @@ rows cars snapshot carNumber =
             in
             case stints of
                 [] ->
-                    -- An announcement can arrive before the first crossing does,
-                    -- and there is no run yet to tell it by.
+                    -- A stop can be told before the first crossing is, where the car went into the lane before it completed a lap, and there is no run yet to tell it by.
                     if List.isEmpty lines then
                         nothingYet
 

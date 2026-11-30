@@ -19,7 +19,6 @@ import Http
 import Internal.Jsonl as Jsonl
 import Json.Decode as Decode
 import Motorsport.Chart.Tracker.Config as Config exposing (MiniSectorShares(..))
-import Motorsport.Lap.Announcement exposing (Announcement(..))
 import Motorsport.MiniSector as MiniSector
 import Motorsport.Replay as Replay
 import Motorsport.Wec.Era as Era
@@ -99,7 +98,6 @@ summaryJson =
                 ]
             }
         , "flagChanges": [ { "elapsed": "1:00.000", "flag": "safetyCar" } ]
-        , "announcements": [ { "carNumber": "7", "lap": 1, "announcement": "retired" } ]
         }
     }
     """
@@ -381,7 +379,6 @@ summaryWithTrack track =
             , "miniSectors": []
             }
         , "flagChanges": [ { "elapsed": "1:00.000", "flag": "safetyCar" } ]
-        , "announcements": []
         }
     }
     """
@@ -392,16 +389,8 @@ suite =
     describe "Shared"
         [ test "the fixtures decode" <|
             \_ ->
-                ( Maybe.map (.announcements >> List.map .announcement) summary, List.length laps, Result.map (.posts >> Array.length) (TimelineFeed.fromMessages timeline) )
-                    |> Expect.equal ( Just [ Retired ], 1, Ok 2 )
-        , test "puts what the summary announced of a car on the lap of its own it fell on" <|
-            \_ ->
-                loadingSpa
-                    |> deliverSummary spa
-                    |> deliverLaps spa
-                    |> Shared.loadedRound
-                    |> Maybe.map (.replay >> .race >> .cars >> List.concatMap (.laps >> List.map (\lap -> ( lap.lap, lap.announced ))))
-                    |> Expect.equal (Just [ ( 1, [ Retired ] ) ])
+                ( summary /= Nothing, List.length laps, Result.map (.posts >> Array.length) (TimelineFeed.fromMessages timeline) )
+                    |> Expect.equal ( True, 1, Ok 2 )
         , test "puts on a car the livery it carried at the round being read" <|
             \_ ->
                 ( liveryAt "spa_6h", liveryAt "le_mans_24h" )

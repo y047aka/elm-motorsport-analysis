@@ -6,7 +6,6 @@ pub mod Round.TestRender {
     use Round.Render
     use Round.Summary
     use Round.TestSupport
-    use Round.Timeline
     use csv::Csv.Decode
     use csv::Csv.Decode.FieldNames
     use Motorsport.Calendar.Entry
@@ -46,8 +45,7 @@ pub mod Round.TestRender {
         TestSupport.onRound(leMans(), laps, () ->
             Render.renderSummary(
                 Summary.read(leMans(), Drivers.read(leMans())),
-                Index.read(leMans(), Drivers.read(leMans())),
-                Timeline.read(leMans())
+                Index.read(leMans(), Drivers.read(leMans()))
             ))
 
     /// Read back rather than rendered from the laps in hand: a lap's place in
@@ -87,26 +85,6 @@ pub mod Round.TestRender {
         Assert.assertTrue(String.contains({substr = "\"basis\": \"unknown\""}, json));
         Assert.assertTrue(String.contains({substr = "\"entries\": []"}, json));
         Assert.assertTrue(String.contains({substr = "\"lapCompletions\": []"}, json))
-
-    /// The value of every `"announcement"` key, in the order the document holds them.
-    def announcementsIn(json: String): List[String] =
-        String.splitOn({substr = "\"announcement\": \""}, json)
-            |> List.drop(1)
-            |> List.map(rest -> String.takeWhile(c -> c != '"', rest))
-
-    /// Car 7 took the flag on its one lap; car 12 set the class's first fastest lap and took the flag on its second.
-    /// Car 12's driver change on its first lap is no announcement: its laps name both drivers.
-    @Test
-    def theSummaryCarriesWhatWasAnnouncedOfEachCar(): Unit \ {Assert, IO} =
-        let json = summaryOf(sampleRawLaps());
-        Assert.assertTrue(String.contains({substr = "\"announcements\""}, json));
-        Assert.assertTrue(announcementsIn(json) == "finished" :: "fastestLap" :: "finished" :: Nil)
-
-    /// The race's own start falls on no car's lap, so it is no announcement, and the laps carry none.
-    @Test
-    def theStartIsNoAnnouncementAndNoLapCarriesOne(): Unit \ {Assert, IO} =
-        Assert.assertTrue(not String.contains({substr = "raceStart"}, summaryOf(sampleRawLaps())));
-        Assert.assertTrue(not String.contains({substr = "announced"}, jsonlOf(sampleRawLaps())))
 
     @Test
     def testRenderJsonlRendersEveryLap(): Unit \ {Assert, IO} =

@@ -99,7 +99,7 @@ pub mod Cli.Export {
     ): Rendered =
         {
             lapCount      = List.length(laps),
-            metadataJson  = Render.renderSummary(metadata, index, timeline |> List.map(item -> item#event)),
+            metadataJson  = Render.renderSummary(metadata, index),
             lapsJsonl     = Render.renderJsonl(laps),
             timelineJsonl = Render.renderTimelineJsonl(Round.TimelineFeed.posts(Round.TimelineFeed.field(metadata, laps), timeline))
         }

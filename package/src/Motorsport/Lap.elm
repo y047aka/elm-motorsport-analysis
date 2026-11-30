@@ -47,15 +47,12 @@ import List.Extra
 import Motorsport.Driver exposing (Driver)
 import Motorsport.Duration exposing (Duration)
 import Motorsport.Instant as Instant exposing (Instant)
-import Motorsport.Lap.Announcement exposing (Announcement)
 import Motorsport.MiniSector exposing (MiniSectors)
 import Motorsport.PitStop exposing (PitStop)
 import Motorsport.Position exposing (Position)
 import Motorsport.Sector as Sector exposing (BySector, Sector(..))
 
 
-{-| `announced` is what race control announced about the car as this lap was completed, in the order it announced it.
--}
 type alias Lap =
     { carNumber : String
     , driver : Driver
@@ -68,7 +65,6 @@ type alias Lap =
     , crossing : Crossing
     , flag : Flag
     , miniSectors : Maybe (MiniSectors MiniSectorTime)
-    , announced : List Announcement
     }
 
 

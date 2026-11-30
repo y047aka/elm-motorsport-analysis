@@ -1,6 +1,6 @@
 module Motorsport.Analysis.CarLog exposing (Line, lines)
 
-{-| One car's race, as the list of what has happened to it: what race control announced about it, the stops it made, and the laps that improved its own best.
+{-| One car's race, as the list of what has happened to it: the stops it made, the laps that improved its own best, and how its race ended.
 
 All three come off the car's laps, which are handed over whole with the clock beside them rather than cut.
 The clock cuts the lines and not the laps.
@@ -12,19 +12,20 @@ against the records. How any of that is drawn belongs to the panel reading it.
 
 -}
 
-import Motorsport.Duration as Duration
+import List.Extra
+import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Instant as Instant exposing (Instant)
 import Motorsport.Lap as Lap exposing (Lap)
-import Motorsport.Lap.Announcement as Announcement exposing (Announcement(..))
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel)
+import Motorsport.Race as Race exposing (Race)
 import Motorsport.Race.Car exposing (Car)
+import Motorsport.Status as Status
 
 
 {-| One line of the Log: the moment, the lap the line is about, what to say
 about it, and the rating that colours it.
 
-`lap` is the lap the line is about: the one the moment fell on for a stop and for
-an announcement, and the one that ran to the time for a best or a record.
+`lap` is the lap the line is about: the one the moment fell on for a stop and for the end of the car's race, and the one that ran to the time for a best or a record.
 
 -}
 type alias Line =
@@ -37,58 +38,24 @@ type alias Line =
 
 {-| What has happened to the car by the clock, newest first.
 
-Where two lines share a moment the announcement is told first: the sort is stable, and the announcements go in ahead of the stops and the bests.
+Where two lines share a moment the end of the race is told first: the sort is stable, and it goes in ahead of the stops and the bests.
 
 -}
-lines : { elapsed : Instant } -> Car -> List Line
-lines clock car =
+lines : { elapsed : Instant } -> Race -> Car -> List Line
+lines clock race car =
     let
-        announcements =
-            announcementsOf clock.elapsed car.laps
+        improvements =
+            List.filter improvedOwnBest car.laps
 
         records =
-            recordTimes announcements
-
-        bests =
-            List.filterMap (personalBestLine records) car.laps
-
-        told =
-            List.filter (toldByOwnBest bests >> not) announcements
+            classRecords (List.filter (\other -> other.metadata.class == car.metadata.class) race.cars) improvements
     in
     List.sortWith laterFirst
-        (List.map announcementLine told
+        (List.filterMap (endLine race car) (List.Extra.last car.laps |> Maybe.map List.singleton |> Maybe.withDefault [])
             ++ List.filterMap (stopLine car.laps) car.laps
-            ++ bests
+            ++ List.filterMap (personalBestLine records) improvements
         )
         |> List.filter (\line -> Instant.compare line.at clock.elapsed /= GT)
-
-
-{-| What was announced on the laps the clock has reached, newest first, each beside the lap it was announced on.
--}
-announcementsOf : Instant -> List Lap -> List ( Lap, Announcement )
-announcementsOf elapsed laps =
-    Lap.completedLapsAt { elapsed = elapsed } laps
-        |> List.concatMap (\lap -> List.map (Tuple.pair lap) lap.announced)
-        |> List.reverse
-
-
-{-| The moments race control announced one of the car's laps as the class's record.
-
-A lap is rated as a record at the moment it took one, not at the moment the clock
-stands on: a line about lap 14 reads as the record lap 14 took, whether or not a
-later lap beat it.
-
--}
-recordTimes : List ( Lap, Announcement ) -> List Instant
-recordTimes =
-    List.filter (Tuple.second >> (==) FastestLap) >> List.map (Tuple.first >> .elapsed)
-
-
-{-| Whether the car's own laps tell the announcement: the lap that took the record improved the car's best as well, so the announcement and that lap's line name one instant and one time, and the lap's line is the one kept.
--}
-toldByOwnBest : List Line -> ( Lap, Announcement ) -> Bool
-toldByOwnBest bests ( lap, announcement ) =
-    announcement == FastestLap && List.any (\best -> Instant.compare best.at lap.elapsed == EQ) bests
 
 
 laterFirst : Line -> Line -> Order
@@ -96,29 +63,29 @@ laterFirst a b =
     Instant.compare b.at a.at
 
 
-announcementLine : ( Lap, Announcement ) -> Line
-announcementLine ( lap, announcement ) =
-    case ( announcement, lap.time ) of
-        ( FastestLap, Just time ) ->
-            { at = lap.elapsed
-            , lap = lap.lap
-            , label = Duration.toString time
-            , level = Performance.Fastest
-            }
+{-| The car's last crossing, told as the race's end for it: `Race.statusAt` tells a car that retired from one that took the flag.
+-}
+endLine : Race -> Car -> Lap -> Maybe Line
+endLine race car final =
+    let
+        ended label =
+            Just { at = final.elapsed, lap = final.lap, label = label, level = Performance.Standard }
+    in
+    case Race.statusAt { elapsed = final.elapsed } car race of
+        Status.Retired ->
+            ended "Retired"
+
+        Status.Checkered ->
+            ended "Finished"
 
         _ ->
-            { at = lap.elapsed
-            , lap = lap.lap
-            , label = Announcement.describe announcement
-            , level = Performance.Standard
-            }
+            Nothing
 
 
 {-| The stop whose out-lap the lap carried: said as the lap the car entered the
 lane on.
 
-A stop the car never came out of has no lane time to say, and is the `Retired`
-event's to tell.
+A stop the car never came out of has no lane time to say, and is the end of the car's race to tell.
 
 -}
 stopLine : List Lap -> Lap -> Maybe Line
@@ -146,34 +113,108 @@ enteredOn allLaps pitLap crossedIn =
         |> Maybe.withDefault (pitLap.lap - 1)
 
 
-{-| The laps that improved the car's own best. The feed carries the best running
-to and including each lap, so a lap whose time is its `best` is one that improved
-it.
-
-A lap that took the race's record makes a line here and no event's line: it
-improved the car's best on the way to taking the record, and the record is left to
-this line, rated as the record.
-
+{-| The feed carries the best running to and including each lap, so a lap whose time is its `best` is one that improved it.
 -}
-personalBestLine : List Instant -> Lap -> Maybe Line
-personalBestLine records lap =
+improvedOwnBest : Lap -> Bool
+improvedOwnBest lap =
     case ( lap.time, lap.best ) of
         ( Just time, Just best ) ->
-            if time == best then
-                Just
-                    { at = lap.elapsed
-                    , lap = lap.lap
-                    , label = Duration.toString time
-                    , level =
-                        if List.any (\record -> Instant.compare record lap.elapsed == EQ) records then
-                            Performance.Fastest
+            time == best
 
-                        else
-                            Performance.PersonalBest
+        _ ->
+            False
+
+
+personalBestLine : List Instant -> Lap -> Maybe Line
+personalBestLine records lap =
+    lap.time
+        |> Maybe.map
+            (\time ->
+                { at = lap.elapsed
+                , lap = lap.lap
+                , label = Duration.toString time
+                , level =
+                    if List.any (\record -> Instant.compare record lap.elapsed == EQ) records then
+                        Performance.Fastest
+
+                    else
+                        Performance.PersonalBest
+                }
+            )
+
+
+{-| The moments one of the candidate laps was faster than any lap its class had completed before it.
+
+A lap is rated as a record at the moment it took one, not at the moment the clock stands on: a line about lap 14 reads as the record lap 14 took, whether or not a later lap beat it.
+A record is always the car's own best as well, so only the laps that improved it are candidates.
+
+Lap 1 is no record, as it is none in the summary's `index.bestTimeChanges`: its first sector runs from the grid, a shorter stretch than any later lap's.
+A time equal to one already set takes nothing.
+
+The candidates must be in the order the car ran them: each classmate's laps are walked forward once, and a candidate out of order is weighed against laps already passed.
+
+-}
+classRecords : List Car -> List Lap -> List Instant
+classRecords classmates candidates =
+    let
+        step candidate ( standings, records ) =
+            let
+                advanced =
+                    List.map (advanceTo candidate.elapsed) standings
+
+                standing =
+                    List.filterMap .fastest advanced |> List.minimum
+            in
+            ( advanced
+            , case ( candidate.time, standing ) of
+                ( Just _, Nothing ) ->
+                    candidate.elapsed :: records
+
+                ( Just time, Just fastest ) ->
+                    if time < fastest then
+                        candidate.elapsed :: records
+
+                    else
+                        records
+
+                ( Nothing, _ ) ->
+                    records
+            )
+    in
+    List.foldl step
+        ( List.map (\other -> { rest = List.filter counts other.laps, fastest = Nothing }) classmates, [] )
+        (List.filter counts candidates)
+        |> Tuple.second
+
+
+counts : Lap -> Bool
+counts lap =
+    lap.lap > 1 && lap.time /= Nothing
+
+
+{-| A classmate's fastest lap completed before the instant, carried forward with the laps not yet passed.
+-}
+advanceTo : Instant -> { rest : List Lap, fastest : Maybe Duration } -> { rest : List Lap, fastest : Maybe Duration }
+advanceTo elapsed standing =
+    case standing.rest of
+        lap :: later ->
+            if Instant.compare lap.elapsed elapsed == LT then
+                advanceTo elapsed
+                    { rest = later
+                    , fastest =
+                        case ( standing.fastest, lap.time ) of
+                            ( Just fastest, Just time ) ->
+                                Just (min fastest time)
+
+                            ( Nothing, time ) ->
+                                time
+
+                            ( fastest, Nothing ) ->
+                                fastest
                     }
 
             else
-                Nothing
+                standing
 
-        _ ->
-            Nothing
+        [] ->
+            standing

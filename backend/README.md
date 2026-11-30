@@ -74,7 +74,7 @@ They hold the fifteen of `Motorsport.MiniSector.all()` in track order, a null be
 `Cli.Load.Validation` runs its five rules as SQL over the round just loaded, leaving only the messages in Flix.
 `Round.Index` reads the two indices a race is read at a moment through — when the lap counter went up (a `GROUP BY`), and when each of the nineteen records changed hands (one window over every record's readings stacked into a column). They ride in the summary.
 
-`Round.Timeline` is the third walk, and is written out twice: what the timeline says of each car that its laps cannot, with the lap of its own each fell on, as the summary's `index.announcements` beside `flagChanges` (`Round.Render.renderSummary`), and the whole of it, the field's flags and start among it, as the timeline column's A2UI surface (`_timeline.jsonl`).
+`Round.Timeline` is the third walk, and is written to a file of its own, the timeline column's A2UI surface (`_timeline.jsonl`).
 `Round.Timeline.fromLaps` is the load's; `Round.Timeline.read` sorts the rows by `elapsed_ms` with `seq` only as the tie, not by their key, which stops agreeing once a row is corrected in SQL.
 `Round.Timeline.detailed` reads each event beside its lap and is handed the `Round.Index` the answer already has; the car's own best of each time is nineteen running minima per car, read off `laps`.
 
@@ -85,7 +85,7 @@ A stop is counted at its out-lap and timed at its in-lap (`Db.Laps.pitOutLap`). 
 
 `Motorsport.Timeline` weighs each car's last crossing against the time limit, `Metadata`'s estimate, so `Round.Summary.particulars` is read first.
 It also fixes the order events sharing an instant come back in: `List.sortBy` is not stable, so the gathering order rides in the sort key and lands in `seq`.
-`Motorsport.Timeline.parts` is where the summary's `announcements` and the row meet; a row that spells no event is `DbErrorKind.Other`.
+`Motorsport.Timeline.parts` is where the event and the row meet; a row that spells no event is `DbErrorKind.Other`.
 
 `Round.Laps` reads where the car stood in the field as it crossed the line with a window beside the lap.
 

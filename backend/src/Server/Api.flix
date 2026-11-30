@@ -130,7 +130,7 @@ pub mod Server.Api {
     def summary(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
         answer(calendar, season, id, e ->
             let seats = Round.Drivers.read(e);
-            Render.renderSummary(Summary.read(e, seats), Index.read(e, seats), Timeline.read(e)))
+            Render.renderSummary(Summary.read(e, seats), Index.read(e, seats)))
 
     /// Reads every lap, as the laps' answer does, for who drove the laps either side of each driver change.
     def timeline(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =

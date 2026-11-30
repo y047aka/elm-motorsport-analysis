@@ -536,7 +536,6 @@ roundFrom summary rawLaps partial =
             summary.startingGrid.entries
                 |> List.map Car.fromStartingGrid
                 |> WecLaps.attach miniSectorNames rawLaps
-                |> WecLaps.announce summary.announcements
                 |> Replay.fromCars
                     { timeLimit = summary.timeLimit
                     , finishedAt = summary.finishedAt

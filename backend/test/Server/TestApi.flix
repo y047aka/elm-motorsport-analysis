@@ -175,8 +175,7 @@ pub mod Server.TestApi {
             {
                 summary  = Render.renderSummary(
                     Summary.read(fuji(), Round.Drivers.read(fuji())),
-                    Index.read(fuji(), Round.Drivers.read(fuji())),
-                    Round.Timeline.read(fuji())
+                    Index.read(fuji(), Round.Drivers.read(fuji()))
                 ),
                 laps     = Render.renderJsonl(Round.Laps.read(fuji(), Round.Drivers.read(fuji()))),
                 timeline = Render.renderTimelineJsonl(Round.TimelineFeed.posts(

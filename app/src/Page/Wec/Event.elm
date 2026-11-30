@@ -27,6 +27,7 @@ import Motorsport.Chart.Tracker.Detail exposing (Detail(..))
 import Motorsport.Class as Class exposing (Class)
 import Motorsport.Clock as Clock
 import Motorsport.Position exposing (Position)
+import Motorsport.Race exposing (Race)
 import Motorsport.Race.Car exposing (Car, CarNumber)
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 import Motorsport.Replay as Replay
@@ -460,7 +461,7 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                         Snapshot.get carNumber snapshot
                             |> Maybe.map
                                 (\car ->
-                                    Html.Lazy.lazy5 (carCard several) (Columns.isCarried placement) m.comparison replay.race.cars snapshot car
+                                    Html.Lazy.lazy5 (carCard several) (Columns.isCarried placement) m.comparison replay.race snapshot car
                                 )
                             |> Maybe.withDefault (text "")
 
@@ -596,8 +597,8 @@ rowTrace m class_ =
         |> Maybe.withDefault ClassColumn.PaceTrace
 
 
-carCard : Bool -> Bool -> CarDetail.Comparison -> List Car -> Snapshot -> CarAt -> Html Msg
-carCard several held comparison cars snapshot car =
+carCard : Bool -> Bool -> CarDetail.Comparison -> Race -> Snapshot -> CarAt -> Html Msg
+carCard several held comparison race snapshot car =
     let
         carNumber =
             car.metadata.carNumber
@@ -622,7 +623,7 @@ carCard several held comparison cars snapshot car =
                     , scrollId = Columns.scrollId carNumber
                     , onScroll = Columns.PanelScrolled carNumber >> ColumnsMsg
                     }
-                    cars
+                    race
                     snapshot
                     car
                 ]

@@ -36,6 +36,7 @@ import Motorsport.Instant as Instant
 import Motorsport.Lap exposing (Lap)
 import Motorsport.LapRange exposing (LapRange)
 import Motorsport.Position as Position exposing (Position)
+import Motorsport.Race exposing (Race)
 import Motorsport.Race.Car exposing (Car)
 import Motorsport.Race.LapHistory as LapHistory
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
@@ -108,11 +109,11 @@ view :
     , scrollId : String
     , onScroll : Float -> msg
     }
-    -> List Car
+    -> Race
     -> Snapshot
     -> CarAt
     -> Html msg
-view config cars snapshot focused =
+view config race snapshot focused =
     let
         rivals =
             rivalsOf snapshot focused
@@ -122,7 +123,7 @@ view config cars snapshot focused =
         , class "h-full grid grid-rows-[auto_minmax(0,1fr)] gap-y-3"
         ]
         [ Header.view
-            { startPosition = startPositionOf cars focused
+            { startPosition = startPositionOf race.cars focused
             , onClose = config.onClose
             , grip = config.grip
             }
@@ -136,7 +137,7 @@ view config cars snapshot focused =
             , class "min-h-0 overflow-y-auto"
             , Html.Events.on "scroll" (Decode.map config.onScroll (Decode.at [ "target", "scrollTop" ] Decode.float))
             ]
-            [ Html.map config.toMsg (panel config.comparison cars snapshot rivals focused) ]
+            [ Html.map config.toMsg (panel config.comparison race snapshot rivals focused) ]
         ]
 
 
@@ -166,14 +167,14 @@ gapOf snapshot maybeInFront chasing =
             Gap.none
 
 
-panel : Comparison -> List Car -> Snapshot -> Rivals -> CarAt -> Html Msg
-panel comparison cars snapshot rivals focused =
+panel : Comparison -> Race -> Snapshot -> Rivals -> CarAt -> Html Msg
+panel comparison race snapshot rivals focused =
     let
         lapHistory =
             Snapshot.lapHistory snapshot
 
         laps =
-            lapsOf cars focused
+            lapsOf race.cars focused
     in
     -- No gap: the sections carry their own padding, and the rule between two of
     -- them wants to sit in the middle of that rather than have space of its own.
@@ -191,7 +192,7 @@ panel comparison cars snapshot rivals focused =
                 focused.metadata
                 (LapHistory.get focused.metadata.carNumber lapHistory |> AnalysisStint.summarize)
             )
-        , container "Log" (EventLog.rows cars snapshot focused.metadata.carNumber)
+        , container "Log" (EventLog.rows race snapshot focused.metadata.carNumber)
         ]
 
 

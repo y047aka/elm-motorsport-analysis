@@ -6,61 +6,77 @@ import Motorsport.Class as Class
 import Motorsport.Driver exposing (Driver)
 import Motorsport.Instant as Instant exposing (Instant)
 import Motorsport.Lap as Lap exposing (Lap)
-import Motorsport.Lap.Announcement exposing (Announcement(..))
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Manufacturer as Manufacturer
+import Motorsport.Race as Race exposing (Race)
 import Motorsport.Race.Car exposing (Car)
 import Motorsport.TestHelpers.Driver exposing (driverNamed)
 import Motorsport.TestHelpers.Lap as TestLap
+import Motorsport.Wec.Class as WecClass
+import Motorsport.Wec.Era as Era
 import Test exposing (Test, describe, test)
 
 
 suite : Test
 suite =
     describe "Motorsport.Analysis.CarLog"
-        [ describe "what was announced"
-            [ test "the car's own, newest first, in the words the field prints them in" <|
+        [ describe "the end of the car's race"
+            [ test "a last crossing short of the time limit is a retirement" <|
                 \_ ->
-                    [ lapAt 1 60000 |> announcing [ OvertakeForLead ]
-                    , lapAt 2 120000 |> announcing [ Retired ]
-                    ]
-                        |> linesBy 200000
+                    [ lapAt 1 60000, lapAt 2 120000 ]
+                        |> endedBy 200000
                         |> List.map (\line -> ( line.lap, line.label ))
-                        |> Expect.equal [ ( 2, "Retired" ), ( 1, "Overtake for Lead" ) ]
-            , test "the class's record is left to the lap that set it" <|
+                        |> Expect.equal [ ( 2, "Retired" ) ]
+            , test "a last crossing past the time limit is a finish" <|
                 \_ ->
-                    -- The announcement and the lap's own line name 60000 and
-                    -- 1:00.000 both, so one of them is kept: the lap's.
-                    [ improved 1 60000 60000 |> announcing [ FastestLap ] ]
+                    [ lapAt 1 60000, lapAt 2 120000 ]
+                        |> endedWithin 100000 200000
+                        |> List.map (\line -> ( line.lap, line.label ))
+                        |> Expect.equal [ ( 2, "Finished" ) ]
+            , test "a last crossing the clock has not reached tells nothing yet" <|
+                \_ ->
+                    [ lapAt 1 60000, lapAt 2 120000 ]
+                        |> endedBy 100000
+                        |> Expect.equal []
+            ]
+        , describe "the class's records"
+            [ test "a lap faster than any its class had completed is the record" <|
+                \_ ->
+                    [ lapAt 1 60000 |> timed 70000, improved 2 60000 120000 ]
+                        |> linesAmong [ classmate [ lapAt 2 100000 |> timed 61000 ] ] 200000
+                        |> List.map (\line -> ( line.lap, line.level ))
+                        |> Expect.equal [ ( 2, Performance.Fastest ) ]
+            , test "a classmate's faster lap before it leaves it the car's own best" <|
+                \_ ->
+                    [ lapAt 1 60000 |> timed 70000, improved 2 60000 120000 ]
+                        |> linesAmong [ classmate [ lapAt 2 100000 |> timed 59000 ] ] 200000
+                        |> List.map (\line -> ( line.lap, line.level ))
+                        |> Expect.equal [ ( 2, Performance.PersonalBest ) ]
+            , test "a time equal to the record takes nothing" <|
+                \_ ->
+                    [ lapAt 1 60000 |> timed 70000, improved 2 60000 120000 ]
+                        |> linesAmong [ classmate [ lapAt 2 100000 |> timed 60000 ] ] 200000
+                        |> List.map .level
+                        |> Expect.equal [ Performance.PersonalBest ]
+            , test "another class's laps are no record of this one's" <|
+                \_ ->
+                    [ lapAt 1 60000 |> timed 70000, improved 2 60000 120000 ]
+                        |> linesAmong [ inAnotherClass [ lapAt 2 100000 |> timed 50000 ] ] 200000
+                        |> List.map .level
+                        |> Expect.equal [ Performance.Fastest ]
+            , test "lap 1 is no record" <|
+                \_ ->
+                    [ improved 1 60000 60000 ]
                         |> linesBy 100000
-                        |> Expect.all
-                            [ List.map .lap >> Expect.equal [ 1 ]
-                            , List.map .label >> Expect.equal [ "1:00.000" ]
-                            , List.map .level >> Expect.equal [ Performance.Fastest ]
-                            ]
+                        |> List.map .level
+                        |> Expect.equal [ Performance.PersonalBest ]
             , test "each record keeps the rating it took, whichever lap broke it next" <|
                 \_ ->
-                    -- Lap 2 is the record at 120000 and lap 1 was the record at
-                    -- 60000, so both lines are rated as records although only one
-                    -- of them is the record the clock stands on.
-                    [ improved 1 60000 60000 |> announcing [ FastestLap ]
-                    , improved 2 55000 120000 |> announcing [ FastestLap ]
-                    ]
-                        |> linesBy 200000
-                        |> List.map (\line -> ( line.lap, line.level ))
-                        |> Expect.equal [ ( 2, Performance.Fastest ), ( 1, Performance.Fastest ) ]
-            , test "a record the car's laps did not improve is the announcement's to tell" <|
-                \_ ->
-                    -- The lap took the class's record without improving the car's own best, so nothing but the announcement tells it.
-                    [ lapAt 1 60000 |> timed 61000 |> bestSoFar 60000 |> announcing [ FastestLap ] ]
-                        |> linesBy 100000
-                        |> List.map (\line -> ( line.lap, line.label, line.level ))
-                        |> Expect.equal [ ( 1, "1:01.000", Performance.Fastest ) ]
-            , test "a lap the clock has not reached announces nothing yet" <|
-                \_ ->
-                    [ lapAt 1 60000, lapAt 2 120000 |> announcing [ Retired ] ]
-                        |> linesBy 100000
-                        |> Expect.equal []
+                    -- Lap 2 was the record at 120000 and the classmate's lap beat it at 150000, so lap 2 is rated as the record it took although the clock stands past it.
+                    [ lapAt 1 60000 |> timed 70000, improved 2 60000 120000 ]
+                        |> linesAmong [ classmate [ lapAt 2 150000 |> timed 55000 ] ] 200000
+                        |> List.map .level
+                        |> Expect.equal [ Performance.Fastest ]
             ]
         , describe "the laps"
             [ test "a stop is told as the lap the car crossed into the lane on" <|
@@ -95,11 +111,8 @@ suite =
                     , improved 3 59000 180000
                     ]
                         |> linesBy 400000
-                        |> List.map (\line -> ( line.lap, line.label, line.level ))
-                        |> Expect.equal
-                            [ ( 3, "59.000", Performance.PersonalBest )
-                            , ( 1, "1:00.000", Performance.PersonalBest )
-                            ]
+                        |> List.map (\line -> ( line.lap, line.label ))
+                        |> Expect.equal [ ( 3, "59.000" ), ( 1, "1:00.000" ) ]
             , test "a lap the clock has not run makes no line" <|
                 \_ ->
                     [ improved 1 60000 60000
@@ -111,15 +124,21 @@ suite =
                         |> Expect.equal [ ( 1, "1:00.000" ) ]
             ]
         , describe "the order"
-            [ test "an announcement leads the lines of its moment, and a crossing is told before the lap it ended" <|
+            [ test "the end of the car's race leads the lines of its moment" <|
+                \_ ->
+                    [ improved 1 60000 60000, improved 2 55000 120000 ]
+                        |> endedBy 200000
+                        |> List.map .label
+                        |> Expect.equal [ "Retired", "55.000", "1:00.000" ]
+            , test "a crossing into the lane is told before the lap it ended" <|
                 \_ ->
                     [ improved 1 60000 60000
-                    , improved 2 55000 243000 |> announcing [ OvertakeForLead ]
+                    , improved 2 55000 243000
                     , lapAt 3 313000 |> timed 70000 |> bestSoFar 55000 |> outOfLane 70000
                     ]
                         |> linesBy 400000
                         |> List.map .label
-                        |> Expect.equal [ "Overtake for Lead", "Pit", "55.000", "1:00.000" ]
+                        |> Expect.equal [ "Pit", "55.000", "1:00.000" ]
             ]
         ]
 
@@ -128,9 +147,66 @@ suite =
 -- FIXTURES
 
 
+{-| The car's lines with a lap still to run past the clock, so its race has not ended.
+-}
 linesBy : Int -> List Lap -> List CarLog.Line
-linesBy ms laps =
-    CarLog.lines (clock ms) (carWith laps)
+linesBy =
+    linesAmong []
+
+
+linesAmong : List Car -> Int -> List Lap -> List CarLog.Line
+linesAmong others ms laps =
+    let
+        car =
+            carWith (laps ++ [ lapAt 99 99999999 ])
+    in
+    CarLog.lines (clock ms) (raceOf { timeLimit = sixHours } (car :: others)) car
+
+
+{-| The car's lines where its laps are all it ran, in a race of six hours.
+-}
+endedBy : Int -> List Lap -> List CarLog.Line
+endedBy =
+    endedWithin sixHours
+
+
+endedWithin : Int -> Int -> List Lap -> List CarLog.Line
+endedWithin timeLimit ms laps =
+    CarLog.lines (clock ms) (raceOf { timeLimit = timeLimit } [ carWith laps ]) (carWith laps)
+
+
+sixHours : Int
+sixHours =
+    21600000
+
+
+raceOf : { timeLimit : Int } -> List Car -> Race
+raceOf { timeLimit } =
+    Race.fromCars { timeLimit = Instant.fromDuration timeLimit, index = Race.emptyIndex }
+
+
+classmate : List Lap -> Car
+classmate laps =
+    let
+        car =
+            carWith laps
+
+        metadata =
+            car.metadata
+    in
+    { car | metadata = { metadata | carNumber = "8" } }
+
+
+inAnotherClass : List Lap -> Car
+inAnotherClass laps =
+    let
+        car =
+            classmate laps
+
+        metadata =
+            car.metadata
+    in
+    { car | metadata = { metadata | carNumber = "92", class = Class.fromString (WecClass.grid Era.Gt3AsThirdClass) "LMGT3" } }
 
 
 clock : Int -> { elapsed : Instant }
@@ -176,11 +252,6 @@ intoLane lap =
 outOfLane : Int -> Lap -> Lap
 outOfLane laneTime lap =
     { lap | crossing = Lap.ExitAtStart laneTime }
-
-
-announcing : List Announcement -> Lap -> Lap
-announcing announced lap =
-    { lap | announced = announced }
 
 
 carWith : List Lap -> Car
