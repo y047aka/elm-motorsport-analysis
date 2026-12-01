@@ -20,6 +20,7 @@ import Html.Attributes exposing (attribute, class, style, title)
 import Html.Events exposing (onClick)
 import Html.Keyed as Keyed
 import Html.Lazy as Lazy
+import List.Extra
 import Motorsport.Analysis.Energy as Energy exposing (Energy)
 import Motorsport.Class as Class exposing (Class)
 import Motorsport.Driver as Driver
@@ -28,7 +29,7 @@ import Motorsport.Gap as Gap
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Leaderboard as Leaderboard
 import Motorsport.Position exposing (Position)
-import Motorsport.Race.Car exposing (CarNumber, Metadata)
+import Motorsport.Race.Car exposing (Car, CarNumber, Metadata)
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 import Motorsport.Status as Status
 import UI.Shadcn.Card as Card
@@ -39,9 +40,9 @@ import View.SectorPie as SectorPie
 
 
 {-| What the panel is given: the tag for picking a car, the cars that already
-have a column of their own, the width the page stands it at, and where each
-car started — the grid place the moved column counts from, which a `CarAt`
-does not hold and only the round's entries know.
+have a column of their own, the width the page stands it at, and the round's
+entries — where each car started, the grid place the moved column counts from,
+is theirs, and a `CarAt` does not hold it.
 
 `openColumn` is asked of every class: a message for the class's own column where
 the strip has none, and nothing where the column is standing. See
@@ -59,7 +60,7 @@ type alias Config msg =
     , withColumns : List CarNumber
     , openColumn : Class -> Maybe msg
     , width : Float
-    , startPosition : CarNumber -> Maybe Position
+    , cars : List Car
     , energy : Energy.Table
     }
 
@@ -287,7 +288,13 @@ classSection config ( class_, cars ) =
                 |> List.map
                     (\item ->
                         ( item.metadata.carNumber
-                        , Lazy.lazy (carRow config.onSelect) (row config item)
+                        , Lazy.lazy6 carRowAt
+                            config.onSelect
+                            config.width
+                            (List.member item.metadata.carNumber config.withColumns)
+                            config.cars
+                            config.energy
+                            item
                         )
                     )
             )
@@ -349,8 +356,15 @@ type alias Row =
     }
 
 
-row : Config msg -> CarAt -> Row
-row config item =
+{-| A row drawn from its car: `Html.Lazy` compares what it is handed by reference, the function included, so the rows are handed this function unapplied, with the snapshot's own `CarAt` and the round's own entries rather than a `Row` or a lookup built on each render.
+-}
+carRowAt : (CarNumber -> msg) -> Float -> Bool -> List Car -> Energy.Table -> CarAt -> Html msg
+carRowAt onSelect panelWidth hasColumn cars energy item =
+    carRow onSelect (row panelWidth hasColumn cars energy item)
+
+
+row : Float -> Bool -> List Car -> Energy.Table -> CarAt -> Row
+row panelWidth hasColumn cars energy item =
     let
         lastLapTime =
             case item.lastLap of
@@ -370,11 +384,11 @@ row config item =
             else
                 ( Duration.toStringToTenths item.currentLap.elapsed, Performance.textColorOf item.currentLap.performance )
     in
-    { width = config.width
+    { width = panelWidth
     , metadata = item.metadata
     , position = item.standing.position
     , isInPit = item.status == Status.InPit
-    , hasColumn = List.member item.metadata.carNumber config.withColumns
+    , hasColumn = hasColumn
     , driver = Driver.initialsAndSurname item.currentDriver
     , ahead = Gap.toString item.standing.intervalToAhead
     , last = lastLapTime.text
@@ -386,25 +400,20 @@ row config item =
     , laps = String.fromInt item.standing.lapsCompleted
     , sectorSlots = SectorPie.slots item
     , energy =
-        Energy.level item.metadata.carNumber item.standing.lapsCompleted config.energy
+        Energy.level item.metadata.carNumber item.standing.lapsCompleted energy
     , move =
         -- The grid place arrives by car number rather than from the `CarAt`,
         -- which does not hold one; unknown reads as a place held.
-        { startPosition = config.startPosition item.metadata.carNumber
+        { startPosition =
+            List.Extra.find (\car -> car.metadata.carNumber == item.metadata.carNumber) cars
+                |> Maybe.map .startPosition
         , position = item.standing.position
         }
     }
 
 
-{-| The row's pieces, read off the `CarAt` by `row` rather than passed to this
-alongside it. A thunk's arguments are compared by `===`, and a `CarAt` is
-built afresh at every clock; the metadata is the car's own, which the race
-holds still, and the rest are strings and flags compared by value. `onSelect`
-is the caller's own tag, which is held still too.
-
-The row reads as the number of the car it picks rather than as its columns,
+{-| The row reads as the number of the car it picks rather than as its columns,
 which are the position and driver the reader already has in front of them.
-
 -}
 carRow : (CarNumber -> msg) -> Row -> Html msg
 carRow onSelect r =

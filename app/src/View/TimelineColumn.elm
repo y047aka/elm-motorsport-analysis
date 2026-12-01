@@ -43,6 +43,8 @@ init =
 The corner belongs to the strip rather than to the column: the same controls close
 and carry every other column, and they answer to the page's own message.
 
+`earlier` is a thunk's argument, which `Html.Lazy` compares by reference: hand over one value held across renders, not a constructor applied in the view, or the posts are drawn again on every render.
+
 -}
 view :
     { corner : List (Html msg)
@@ -66,7 +68,8 @@ view controls model cars surface clock =
     case surface of
         TimelineFeed.Read feed ->
             frame
-                (Html.Lazy.lazy5 (posts controls.earlier)
+                (Html.Lazy.lazy6 posts
+                    controls.earlier
                     model
                     cars
                     feed

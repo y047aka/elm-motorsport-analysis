@@ -345,18 +345,6 @@ mainGrid round keys m =
         ]
 
 
-{-| Where each car started, by number: the grid the standings and a class's own
-column measure a move against.
-
-Foldr, so that where the source data has two cars under one number the one
-running ahead wins, as in `Snapshot.get`.
-
--}
-gridOf : List Car -> Dict CarNumber Position
-gridOf cars =
-    List.foldr (\car -> Dict.insert car.metadata.carNumber car.startPosition) Dict.empty cars
-
-
 {-| The live standings, standing to the left of the strip rather than as one
 of its columns, and a grip to drag them wider or narrower.
 The grip stands in the gap between the two tracks: its container's `w-2.5`
@@ -367,10 +355,6 @@ drag goes on.
 -}
 standingsCell : String -> List Columns.StripKey -> Model -> Energy.Table -> Snapshot -> List Car -> Html Msg
 standingsCell cell keys m energy snapshot cars =
-    let
-        startPositions =
-            gridOf cars
-    in
     div
         [ Attributes.class cell ]
         [ LiveStandings.view
@@ -378,7 +362,7 @@ standingsCell cell keys m energy snapshot cars =
             , withColumns = List.map (.metadata >> .carNumber) (Columns.carsIn snapshot keys)
             , openColumn = openColumn keys
             , width = m.standings.size
-            , startPosition = \number -> Dict.get number startPositions
+            , cars = cars
             , energy = energy
             }
             snapshot
@@ -461,7 +445,7 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                         Snapshot.get carNumber snapshot
                             |> Maybe.map
                                 (\car ->
-                                    Html.Lazy.lazy5 (carCard several) (Columns.isCarried placement) m.comparison replay.race snapshot car
+                                    Html.Lazy.lazy6 carCard several (Columns.isCarried placement) m.comparison replay.race snapshot car
                                 )
                             |> Maybe.withDefault (text "")
 
@@ -480,7 +464,7 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                     Columns.Timeline ->
                         TimelineColumn.view
                             { corner = cornerControls (corner several (Columns.isCarried placement) Columns.Timeline)
-                            , earlier = TimelineColumnMsg Feed.ShowEarlierEvents
+                            , earlier = showEarlierEvents
                             }
                             m.timelineColumn
                             replay.race.cars
@@ -510,6 +494,13 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                        )
                 )
                 (List.map2 columnCell keys placements)
+
+
+{-| Top-level, so it is one value across renders: `View.TimelineColumn` hands it to `Html.Lazy`, which compares by reference, and a constructor applied in the view is a new value on each render.
+-}
+showEarlierEvents : Msg
+showEarlierEvents =
+    TimelineColumnMsg Feed.ShowEarlierEvents
 
 
 columnGrip : Bool -> Columns.StripKey -> Html Msg
@@ -597,6 +588,8 @@ rowTrace m class_ =
         |> Maybe.withDefault ClassColumn.PaceTrace
 
 
+{-| `Html.Lazy` compares what it is handed by reference, the function included, so it is handed this function unapplied.
+-}
 carCard : Bool -> Bool -> CarDetail.Comparison -> Race -> Snapshot -> CarAt -> Html Msg
 carCard several held comparison race snapshot car =
     let
