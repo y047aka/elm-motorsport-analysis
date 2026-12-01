@@ -213,8 +213,8 @@ pub mod Round.Timeline {
 
     /// Where a class's lead was held by a call: the leader of a class whose second car
     /// across the line was within `pressure()` of it, both of them on the road, on
-    /// `heldFor()` laps in a row. The event is the run's first lap, timed at the
-    /// leader's crossing of it.
+    /// `heldFor()` laps in a row. The event is the run's first lap, and it is the
+    /// chasing car's: timed at its own crossing of that lap, and naming the car ahead.
     ///
     /// The gap is two crossings of one lap apart, the way `Motorsport.Gap` measures
     /// one, so a car a lap back is never in a battle with the leader.
@@ -235,8 +235,11 @@ pub mod Round.Timeline {
                 |> List.flatten;
         Sql.statement(
             ("WITH ${crossed(x)}," ::
+                // The laps a class's lead was contested on, kept under the chasing
+                // car's own name: the event is its crossing that is posted.
             "${contested} AS (" ::
-            "SELECT ${ahead#carClass}, ${ahead#lapNumber}, ${ahead#carNumber}, ${ahead#elapsedMs}" ::
+            "SELECT ${ahead#carClass}, ${ahead#lapNumber}," ::
+            "${behind#carNumber}, ${behind#elapsedMs}, ${ahead#carNumber} AS ${Schema.name(aheadCar())}" ::
             "FROM ${l#table} AS ${ahead#table}" ::
             "JOIN ${l#table} AS ${behind#table}" ::
             "ON ${behind#carClass} = ${ahead#carClass}" ::
@@ -253,14 +256,20 @@ pub mod Round.Timeline {
                 ++ restOfRun
                 ++ ("ORDER BY ${d#elapsedMs}" :: Nil),
             Map#{ "scope" => Laps.scope(entry, Nil) },
-            (d#carNumber, d#elapsedMs, d#lapNumber))
-            |> Sql.reading(match (carNumber, elapsed, lapNumber) ->
+            (d#carNumber, d#elapsedMs, d#lapNumber, Schema.qualified("d", aheadCar())))
+            |> Sql.reading(match (carNumber, elapsed, lapNumber, closingOn) ->
                 {
                     carNumber = carNumber,
+                    closingOn = closingOn,
                     elapsed = Util.Duration.fromMillis(elapsed),
                     lapNumber = lapNumber
                 })
             |> Sql.selectAll
+
+    /// The car ahead on a contested lap, under the name the run's first lap is read
+    /// out of.
+    def aheadCar(): Column[LapRow, String] =
+        Schema.derived("ahead_car", "text", Sql.text)
 
     /// How far behind the leader a car has to cross the line for the lead to be
     /// contested.

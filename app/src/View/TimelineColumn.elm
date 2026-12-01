@@ -132,9 +132,9 @@ post carsByNumber bucket p =
                     }
 
                 Catalog.ByFrame slots ->
-                    { avatar = node slots.avatar
-                    , headline = node slots.headline
-                    , author = node slots.author
+                    { avatar = node carsByNumber slots.avatar
+                    , headline = node carsByNumber slots.headline
+                    , author = node carsByNumber slots.author
                     }
     in
     { key = p.key
@@ -142,19 +142,26 @@ post carsByNumber bucket p =
     , headline = frame.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , author = frame.author
-    , body = node p.body
+    , body = node carsByNumber p.body
     , stamp = p.stamp
     }
 
 
-node : Catalog.Node -> Html msg
-node n =
+{-| A post's body, or one of a `Post`'s four slots. Cars are looked up in the field, so a
+body naming a second car is drawn with its class.
+-}
+node : Dict String Car -> Catalog.Node -> Html msg
+node cars n =
     case n of
         Catalog.Text string ->
             text string
 
         Catalog.RaceControlAvatar flag ->
             raceControl flag
+
+        Catalog.Chasing ahead ->
+            div [ Attributes.class "flex items-center gap-x-1.5" ]
+                [ text "Chasing", carLabel ahead (Dict.get ahead cars) ]
 
         Catalog.Handover { handedOver, tookOver } ->
             text

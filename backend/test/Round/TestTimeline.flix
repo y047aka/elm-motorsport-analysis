@@ -47,13 +47,13 @@ pub mod Round.TestTimeline {
 
     def name(carEvent: CarEvent): String =
         match carEvent {
-            case CarEvent.OvertakeForLead => "overtakeForLead"
-            case CarEvent.LeaderInPit     => "leaderInPit"
-            case CarEvent.LeadBattle      => "leadBattle"
-            case CarEvent.FastestLap      => "fastestLap"
-            case CarEvent.DriverChange    => "driverChange"
-            case CarEvent.Retired         => "retired"
-            case CarEvent.Finished        => "finished"
+            case CarEvent.OvertakeForLead   => "overtakeForLead"
+            case CarEvent.LeaderInPit       => "leaderInPit"
+            case CarEvent.LeadBattle(_)     => "leadBattle"
+            case CarEvent.FastestLap        => "fastestLap"
+            case CarEvent.DriverChange      => "driverChange"
+            case CarEvent.Retired           => "retired"
+            case CarEvent.Finished          => "finished"
         }
 
     def named(what: String, events: List[Event]): List[(String, String, String)] =
@@ -93,6 +93,15 @@ pub mod Round.TestTimeline {
 
     def leadNames(): List[String] =
         "overtakeForLead" :: "leaderInPit" :: Nil
+
+    /// `(when, chasing, chased)` for every battle: two cars are the event, which is
+    /// what a test asking who is on whom wants.
+    def battles(events: List[Event]): List[(String, String, String)] =
+        events |> List.filterMap(event -> match event#eventType {
+            case EventType.Of(carNumber, CarEvent.LeadBattle(ahead)) =>
+                Some((Util.Duration.format(event#elapsed), carNumber, ahead))
+            case _ => None
+        })
 
     // ---------------------------------------------------------------- laps
 
@@ -422,8 +431,8 @@ pub mod Round.TestTimeline {
 
     // ------------------------------------------------------------ lead battles
 
-    /// Four laps of a rival within a call is a battle, and it is the leader's: the
-    /// event is the run's first lap, at the leader's own crossing of it.
+    /// Four laps of a rival within a call is a battle, and it is the chasing car's:
+    /// the event is the run's first lap, at that car's own crossing of it.
     @Test
     def aRunOfLapsTheLeadIsHeldByACallIsABattle(): Unit \ {Assert, IO} =
         let events = timelineOf("1:00:00.000",
@@ -433,8 +442,7 @@ pub mod Round.TestTimeline {
             lap("7", 4, "240.000") :: lap("8", 4, "240.500") ::
             lap("7", 5, "300.000") :: lap("8", 5, "302.000") ::
             Nil);
-        Assert.assertTrue(named("leadBattle", events) ==
-            ("1:00.000", "leadBattle", "7") :: Nil)
+        Assert.assertTrue(battles(events) == ("1:00.500", "8", "7") :: Nil)
 
     /// Three laps of the same pressure is a car catching another up, which is what
     /// the next lap answers, and no battle.
@@ -446,7 +454,7 @@ pub mod Round.TestTimeline {
             lap("7", 3, "180.000") :: lap("8", 3, "180.500") ::
             lap("7", 4, "240.000") :: lap("8", 4, "243.000") ::
             Nil);
-        Assert.assertTrue(named("leadBattle", events) == Nil)
+        Assert.assertTrue(battles(events) == Nil)
 
     /// A rival turning down the pit lane is not pressuring the lead, however close
     /// its crossing is.
@@ -458,10 +466,10 @@ pub mod Round.TestTimeline {
             lap("7", 3, "180.000") :: boxLap("8", 3, "180.500") ::
             lap("7", 4, "240.000") :: boxLap("8", 4, "240.500") ::
             Nil);
-        Assert.assertTrue(named("leadBattle", events) == Nil)
+        Assert.assertTrue(battles(events) == Nil)
 
     /// A battle the field drove out of and into again is two: a run is posted where
-    /// the lap before it was no battle, and the second one is the second leader's.
+    /// the lap before it was no battle, and each one is the chasing car's.
     @Test
     def aBattleThatStartsAgainIsTwo(): Unit \ {Assert, IO} =
         let events = timelineOf("1:00:00.000",
@@ -475,9 +483,9 @@ pub mod Round.TestTimeline {
             lap("8", 8, "480.000") :: lap("7", 8, "480.500") ::
             lap("8", 9, "540.000") :: lap("7", 9, "540.500") ::
             Nil);
-        Assert.assertTrue(named("leadBattle", events) ==
-            ("1:00.000", "leadBattle", "7") ::
-            ("6:00.000", "leadBattle", "8") :: Nil)
+        Assert.assertTrue(battles(events) ==
+            ("1:00.500", "8", "7") ::
+            ("6:00.500", "7", "8") :: Nil)
 
     /// The two are measured a class at a time: a Hypercar and an LMGT3 car a call
     /// apart across the line lead different classes and fight nobody.
@@ -489,7 +497,7 @@ pub mod Round.TestTimeline {
             lap("7", 3, "180.000") :: gtLap("91", 3, "180.500") ::
             lap("7", 4, "240.000") :: gtLap("91", 4, "240.500") ::
             Nil);
-        Assert.assertTrue(named("leadBattle", events) == Nil)
+        Assert.assertTrue(battles(events) == Nil)
 
     // ------------------------------------------------------------------ flags
 

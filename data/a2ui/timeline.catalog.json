@@ -81,6 +81,15 @@
         "tookOver": { "type": "string", "description": "As the timing feed spells it." }
       },
       "required": ["component", "handedOver", "tookOver"]
+    },
+    "Chasing": {
+      "type": "object",
+      "description": "The post's car is closing on this one: the car ahead, named by its number, which the renderer draws as it draws any other car.",
+      "properties": {
+        "component": { "const": "Chasing" },
+        "ahead": { "type": "string", "description": "The car's number." }
+      },
+      "required": ["component", "ahead"]
     }
   },
   "functions": {},
@@ -129,7 +138,8 @@
         { "$ref": "#/components/Text" },
         { "$ref": "#/components/RaceControlAvatar" },
         { "$ref": "#/components/FastestLap" },
-        { "$ref": "#/components/Handover" }
+        { "$ref": "#/components/Handover" },
+        { "$ref": "#/components/Chasing" }
       ]
     },
     "anyFunction": {
