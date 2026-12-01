@@ -1,4 +1,4 @@
-module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline, gapToCarView)
+module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline, gapAmongView)
 
 {-| The relative-gap chart: [`RelativeGap`](Motorsport-Analysis-RelativeGap)
 drawn full-width with axes ([`gapChartView`](#gapChartView)) or at card size
@@ -8,9 +8,9 @@ Both are given the cars as [`Rivals`](Motorsport-Analysis-Rivals) and take a
 wider ring of it to baseline on than they draw; how much wider, and why, is
 [`drawnRivals`](#drawnRivals).
 
-[`gapToCarView`](#gapToCarView) is the same chart for a set of cars the caller names, measured against one of them.
+[`gapAmongView`](#gapAmongView) draws a set of cars the caller names, measured against a group the caller names too.
 
-@docs gapChartView, gapSparkline, gapToCarView
+@docs gapChartView, gapSparkline, gapAmongView
 
 -}
 
@@ -138,40 +138,40 @@ gapChartView range snapshot rivals =
             )
 
 
-{-| The full chart for the cars given, each measured against the first of them, which runs flat along the zero line.
+{-| The gaps of the cars `drawn`, measured against the mean of `among`, at the size and weight a class's column draws its curves: every line drawn is the reader's, so every line is drawn whole and named at its end, and the axes are left off as they are there.
 
-Against one car and not against the group's mean: with two or three cars, a mean is the mirror the cars are drawn in, and the line one car draws would be the other's moves as much as its own.
-A lap the first car ran through the lane gives the others no point.
+`among` is the caller's: the cars around and between the ones drawn, so that no line is measured against a mean of itself and its rival, which would draw the two as each other's mirror.
 
 `Nothing` where the range holds none of the laps the chart would draw.
 
 -}
-gapToCarView : LapRange -> Snapshot -> List CarAt -> Maybe (Html msg)
-gapToCarView range snapshot cars =
+gapAmongView : LapRange -> Snapshot -> { drawn : List CarAt, among : List CarAt } -> Maybe (Html msg)
+gapAmongView range snapshot { drawn, among } =
     let
         lapHistory =
             Snapshot.lapHistory snapshot
 
-        drawn =
-            List.head cars
-                |> Maybe.andThen (historyOf lapHistory >> RelativeGap.baseline range)
+        plotted =
+            among
+                |> List.concatMap (historyOf lapHistory)
+                |> RelativeGap.baseline range
                 |> Maybe.map
                     (\baseline ->
                         plotGaps
                             { baseline = baseline
-                            , display = List.map (carLine range lapHistory Focused) cars
+                            , display = List.map (carLine range lapHistory Focused) drawn
                             }
                     )
                 |> Maybe.withDefault []
     in
-    if List.all (.points >> List.isEmpty) drawn then
+    if List.all (.points >> List.isEmpty) plotted then
         Nothing
 
     else
         Just
-            (gapChartViewWith { dimensions = consolidated, showAxes = True }
+            (gapChartViewWith { dimensions = matchupStrip, showAxes = False }
                 ( toFloat range.first, toFloat (max range.last (range.first + 1)) )
-                { scaleOn = drawn, draw = drawn }
+                { scaleOn = plotted, draw = plotted }
             )
 
 
@@ -414,6 +414,13 @@ zeroReferenceLine { x1, x2, y } =
         , SvgAttr.strokeDasharray "2 2"
         ]
         []
+
+
+{-| A matchup's comparison: the rival strip's width, so its lines are as heavy, taller for the several cars it holds, and room at the right for their numbers.
+-}
+matchupStrip : Dimensions
+matchupStrip =
+    { width = 200, height = 72, padding = { top = 4, right = 18, bottom = 4, left = 3 } }
 
 
 {-| The in-card rival comparison.
