@@ -16,7 +16,6 @@ import Motorsport.Class as Class
 import Motorsport.Driver as Driver
 import Motorsport.Duration as Duration
 import Motorsport.Gap as Gap
-import Motorsport.LapRange exposing (LapRange)
 import Motorsport.Race.Car exposing (CarNumber)
 import Motorsport.Race.LapHistory exposing (LapHistory)
 import Motorsport.Race.Snapshot exposing (CarAt)
@@ -33,20 +32,9 @@ type alias Picks msg =
     }
 
 
-{-| The laps a trend is read over: the last five the car behind has finished, which is the stretch `Simulation.Pace.Catch`'s figures were measured on.
--}
-recentLaps : CarAt -> LapRange
-recentLaps behind =
-    { first = max 1 (behind.standing.lapsCompleted - 4)
-    , last = behind.standing.lapsCompleted
-    }
-
-
-{-| One car of a battle; `chasing` is the duel it is the car behind in, which the car at the head of a battle has none of.
--}
 view : Layout -> Picks msg -> LapHistory -> CarAt -> Maybe Duel -> Html msg
 view layout config history item chasing =
-    row layout config item (Maybe.map (\duel -> ( duel, Battles.trend (recentLaps duel.behind) history duel )) chasing)
+    row layout config item (Maybe.map (\duel -> ( duel, Battles.trend (Battles.trendLaps duel.behind) history duel )) chasing)
 
 
 {-| How much of the row the car gets. `WithPortrait` is the row a class's column draws, the car's photograph down the right edge, and the laps to a catch beside the trend rather than in a track of their own.

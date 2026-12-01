@@ -1,6 +1,6 @@
 module View.BattleColumn exposing (view)
 
-{-| The battles of the whole field as a column of the strip: every run of class-mates within `threshold` of the one ahead, the closest first.
+{-| The battles of the whole field as a column of the strip: every run of class-mates fighting the one ahead, the closest first; what counts as fighting is [`Battles.among`](Motorsport-Analysis-Battles#among)'s.
 
 A class's column says how its cars stand; this says where, across the classes, a place is being fought for now.
 Each car is a [`BattleRow`](View-BattleRow), and each battle's head opens a matchup of its cars, to be followed in a column of their own.
@@ -10,11 +10,10 @@ Each car is a [`BattleRow`](View-BattleRow), and each battle's head opens a matc
 -}
 
 import Html exposing (Html, button, div, text)
-import Html.Attributes exposing (attribute, class)
+import Html.Attributes exposing (attribute, class, title)
 import Html.Events exposing (onClick)
 import Html.Keyed as Keyed
 import Motorsport.Analysis.Battles as Battles exposing (Battle)
-import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Race.Car exposing (CarNumber)
 import Motorsport.Race.LapHistory exposing (LapHistory)
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
@@ -43,7 +42,7 @@ view : Config msg -> Snapshot -> Html msg
 view config snapshot =
     let
         battles =
-            Battles.within threshold snapshot
+            Battles.among snapshot
 
         history =
             Snapshot.lapHistory snapshot
@@ -57,7 +56,7 @@ view config snapshot =
                     , case battles of
                         [] ->
                             div [ class "text-[11px] text-muted-foreground" ]
-                                [ text ("No class-mates within " ++ Duration.toStringToTenths threshold ++ "s of each other.") ]
+                                [ text "No class-mates fighting each other." ]
 
                         _ ->
                             Keyed.node "div"
@@ -75,21 +74,14 @@ head : Config msg -> List Battle -> Html msg
 head config battles =
     div [ class "flex items-center gap-x-2" ]
         [ div [ class "text-xs font-semibold tracking-tight" ] [ text "Battles" ]
-        , div [ class "ms-auto text-[10px] text-muted-foreground tabular-nums whitespace-nowrap" ]
-            [ text (String.fromInt (List.length battles) ++ " within " ++ Duration.toStringToTenths threshold ++ "s") ]
+        , div
+            [ class "ms-auto text-[10px] text-muted-foreground tabular-nums whitespace-nowrap"
+            , title "Class-mates within 1.5s at the line for two laps, or within 3s and inside 1s or closing to it within three laps"
+            ]
+            [ text (String.fromInt (List.length battles)) ]
         , div [ class "flex items-start gap-x-1" ]
             (List.filterMap identity [ config.grip, Maybe.map Header.closeButton config.onClose ])
         ]
-
-
-{-| What counts as a battle, and the only figure the column offers.
-
-Chosen against the two 2025 rounds a checkout keeps: at 2.0s about half of the laps a pair spent as a battle belonged to fights that lasted three laps or more, against under a third at 1.0s, where seven pairs in ten were gone by the next line.
-
--}
-threshold : Duration
-threshold =
-    2000
 
 
 {-| One battle: its class and the press that opens a matchup of its cars, then its cars from the front, each but the first with the gap to the one ahead of it.
