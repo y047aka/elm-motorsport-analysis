@@ -19,6 +19,7 @@ import Motorsport.Analysis.Battles exposing (Duel)
 import Motorsport.Analysis.Energy as Energy
 import Motorsport.Analysis.SegmentPace as SegmentPace
 import Motorsport.Analysis.Stint as AnalysisStint
+import Motorsport.Chart.Common as ChartCommon
 import Motorsport.Chart.GapChart as GapChart
 import Motorsport.Chart.Tracker as TrackerChart
 import Motorsport.Chart.Tracker.Circuit as Circuit
@@ -165,7 +166,7 @@ lapsShown =
 gapSection : Snapshot -> List CarAt -> Html msg
 gapSection snapshot cars =
     section ("Gap to the cars around them, last " ++ String.fromInt gapLaps ++ " laps")
-        (GapChart.gapAmongView (lastLaps gapLaps cars) snapshot { drawn = cars, among = around snapshot cars }
+        (GapChart.gapAmongView (lastLaps gapLaps cars) snapshot { drawn = List.map2 (\car look -> { car = car, pattern = look.pattern }) cars (looksOf cars), among = around snapshot cars }
             |> Maybe.withDefault (empty "No laps to measure yet.")
         )
 
@@ -430,7 +431,7 @@ dominance track history cars =
 
 {-| How a car's paint looks: the colour its maker races in, and, where a car before it in the matchup already wears that colour, a broken line, as two cars of one team are told apart.
 -}
-looksOf : List CarAt -> List { color : String, pattern : Circuit.Pattern }
+looksOf : List CarAt -> List { color : String, pattern : ChartCommon.Pattern }
 looksOf cars =
     List.indexedMap
         (\index car ->
@@ -447,19 +448,19 @@ looksOf cars =
             , pattern =
                 case modBy 3 before of
                     0 ->
-                        Circuit.Solid
+                        ChartCommon.Solid
 
                     1 ->
-                        Circuit.Dashed
+                        ChartCommon.Dashed
 
                     _ ->
-                        Circuit.Dotted
+                        ChartCommon.Dotted
             }
         )
         cars
 
 
-swatch : { color : String, pattern : Circuit.Pattern } -> Html msg
+swatch : { color : String, pattern : ChartCommon.Pattern } -> Html msg
 swatch look =
     Svg.svg [ SvgAttr.width "24", SvgAttr.height "6", SvgAttr.viewBox "0 0 24 6" ]
         [ Svg.line
@@ -471,13 +472,13 @@ swatch look =
              , SvgAttr.strokeWidth "4"
              ]
                 ++ (case look.pattern of
-                        Circuit.Solid ->
+                        ChartCommon.Solid ->
                             []
 
-                        Circuit.Dashed ->
+                        ChartCommon.Dashed ->
                             [ SvgAttr.strokeDasharray "6 3" ]
 
-                        Circuit.Dotted ->
+                        ChartCommon.Dotted ->
                             [ SvgAttr.strokeDasharray "2 2" ]
                    )
             )
@@ -499,13 +500,13 @@ bar paints =
                     , style "background-color" paint.color
                     , style "opacity"
                         (case paint.pattern of
-                            Circuit.Solid ->
+                            ChartCommon.Solid ->
                                 "1"
 
-                            Circuit.Dashed ->
+                            ChartCommon.Dashed ->
                                 "0.6"
 
-                            Circuit.Dotted ->
+                            ChartCommon.Dotted ->
                                 "0.35"
                         )
                     , title paint.note

@@ -20,7 +20,7 @@ import Internal.Statistics exposing (iqrFences)
 import List.Extra
 import Motorsport.Analysis.RelativeGap as RelativeGap exposing (Baseline)
 import Motorsport.Analysis.Rivals as Rivals exposing (Rivals)
-import Motorsport.Chart.Common exposing (Dimensions, Emphasis(..), Scales, consolidated, lapAxis, lapGridLines, renderLine, sortForDrawing, svg, xContinuousScale, yAxis)
+import Motorsport.Chart.Common exposing (Dimensions, Emphasis(..), Pattern(..), Scales, consolidated, lapAxis, lapGridLines, renderLine, sortForDrawing, svg, xContinuousScale, yAxis)
 import Motorsport.Lap exposing (Lap)
 import Motorsport.LapRange as LapRange exposing (LapRange)
 import Motorsport.Race.LapHistory as LapHistory exposing (LapHistory)
@@ -138,14 +138,16 @@ gapChartView range snapshot rivals =
             )
 
 
-{-| The gaps of the cars `drawn`, measured against the mean of `among`, at the size and weight a class's column draws its curves: every line drawn is the reader's, so every line is drawn whole and named at its end, and the axes are left off as they are there.
+{-| The gaps of the cars `drawn`, measured against the mean of `among`, at the size and weight a class's column draws its curves: every line drawn is the reader's, so every line is drawn whole, in the pattern it is given, and the axes are left off as they are there.
 
 `among` is the caller's: the cars around and between the ones drawn, so that no line is measured against a mean of itself and its rival, which would draw the two as each other's mirror.
+
+Each line is named in the margin at the right, at the height it ends at, and the names are held apart where lines end close together: the cars of one battle end close together by being in one.
 
 `Nothing` where the range holds none of the laps the chart would draw.
 
 -}
-gapAmongView : LapRange -> Snapshot -> { drawn : List CarAt, among : List CarAt } -> Maybe (Html msg)
+gapAmongView : LapRange -> Snapshot -> { drawn : List { car : CarAt, pattern : Pattern }, among : List CarAt } -> Maybe (Html msg)
 gapAmongView range snapshot { drawn, among } =
     let
         lapHistory =
@@ -157,22 +159,157 @@ gapAmongView range snapshot { drawn, among } =
                 |> RelativeGap.baseline range
                 |> Maybe.map
                     (\baseline ->
-                        plotGaps
-                            { baseline = baseline
-                            , display = List.map (carLine range lapHistory Focused) drawn
-                            }
+                        List.map2 Tuple.pair
+                            (plotGaps
+                                { baseline = baseline
+                                , display = List.map (.car >> carLine range lapHistory Focused) drawn
+                                }
+                            )
+                            (List.map .pattern drawn)
                     )
                 |> Maybe.withDefault []
     in
-    if List.all (.points >> List.isEmpty) plotted then
+    if List.all (Tuple.first >> .points >> List.isEmpty) plotted then
         Nothing
 
     else
-        Just
-            (gapChartViewWith { dimensions = matchupStrip, showAxes = False }
-                ( toFloat range.first, toFloat (max range.last (range.first + 1)) )
-                { scaleOn = plotted, draw = plotted }
-            )
+        Just (matchupChart ( toFloat range.first, toFloat (max range.last (range.first + 1)) ) plotted)
+
+
+matchupChart : ( Float, Float ) -> List ( PlottedCar, Pattern ) -> Html msg
+matchupChart ( minX, maxX ) plotted =
+    let
+        { width, height, padding } =
+            matchupStrip
+
+        scales =
+            { xScale = xContinuousScale matchupStrip ( minX, maxX )
+            , yScale = gapYScale matchupStrip (List.map Tuple.first plotted)
+            }
+
+        ends =
+            plotted
+                |> List.filterMap
+                    (\( { car, points }, _ ) ->
+                        points
+                            |> List.Extra.maximumBy .lap
+                            |> Maybe.map
+                                (\last ->
+                                    let
+                                        y =
+                                            clamp padding.top (height - padding.bottom) (Scale.convert scales.yScale (toFloat last.gap))
+                                    in
+                                    { color = car.color
+                                    , label = car.carNumber
+                                    , x = Scale.convert scales.xScale (toFloat last.lap)
+                                    , y = y
+                                    , at = y
+                                    }
+                                )
+                    )
+    in
+    svg { width = width, height = height }
+        (zeroReferenceLine { x1 = padding.left, x2 = width - padding.right, y = Scale.convert scales.yScale 0 }
+            :: List.map (patternedLine scales) plotted
+            ++ List.map (endLabel (width - padding.right + 4)) (spread ends)
+        )
+
+
+patternedLine : Scales -> ( PlottedCar, Pattern ) -> Svg msg
+patternedLine scales ( plotted, pattern ) =
+    let
+        car =
+            plotted.car
+    in
+    Svg.g
+        (case pattern of
+            Solid ->
+                []
+
+            Dashed ->
+                [ SvgAttr.strokeDasharray "5 3" ]
+
+            Dotted ->
+                [ SvgAttr.strokeDasharray "0.1 3.5", SvgAttr.strokeLinecap "round" ]
+        )
+        [ gapLine scales { plotted | car = { car | carNumber = "" } } ]
+
+
+{-| Where a line ends, `x` and `y`, and the height its name is written at, `at`.
+-}
+type alias EndLabel =
+    { color : String
+    , label : String
+    , x : Float
+    , y : Float
+    , at : Float
+    }
+
+
+{-| The names moved apart, each by as little as keeps it clear of the one above, the whole column pushed up from the bottom where that runs off it.
+-}
+spread : List EndLabel -> List EndLabel
+spread ends =
+    let
+        { height, padding } =
+            matchupStrip
+
+        downwards =
+            ends
+                |> List.sortBy .y
+                |> List.foldl
+                    (\end placed ->
+                        case placed of
+                            above :: _ ->
+                                { end | at = max end.y (above.at + labelSpacing) } :: placed
+
+                            [] ->
+                                [ { end | at = max end.y padding.top } ]
+                    )
+                    []
+    in
+    List.foldl
+        (\end placed ->
+            case placed of
+                below :: _ ->
+                    { end | at = min end.at (below.at - labelSpacing) } :: placed
+
+                [] ->
+                    [ { end | at = min end.at (height - padding.bottom) } ]
+        )
+        []
+        downwards
+
+
+labelSpacing : Float
+labelSpacing =
+    8
+
+
+{-| A line's name in the margin, joined to where the line ends by a hairline wherever the two have been moved apart.
+-}
+endLabel : Float -> EndLabel -> Svg msg
+endLabel x end =
+    Svg.g []
+        [ line
+            [ SvgAttr.x1 (String.fromFloat end.x)
+            , SvgAttr.y1 (String.fromFloat end.y)
+            , SvgAttr.x2 (String.fromFloat (x - 1))
+            , SvgAttr.y2 (String.fromFloat end.at)
+            , SvgAttr.stroke end.color
+            , SvgAttr.strokeWidth "0.5"
+            , SvgAttr.strokeOpacity "0.6"
+            ]
+            []
+        , Svg.text_
+            [ SvgAttr.x (String.fromFloat x)
+            , SvgAttr.y (String.fromFloat end.at)
+            , SvgAttr.dominantBaseline "central"
+            , SvgAttr.fill end.color
+            , SvgAttr.class "text-[7px] font-bold"
+            ]
+            [ Svg.text end.label ]
+        ]
 
 
 {-| How far out the full chart reaches, in rivals a side, past
@@ -416,11 +553,11 @@ zeroReferenceLine { x1, x2, y } =
         []
 
 
-{-| A matchup's comparison: the rival strip's width, so its lines are as heavy, taller for the several cars it holds, and room at the right for their numbers.
+{-| A matchup's comparison: the rival strip's width, so its lines are as heavy, taller for the several cars it holds, and a margin at the right for their names.
 -}
 matchupStrip : Dimensions
 matchupStrip =
-    { width = 200, height = 72, padding = { top = 4, right = 18, bottom = 4, left = 3 } }
+    { width = 200, height = 72, padding = { top = 4, right = 22, bottom = 4, left = 3 } }
 
 
 {-| The in-card rival comparison.

@@ -1,18 +1,19 @@
 module Motorsport.Chart.Tracker.Circuit exposing
     ( Circuit, fromLayout, view
     , Ground, ground
-    , Paint, Pattern(..), painted, trackConfig
+    , Paint, painted, trackConfig
     )
 
 {-| A circuit drawn to its own shape, flat: the lap, the pit lane beside it, the lines it is timed at, and the field placed round it.
 
 @docs Circuit, fromLayout, view
 @docs Ground, ground
-@docs Paint, Pattern, painted, trackConfig
+@docs Paint, painted, trackConfig
 
 -}
 
 import Length exposing (Length)
+import Motorsport.Chart.Common exposing (Pattern(..))
 import Motorsport.Chart.Tracker.Config as Config exposing (MiniSectorShares(..), TrackConfig)
 import Motorsport.Chart.Tracker.Detail exposing (Detail(..), Labels(..))
 import Motorsport.Chart.Tracker.LapScale as LapScale exposing (LapScale)
@@ -306,14 +307,6 @@ type alias Paint =
     , pattern : Pattern
     , note : String
     }
-
-
-{-| How a paint is laid: whole, or broken, so that two paints of one colour can be told apart.
--}
-type Pattern
-    = Solid
-    | Dashed
-    | Dotted
 
 
 {-| The circuit at full detail with stretches of the lap painted over it, and no cars.

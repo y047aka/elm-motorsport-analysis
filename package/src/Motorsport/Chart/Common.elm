@@ -1,5 +1,6 @@
 module Motorsport.Chart.Common exposing
     ( Emphasis(..), chooseByEmphasis, emphasisRank, sortForDrawing
+    , Pattern(..)
     , Dimensions, Scales, axisPadding, consolidated, xContinuousScale
     , svg, renderLine, strokeStyleOf
     , axisStyle, lapGridLines, lapAxis, yAxis
@@ -10,6 +11,7 @@ charts: the types they draw against, the polyline renderer, the axis and grid
 drawing.
 
 @docs Emphasis, chooseByEmphasis, emphasisRank, sortForDrawing
+@docs Pattern
 @docs Dimensions, Scales, axisPadding, consolidated, xContinuousScale
 @docs svg, renderLine, strokeStyleOf
 @docs axisStyle, lapGridLines, lapAxis, yAxis
@@ -27,6 +29,18 @@ import Svg.Attributes as SvgAttr
 import TypedSvg.Attributes exposing (transform, viewBox)
 import TypedSvg.Attributes.InPx as InPx
 import TypedSvg.Types exposing (Transform(..))
+
+
+
+-- Pattern
+
+
+{-| How a line, or a stretch of the lap, is laid: whole, or broken, so that two cars of one colour can be told apart where colour is what tells cars apart.
+-}
+type Pattern
+    = Solid
+    | Dashed
+    | Dotted
 
 
 
