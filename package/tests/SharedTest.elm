@@ -237,7 +237,7 @@ carImages =
 
 fresh : Shared.Model
 fresh =
-    Shared.init "wec" |> Tuple.first
+    Shared.init |> Tuple.first
 
 
 {-| Reached the way a link from the index page reaches it: the car images were

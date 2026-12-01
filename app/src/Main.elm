@@ -52,7 +52,7 @@ init : Decode.Value -> Url -> Nav.Key -> ( Model, Cmd Msg )
 init flags url key =
     let
         ( shared, sharedEffect ) =
-            Shared.init Route.defaultSeries
+            Shared.init
 
         ( page, pageCmd ) =
             initPage (Route.fromUrl url)

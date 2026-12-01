@@ -1,8 +1,8 @@
-module Route exposing (Route(..), fromUrl, toString, href, defaultSeries)
+module Route exposing (Route(..), fromUrl, toString, href)
 
 {-| Client-side routing.
 
-@docs Route, fromUrl, toString, href, defaultSeries
+@docs Route, fromUrl, toString, href
 
 -}
 
@@ -13,19 +13,19 @@ import Url exposing (Url)
 import Url.Parser as Parser exposing ((</>), Parser, string, top)
 
 
-{-| The first segment is the series, and only the one the app was compiled with is a route.
+{-| The first segment is the series, and only the one the app was compiled with is a route, so a route carries none of its own.
 -}
 type Route
     = Index
-    | Event { series : String, season : String, event : String }
+    | Event { season : String, event : String }
 
 
 parser : Parser (Route -> a) a
 parser =
     Parser.oneOf
         [ Parser.map Index top
-        , Parser.map (\season event -> Event { series = defaultSeries, season = season, event = event })
-            (Parser.s defaultSeries </> string </> string)
+        , Parser.map (\season event -> Event { season = season, event = event })
+            (Parser.s Generated.Calendar.Wec.series </> string </> string)
         ]
 
 
@@ -40,17 +40,10 @@ toString route =
         Index ->
             "/"
 
-        Event { series, season, event } ->
-            "/" ++ series ++ "/" ++ season ++ "/" ++ event
+        Event { season, event } ->
+            "/" ++ Generated.Calendar.Wec.series ++ "/" ++ season ++ "/" ++ event
 
 
 href : Route -> Html.Attribute msg
 href route =
     Html.Attributes.href (toString route)
-
-
-{-| The one series there is: the calendar's, and the top page's, which carries none in its URL.
--}
-defaultSeries : String
-defaultSeries =
-    Generated.Calendar.Wec.series

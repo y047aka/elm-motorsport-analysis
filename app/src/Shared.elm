@@ -50,8 +50,7 @@ import UI.Notice as Notice
 so a half-loaded one cannot be read as a loaded one.
 -}
 type alias Model =
-    { series : String
-    , calendar : Calendar
+    { calendar : Calendar
     , carImages : Maybe CarImages
     , drawings : Dict.Dict String Drawing
     , round : Round
@@ -152,10 +151,9 @@ type alias LoadedRound =
 
 {-| The car images are asked for here rather than by the pages that read them: a round reached by its URL still draws on them.
 -}
-init : String -> ( Model, Effect Msg )
-init series =
-    ( { series = series
-      , calendar = Generated.Calendar.Wec.calendar
+init : ( Model, Effect Msg )
+init =
+    ( { calendar = Generated.Calendar.Wec.calendar
       , carImages = Nothing
       , drawings = Dict.empty
       , round = NoRound
@@ -332,7 +330,7 @@ askFor params carImageUrl id round m =
         Just era ->
             let
                 files =
-                    Calendar.files m.series id.season round
+                    Calendar.files Generated.Calendar.Wec.series id.season round
             in
             ( { m | round = Loading id nothingYet }
             , Effect.sendCmd <|
