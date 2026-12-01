@@ -21,6 +21,7 @@ pub mod Db.TestTimelineEvents {
         at(900, EventType.Flag(Flag.GreenFlag)) ::
         at(1000, EventType.Of("7", CarEvent.OvertakeForLead)) ::
         at(1200, EventType.Of("8", CarEvent.LeaderInPit)) ::
+        at(1300, EventType.Of("7", CarEvent.LeadBattle)) ::
         at(1200, EventType.Of("8", CarEvent.FastestLap)) ::
         at(1200, EventType.Of("8", CarEvent.DriverChange)) ::
         at(4000, EventType.Of("8", CarEvent.Retired)) ::
@@ -37,7 +38,7 @@ pub mod Db.TestTimelineEvents {
     @Test
     def theEventsAreNumberedFromNoughtInOrder(): Unit \ Assert =
         let rows = TimelineEvents.fromEvents(3, oneOfEach());
-        Assert.assertTrue(rows |> List.map(r -> r#seq) == List.range(0, 11));
+        Assert.assertTrue(rows |> List.map(r -> r#seq) == List.range(0, 12));
         Assert.assertTrue(rows |> List.forAll(r -> r#roundId == 3))
 
     /// Compared as the parts the event is written out as.

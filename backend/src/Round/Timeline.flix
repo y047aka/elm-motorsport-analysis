@@ -79,6 +79,7 @@ pub mod Round.Timeline {
             flags         = Round.Index.flags(entry),
             overtakes     = overtakes(entry),
             inPits        = leadersInPit(entry),
+            battles       = leadBattles(entry),
             fastestLaps   = fastestLaps(entry),
             driverChanges = driverChanges(entry)
         })
@@ -207,6 +208,72 @@ pub mod Round.Timeline {
                     lapNumber = lapNumber
                 })
             |> Sql.selectAll
+
+    // ----------------------------------------------------------- lead battles
+
+    /// Where a class's lead was held by a call: the leader of a class whose second car
+    /// across the line was within `pressure()` of it, both of them on the road, on
+    /// `heldFor()` laps in a row. The event is the run's first lap, timed at the
+    /// leader's crossing of it.
+    ///
+    /// The gap is two crossings of one lap apart, the way `Motorsport.Gap` measures
+    /// one, so a car a lap back is never in a battle with the leader.
+    def leadBattles(entry: Entry): List[Timeline.LeadBattle] \ DbRead + RawSql =
+        let x = crossings();
+        let l = seen("l", x);
+        let ahead = seen("ahead", x);
+        let behind = seen("behind", x);
+        let d = seen("d", x);
+        let p = seen("p", x);
+        let contested = contestedName();
+        let restOfRun =
+            List.map(offset ->
+                "AND EXISTS (SELECT 1 FROM ${contested} AS ${p#table}" ::
+                "WHERE ${p#carClass} = ${d#carClass}" ::
+                "AND ${p#lapNumber} = ${d#lapNumber} + ${offset})" :: Nil,
+                List.range(1, heldFor()))
+                |> List.flatten;
+        Sql.statement(
+            ("WITH ${crossed(x)}," ::
+            "${contested} AS (" ::
+            "SELECT ${ahead#carClass}, ${ahead#lapNumber}, ${ahead#carNumber}, ${ahead#elapsedMs}" ::
+            "FROM ${l#table} AS ${ahead#table}" ::
+            "JOIN ${l#table} AS ${behind#table}" ::
+            "ON ${behind#carClass} = ${ahead#carClass}" ::
+            "AND ${behind#lapNumber} = ${ahead#lapNumber}" ::
+            "WHERE ${ahead#place} = 1 AND ${behind#place} = 2" ::
+            "AND ${behind#elapsedMs} - ${ahead#elapsedMs} < ${pressure()}" ::
+            "AND NOT ${ahead#pitted} AND NOT ${behind#pitted})" ::
+            "SELECT %% FROM ${contested} AS ${d#table}" ::
+                // The run's first lap: no lap before it was contested, and the
+                // `heldFor()` - 1 after it were.
+            "WHERE NOT EXISTS (SELECT 1 FROM ${contested} AS ${p#table}" ::
+            "WHERE ${p#carClass} = ${d#carClass}" ::
+            "AND ${p#lapNumber} = ${d#lapNumber} - 1)" :: Nil)
+                ++ restOfRun
+                ++ ("ORDER BY ${d#elapsedMs}" :: Nil),
+            Map#{ "scope" => Laps.scope(entry, Nil) },
+            (d#carNumber, d#elapsedMs, d#lapNumber))
+            |> Sql.reading(match (carNumber, elapsed, lapNumber) ->
+                {
+                    carNumber = carNumber,
+                    elapsed = Util.Duration.fromMillis(elapsed),
+                    lapNumber = lapNumber
+                })
+            |> Sql.selectAll
+
+    /// How far behind the leader a car has to cross the line for the lead to be
+    /// contested.
+    def pressure(): Int32 =
+        2000
+
+    /// How many laps in a row the lead has to be held by that.
+    def heldFor(): Int32 =
+        4
+
+    /// The name the laps a class's lead was contested on are gathered under.
+    def contestedName(): String =
+        "contested"
 
     // ---------------------------------------------------------------- in pit
 

@@ -158,6 +158,7 @@ pub mod Round.TimelineFeed {
             case EventType.Flag(Flag.GreenFlag)               => "Green Flag"
             case EventType.Of(_, CarEvent.OvertakeForLead)    => "Overtake for Lead"
             case EventType.Of(_, CarEvent.LeaderInPit)        => "Leader In Pit"
+            case EventType.Of(_, CarEvent.LeadBattle)         => "Lead Battle"
             case EventType.Of(_, CarEvent.FastestLap)         => "Fastest Lap"
             case EventType.Of(_, CarEvent.DriverChange)       => "Driver Change"
             case EventType.Of(_, CarEvent.Retired)            => "Retired"

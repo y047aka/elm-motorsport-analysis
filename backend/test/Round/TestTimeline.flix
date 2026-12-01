@@ -49,6 +49,7 @@ pub mod Round.TestTimeline {
         match carEvent {
             case CarEvent.OvertakeForLead => "overtakeForLead"
             case CarEvent.LeaderInPit     => "leaderInPit"
+            case CarEvent.LeadBattle      => "leadBattle"
             case CarEvent.FastestLap      => "fastestLap"
             case CarEvent.DriverChange    => "driverChange"
             case CarEvent.Retired         => "retired"
@@ -418,6 +419,77 @@ pub mod Round.TestTimeline {
             lap("8", 2, "2:02.000") ::
             Nil);
         Assert.assertTrue(leadChanges(events) == Nil)
+
+    // ------------------------------------------------------------ lead battles
+
+    /// Four laps of a rival within a call is a battle, and it is the leader's: the
+    /// event is the run's first lap, at the leader's own crossing of it.
+    @Test
+    def aRunOfLapsTheLeadIsHeldByACallIsABattle(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") :: lap("8", 1, "60.500") ::
+            lap("7", 2, "120.000") :: lap("8", 2, "120.500") ::
+            lap("7", 3, "180.000") :: lap("8", 3, "180.500") ::
+            lap("7", 4, "240.000") :: lap("8", 4, "240.500") ::
+            lap("7", 5, "300.000") :: lap("8", 5, "302.000") ::
+            Nil);
+        Assert.assertTrue(named("leadBattle", events) ==
+            ("1:00.000", "leadBattle", "7") :: Nil)
+
+    /// Three laps of the same pressure is a car catching another up, which is what
+    /// the next lap answers, and no battle.
+    @Test
+    def threeLapsOfPressureIsNoBattle(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") :: lap("8", 1, "60.500") ::
+            lap("7", 2, "120.000") :: lap("8", 2, "120.500") ::
+            lap("7", 3, "180.000") :: lap("8", 3, "180.500") ::
+            lap("7", 4, "240.000") :: lap("8", 4, "243.000") ::
+            Nil);
+        Assert.assertTrue(named("leadBattle", events) == Nil)
+
+    /// A rival turning down the pit lane is not pressuring the lead, however close
+    /// its crossing is.
+    @Test
+    def aRivalInThePitsIsNoBattle(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") :: boxLap("8", 1, "60.500") ::
+            lap("7", 2, "120.000") :: boxLap("8", 2, "120.500") ::
+            lap("7", 3, "180.000") :: boxLap("8", 3, "180.500") ::
+            lap("7", 4, "240.000") :: boxLap("8", 4, "240.500") ::
+            Nil);
+        Assert.assertTrue(named("leadBattle", events) == Nil)
+
+    /// A battle the field drove out of and into again is two: a run is posted where
+    /// the lap before it was no battle, and the second one is the second leader's.
+    @Test
+    def aBattleThatStartsAgainIsTwo(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") :: lap("8", 1, "60.500") ::
+            lap("7", 2, "120.000") :: lap("8", 2, "120.500") ::
+            lap("7", 3, "180.000") :: lap("8", 3, "180.500") ::
+            lap("7", 4, "240.000") :: lap("8", 4, "240.500") ::
+            lap("7", 5, "300.000") :: lap("8", 5, "305.000") ::
+            lap("8", 6, "360.000") :: lap("7", 6, "360.500") ::
+            lap("8", 7, "420.000") :: lap("7", 7, "420.500") ::
+            lap("8", 8, "480.000") :: lap("7", 8, "480.500") ::
+            lap("8", 9, "540.000") :: lap("7", 9, "540.500") ::
+            Nil);
+        Assert.assertTrue(named("leadBattle", events) ==
+            ("1:00.000", "leadBattle", "7") ::
+            ("6:00.000", "leadBattle", "8") :: Nil)
+
+    /// The two are measured a class at a time: a Hypercar and an LMGT3 car a call
+    /// apart across the line lead different classes and fight nobody.
+    @Test
+    def aBattleIsWithinAClass(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") :: gtLap("91", 1, "60.500") ::
+            lap("7", 2, "120.000") :: gtLap("91", 2, "120.500") ::
+            lap("7", 3, "180.000") :: gtLap("91", 3, "180.500") ::
+            lap("7", 4, "240.000") :: gtLap("91", 4, "240.500") ::
+            Nil);
+        Assert.assertTrue(named("leadBattle", events) == Nil)
 
     // ------------------------------------------------------------------ flags
 

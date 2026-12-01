@@ -14,10 +14,11 @@ pub mod Motorsport.Timeline {
     /// the car that came in front of its class; `LeaderInPit` is about the car that
     /// led it, and says nothing about who took the lead in its place. `DriverChange`
     /// says the car's driver changed and not to whom: that is the car's own laps' to
-    /// say.
+    /// say. `LeadBattle` is about the car holding a class's lead while a rival sits on it, and says nothing about who the rival is.
     pub enum CarEvent with Eq {
         case OvertakeForLead
         case LeaderInPit
+        case LeadBattle
         case FastestLap
         case DriverChange
         case Retired
@@ -62,6 +63,14 @@ pub mod Motorsport.Timeline {
         lapNumber = Int32
     }
 
+    /// The first lap of a run of laps a class's lead was held by a call, and the
+    /// leader's own crossing of it.
+    pub type alias LeadBattle = {
+        carNumber = String,
+        elapsed   = Duration,
+        lapNumber = Int32
+    }
+
     /// A lap faster than any its class had run before it, the crossing that
     /// completed it, and which lap that was.
     pub type alias FastestLap = {
@@ -80,6 +89,7 @@ pub mod Motorsport.Timeline {
         flags         = List[FlagShown],
         overtakes     = List[Overtake],
         inPits        = List[InPit],
+        battles       = List[LeadBattle],
         fastestLaps   = List[FastestLap],
         driverChanges = List[DriverChange]
     }
@@ -96,6 +106,7 @@ pub mod Motorsport.Timeline {
             flagsShown(readings#flags) ::
             overtakesForLead(readings#overtakes) ::
             leadersInPit(readings#inPits) ::
+            leadBattles(readings#battles) ::
             fastestLaps(readings#fastestLaps) ::
             driverChanges(readings#driverChanges) ::
             terminals(readings#timeLimit, readings#cars) ::
@@ -122,6 +133,14 @@ pub mod Motorsport.Timeline {
                 elapsed = inPit#elapsed,
                 eventType = EventType.Of(inPit#carNumber, CarEvent.LeaderInPit),
                 lap = Some(inPit#lapNumber)
+            })
+
+    def leadBattles(battles: List[LeadBattle]): List[Event] =
+        battles |> List.map(battle ->
+            {
+                elapsed = battle#elapsed,
+                eventType = EventType.Of(battle#carNumber, CarEvent.LeadBattle),
+                lap = Some(battle#lapNumber)
             })
 
     def flagsShown(flags: List[FlagShown]): List[Event] =
@@ -177,6 +196,7 @@ pub mod Motorsport.Timeline {
         ("raceStart" :: List.map(Motorsport.Flag.toString, Motorsport.Flag.all())) ++ (
             "overtakeForLead" ::
             "leaderInPit" ::
+            "leadBattle" ::
             "fastestLap" ::
             "driverChange" ::
             "retired" ::
@@ -200,6 +220,7 @@ pub mod Motorsport.Timeline {
         match carEvent {
             case CarEvent.OvertakeForLead => named("overtakeForLead")
             case CarEvent.LeaderInPit     => named("leaderInPit")
+            case CarEvent.LeadBattle      => named("leadBattle")
             case CarEvent.FastestLap      => named("fastestLap")
             case CarEvent.DriverChange    => named("driverChange")
             case CarEvent.Retired         => named("retired")
@@ -222,6 +243,7 @@ pub mod Motorsport.Timeline {
         match event {
             case "overtakeForLead" => Some(CarEvent.OvertakeForLead)
             case "leaderInPit"     => Some(CarEvent.LeaderInPit)
+            case "leadBattle"      => Some(CarEvent.LeadBattle)
             case "fastestLap"      => Some(CarEvent.FastestLap)
             case "driverChange"    => Some(CarEvent.DriverChange)
             case "retired"         => Some(CarEvent.Retired)
