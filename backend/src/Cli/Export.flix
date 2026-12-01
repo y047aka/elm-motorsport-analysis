@@ -7,10 +7,8 @@ pub mod Cli.Export {
 
     use Sys.Console
     use Util.Files
-    use Util.Json.Extra
     use Cli.Errors.CliError
     use Cli.FileTask
-    use Motorsport.Calendar
     use Round.Index
     use Round.Laps
     use Round.Render
@@ -32,15 +30,6 @@ pub mod Cli.Export {
         timelineJsonl = String
     }
 
-    /// Where the app reads the exported files from, as `/api/wec` is where it
-    /// reads the served rounds from.
-    ///
-    /// Not where the files are written to. That is the run's `--out`, and
-    /// `../app/static/wec` and `/static/wec` are the same place reached two
-    /// different ways.
-    pub def urlRoot(calendar: Calendar.Calendar): String =
-        "/static/${Calendar.series(calendar)}"
-
     pub def runAll(calendar: Motorsport.Calendar.Calendar, root: String, rounds: FileTask.Rounds): Int32 \ {IO, Console, SqlRead, RawSql} =
         let tasks = FileTask.outputs(calendar, root, rounds);
         let summary = List.foldLeft(
@@ -58,10 +47,8 @@ pub mod Cli.Export {
             { exported = 0, errors = 0 },
             tasks
         );
-        let calendarErrors = writeCalendar(calendar, root);
-        let errors = summary#errors + calendarErrors;
-        Console.println("Export completed: ${summary#exported} exported, ${errors} errors");
-        if (errors == 0) 0 else 1
+        Console.println("Export completed: ${summary#exported} exported, ${summary#errors} errors");
+        if (summary#errors == 0) 0 else 1
 
     def exportRound(task: FileTask.Output): Result[CliError, Rendered] \ {IO, SqlRead, RawSql} =
         match DbError.runWithFailure(() -> read(task)) {
@@ -111,23 +98,5 @@ pub mod Cli.Export {
             _ <- Files.write(task#lapsPath, rendered#lapsJsonl) |> Result.mapErr(CliError.File);
             _ <- Files.write(task#timelinePath, rendered#timelineJsonl) |> Result.mapErr(CliError.File)
         ) yield ()
-
-    /// Written once for the export, not once per round, and written even by one
-    /// that wrote no round: the calendar is not made from the laps. It sits
-    /// beside the season directories rather than inside one, because it spans
-    /// all of them.
-    ///
-    /// Every round, whatever the run was asked to write: this is the list of
-    /// what there is, not of what was written.
-    def writeCalendar(calendar: Calendar.Calendar, root: String): Int32 \ {IO, Console} =
-        let path = "${root}/index.json";
-        match Files.write(path, Extra.render(Manifest.toJson(urlRoot(calendar), calendar#seasons))) {
-            case Ok(_) =>
-                Console.println("Calendar -> ${path}");
-                0
-            case Err(e) =>
-                Console.eprintln("Calendar: ${e}");
-                1
-        }
 
 }

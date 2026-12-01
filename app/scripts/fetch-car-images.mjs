@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 
 const appDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const tablePath = join(appDir, "static/car-images.json");
-const calendarPath = join(appDir, "static/wec/index.json");
+const calendarPath = join(appDir, "../data/wec/calendar.json");
 const originsPath = join(appDir, "scripts/car-image-origins.json");
 
 const origin = "https://www.fiawec.com";

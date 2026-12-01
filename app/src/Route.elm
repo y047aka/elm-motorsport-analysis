@@ -1,18 +1,19 @@
-module Route exposing (Route(..), fromUrl, toString, href, seriesFromUrl, defaultSeries)
+module Route exposing (Route(..), fromUrl, toString, href, defaultSeries)
 
 {-| Client-side routing.
 
-@docs Route, fromUrl, toString, href, seriesFromUrl, defaultSeries
+@docs Route, fromUrl, toString, href, defaultSeries
 
 -}
 
+import Generated.Calendar.Wec
 import Html
 import Html.Attributes
 import Url exposing (Url)
 import Url.Parser as Parser exposing ((</>), Parser, string, top)
 
 
-{-| The first segment is the series, which the parser takes as any word rather than knowing the ones that exist -- the same rule the server routes by, and the calendar the word names answers for the rest.
+{-| The first segment is the series, and only one the app holds a calendar for is a route.
 -}
 type Route
     = Index
@@ -24,8 +25,20 @@ parser =
     Parser.oneOf
         [ Parser.map Index top
         , Parser.map (\series season event -> Event { series = series, season = season, event = event })
-            (string </> string </> string)
+            (knownSeries </> string </> string)
         ]
+
+
+knownSeries : Parser (String -> a) a
+knownSeries =
+    Parser.custom "SERIES"
+        (\word ->
+            if word == Generated.Calendar.Wec.series then
+                Just word
+
+            else
+                Nothing
+        )
 
 
 fromUrl : Url -> Maybe Route
@@ -48,20 +61,8 @@ href route =
     Html.Attributes.href (toString route)
 
 
-{-| The top page carries no series in its URL and shows the one series there is.
+{-| The one series there is: the calendar's, and the top page's, which carries none in its URL.
 -}
 defaultSeries : String
 defaultSeries =
-    "wec"
-
-
-{-| The series the app opens on: the URL's own word, or the default.
--}
-seriesFromUrl : Url -> String
-seriesFromUrl url =
-    case fromUrl url of
-        Just (Event { series }) ->
-            series
-
-        _ ->
-            defaultSeries
+    Generated.Calendar.Wec.series

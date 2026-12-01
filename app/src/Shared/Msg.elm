@@ -9,7 +9,6 @@ refer to them without creating an import cycle with `Shared`.
 
 import A2ui
 import Data.Wec as Wec
-import Data.Wec.Calendar as Calendar
 import Data.Wec.CarImage exposing (CarImages)
 import Data.Wec.Circuits exposing (Drawing)
 import Data.Wec.Laps as WecLaps
@@ -25,8 +24,7 @@ the two are assembled into a race that never ran.
 
 -}
 type Msg
-    = CalendarLoaded (Result Http.Error Calendar.Calendar)
-    | CarImagesLoaded (Result Http.Error CarImages)
+    = CarImagesLoaded (Result Http.Error CarImages)
     | FetchJson_Wec { season : String, event : String }
     | JsonLoaded_Wec { season : Int, id : String } (Result Http.Error Wec.Event)
     | LapsLoaded_Wec { season : Int, id : String } (Result Http.Error (List WecLaps.RawLap))

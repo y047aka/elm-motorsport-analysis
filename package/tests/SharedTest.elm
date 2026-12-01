@@ -9,7 +9,6 @@ import A2ui
 import A2ui.Decode
 import Array
 import Data.Wec as Wec
-import Data.Wec.Calendar as Calendar
 import Data.Wec.CarImage as CarImage
 import Data.Wec.Laps as WecLaps
 import Data.Wec.Manufacturer as Manufacturer
@@ -27,31 +26,6 @@ import Shared.Msg exposing (Msg(..))
 import Test exposing (Test, describe, test)
 import Time
 import TimelineFeed
-
-
-{-| One season of two rounds: the pair a stale response can be mistaken for.
--}
-calendarJson : String
-calendarJson =
-    """
-    { "seasons":
-        [ { "season": 2025
-          , "rounds":
-                [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2025-05-10"
-                  , "summary": "/static/wec/2025/spa_6h.json"
-                  , "laps": "/static/wec/2025/spa_6h_laps.jsonl"
-                  , "timeline": "/static/wec/2025/spa_6h_timeline.jsonl"
-                  }
-                , { "id": "fuji_6h", "name": "6 Hours of Fuji", "date": "2025-09-28"
-                  , "summary": "/static/wec/2025/fuji_6h.json"
-                  , "laps": "/static/wec/2025/fuji_6h_laps.jsonl"
-                  , "timeline": "/static/wec/2025/fuji_6h_timeline.jsonl"
-                  }
-                ]
-          }
-        ]
-    }
-    """
 
 
 summaryJson : String
@@ -236,6 +210,9 @@ timelineState model =
             "unreadable"
 
 
+{-| Two rounds of one season, which are the pair a stale response can be
+mistaken for.
+-}
 spa : { season : Int, id : String }
 spa =
     { season = 2025, id = "spa_6h" }
@@ -244,12 +221,6 @@ spa =
 fuji : { season : Int, id : String }
 fuji =
     { season = 2025, id = "fuji_6h" }
-
-
-calendar : Calendar.Calendar
-calendar =
-    Decode.decodeString Calendar.decoder calendarJson
-        |> Result.withDefault Calendar.empty
 
 
 manufacturers : Manufacturer.Manufacturers
@@ -269,25 +240,23 @@ fresh =
     Shared.init "wec" |> Tuple.first
 
 
-{-| Reached the way a link from the index page reaches it: the calendar was
+{-| Reached the way a link from the index page reaches it: the car images were
 already in when the URL arrived.
 -}
 loadingSpa : Shared.Model
 loadingSpa =
     fresh
         |> step (CarImagesLoaded (Ok carImages))
-        |> step (CalendarLoaded (Ok calendar))
         |> step (FetchJson_Wec { season = "2025", event = "spa_6h" })
 
 
 {-| The same round the other way round, which is what a deep link does: the URL
-is known before the calendar that says where its files are.
+is known before the car images that say which photograph each car carries.
 -}
 loadingSpaByDeepLink : Shared.Model
 loadingSpaByDeepLink =
     fresh
         |> step (FetchJson_Wec { season = "2025", event = "spa_6h" })
-        |> step (CalendarLoaded (Ok calendar))
         |> step (CarImagesLoaded (Ok carImages))
 
 
@@ -417,7 +386,7 @@ suite =
                         |> Expect.err
             ]
         , describe "update"
-            [ test "resolves the round whichever of the URL, the calendar and the car images is last" <|
+            [ test "resolves the round whichever of the URL and the car images is last" <|
                 \_ ->
                     [ loadingSpa, loadingSpaByDeepLink ]
                         |> List.map (Shared.roundId >> Maybe.map .name)
@@ -427,7 +396,6 @@ suite =
                 \_ ->
                     fresh
                         |> step (CarImagesLoaded (Err Http.NetworkError))
-                        |> step (CalendarLoaded (Ok calendar))
                         |> step (FetchJson_Wec { season = "2025", event = "spa_6h" })
                         |> Shared.roundId
                         |> Maybe.map .name
@@ -444,7 +412,6 @@ suite =
                 \_ ->
                     fresh
                         |> step (CarImagesLoaded (Ok carImages))
-                        |> step (CalendarLoaded (Ok calendar))
                         |> step (FetchJson_Wec { season = "2025", event = "monza_6h" })
                         |> (\m -> ( Shared.roundId m, Shared.loadedRound m ))
                         |> Expect.equal ( Nothing, Nothing )

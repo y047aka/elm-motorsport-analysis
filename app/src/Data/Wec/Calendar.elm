@@ -1,15 +1,16 @@
 module Data.Wec.Calendar exposing
     ( Calendar, Season, Round
-    , empty, decoder, findRound
+    , files, decoder, findRound
     )
 
 {-| The rounds there are.
 
-Every other file the CLI writes is one race. This is the list of them, and the
-only thing the app can consult before it knows which race it wants.
+The list of the races, and the only thing the app can consult before it knows which race it wants.
+
+It arrives as `Generated.Calendar.Wec`, written by `app/codegen` from `data/wec/calendar.json`.
 
 @docs Calendar, Season, Round
-@docs empty, decoder, findRound
+@docs files, decoder, findRound
 
 -}
 
@@ -31,33 +32,55 @@ type alias Season =
     }
 
 
-{-| The paths are read, not built. The app could work them out from the season
-and the id, but that rule would then be written down twice -- here and in the
-CLI that writes the files -- with nothing to notice when the two stop agreeing.
--}
 type alias Round =
     { id : String
     , name : String
     , date : String
-    , summary : String
-    , laps : String
-    , timeline : String
     }
 
 
-{-| No seasons, rather than a guess at which: what there is before the calendar
-arrives, and in place of one that could not be read.
+{-| Where a round's three files are served from, given the series the URL names.
+
+The names are the HTTP API's: `Server.Api.route` reads them, and `Cli.FileTask` writes the export under the same ones, so a bundle with no server behind it places the files where these resolve.
+
 -}
-empty : Calendar
-empty =
-    []
+files : String -> Int -> Round -> { summary : String, laps : String, timeline : String }
+files series season round =
+    let
+        stem =
+            "/api/" ++ series ++ "/" ++ String.fromInt season ++ "/" ++ round.id
+    in
+    { summary = stem ++ ".json"
+    , laps = stem ++ "_laps.jsonl"
+    , timeline = stem ++ "_timeline.jsonl"
+    }
 
 
-{-| The round a URL is asking for, if there is one.
+{-| Reading `data/wec/calendar.json`: its series, and its seasons.
+-}
+decoder : Decoder { series : String, calendar : Calendar }
+decoder =
+    Decode.map2 (\series calendar -> { series = series, calendar = calendar })
+        (field "series" string)
+        (field "seasons" (list seasonDecoder))
 
-`Nothing` covers both a round that does not exist and one the calendar has not
-arrived to list yet. The app cannot tell them apart and does not have to: both
-mean there is nothing to show.
+
+seasonDecoder : Decoder Season
+seasonDecoder =
+    Decode.map2 Season
+        (field "season" int)
+        (field "rounds" (list roundDecoder))
+
+
+roundDecoder : Decoder Round
+roundDecoder =
+    Decode.map3 Round
+        (field "id" string)
+        (field "name" string)
+        (field "date" string)
+
+
+{-| The round a URL is asking for, if there is one. `Nothing` has one meaning: no round of that season answers to that id.
 
 The season is matched as the string the URL carried, so `/wec/02025/spa_6h` is
 not this round.
@@ -70,26 +93,3 @@ findRound params calendar =
         |> List.concatMap (\season -> List.map (Tuple.pair season) season.rounds)
         |> List.filter (\( _, round ) -> round.id == params.event)
         |> List.head
-
-
-decoder : Decoder Calendar
-decoder =
-    field "seasons" (list seasonDecoder)
-
-
-seasonDecoder : Decoder Season
-seasonDecoder =
-    Decode.map2 Season
-        (field "season" int)
-        (field "rounds" (list roundDecoder))
-
-
-roundDecoder : Decoder Round
-roundDecoder =
-    Decode.map6 Round
-        (field "id" string)
-        (field "name" string)
-        (field "date" string)
-        (field "summary" string)
-        (field "laps" string)
-        (field "timeline" string)

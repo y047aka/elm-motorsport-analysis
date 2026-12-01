@@ -15,7 +15,7 @@ Requests are answered on a pool of eight, and each opens a connection of its own
 An answer reads only what it is made of, rather than reading a round's laps to throw them away.
 The timeline's answer reads `Round.Index` too and walks every lap, then reads the round's laps besides; `Server.flix` computes the `ETag` off the rendered bytes, so even a request that comes back 304 pays for the walk.
 
-A route that reads nothing is answered before connecting at all, under `Sqlitefx.DbTest.runWithRows`: the calendar is `data/wec/calendar.json` read at startup rather than a count of the rows, so a database that is down stops a round being opened and not the app being used.
+A route that reads nothing is answered before connecting at all, under `Sqlitefx.DbTest.runWithRows`: which rounds are listed is `data/wec/calendar.json` read at startup rather than a count of the rows, so a database that is down stops a round being opened and nothing else.
 
 A 200 carries a CRC32 `ETag` that a reload revalidates into a 304, and a body goes out gzipped where the request accepts it — Le Mans's laps are 25MB, and 3.4MB on the wire.
 
@@ -23,8 +23,8 @@ A 200 carries a CRC32 `ETag` that a reload revalidates into a 304, and a body go
 Those that name a driver take a `Round.Drivers` as well, read once per round.
 `Round.loaded` is what both callers ask first, and it asks `laps` and `cars`: laps without cars is a round half in the database, and answered off the laps alone it would be a race whose grid was empty.
 
-The root is the one thing the two callers differ by, and `Server.TestApi` asserts it: it compares the served calendar against `Manifest` rendered with `Cli.Export`'s root, because the dev server's fallback and a bundle's own calendar rely on one path being the other with `/static/wec` and `/api/wec` swapped.
-`Manifest.toJson` is the rendering either root goes through; `Cli.Export.urlRoot` and `Server.Api.urlRoot` are what the two sides hand it.
+A round's path is the same under either caller, `/api/wec/<season>/<file>` served and `<season>/<file>` under `--out`: the dev server's fallback and a bundle with no server rely on one being the other with its root swapped.
+The app names a round's files itself (`Data.Wec.Calendar.files`) off the calendar `app/codegen` compiles in from `data/wec/calendar.json`; nothing here writes or serves a list of the rounds.
 
 ## The tables
 
@@ -93,7 +93,7 @@ It also fixes the order events sharing an instant come back in: `List.sortBy` is
 
 ## Two stages, one database, and the jar
 
-`Cli` runs in two stages: the load reads each round's CSV — of every round `data/wec/calendar.json` lists, under `--csv` — and rebuilds every table off it, and the export writes out of the rows alone, under `--out`, a round's summary `.json`, its laps `_laps.jsonl` one lap per line, its timeline column `_timeline.jsonl` one A2UI message per line, and `index.json` beside them, in the same season directories.
+`Cli` runs in two stages: the load reads each round's CSV — of every round `data/wec/calendar.json` lists, under `--csv` — and rebuilds every table off it, and the export writes out of the rows alone, under `--out`, a round's summary `.json`, its laps `_laps.jsonl` one lap per line, and its timeline column `_timeline.jsonl` one A2UI message per line, in the same season directories.
 `--load` and `--export` are those stages singly, and `--export-only <season>/<id>` narrows the writing stage alone, repeated to name more than one; a name no round on the calendar answers to fails the run before anything is written.
 
 The writing stage reads no CSV: the files are an image of the rows, a row corrected in SQL is exported, and re-exporting after a renderer change costs no decoding.
@@ -105,7 +105,7 @@ The file is in the working copy so it can be queried after a run, and the flag i
 
 The server runs as the jar: `flix run` takes the JVM down with `main`, and the server's `main` does not return.
 `flix build-jar` leaves the Maven dependencies out, so the JDBC driver is named on the class path beside the jar.
-`.#serve-api` answers `/api/health`, `/api/wec/index.json`, and a round's `/api/wec/<season>/<id>.json`, `_laps.jsonl` and `_timeline.jsonl`.
+`.#serve-api` answers `/api/health` and a round's `/api/wec/<season>/<id>.json`, `_laps.jsonl` and `_timeline.jsonl`.
 
 ## Why SQLite
 

@@ -102,15 +102,16 @@ function staticAssets(): Plugin {
     closeBundle() {
       if (!existsSync(staticDir)) return;
       const dist = resolve(import.meta.dirname, "dist");
-      cpSync(staticDir, join(dist, "static"), { recursive: true });
-      // The one URL the app asks for before it knows anything. A bundle behind
-      // a server never reaches this copy; one with none -- the Tauri build, a
-      // static host -- answers with the export's own calendar, which lists
-      // every round and has the files of only the one the export keeps.
-      const calendar = join(staticDir, "wec/index.json");
-      if (!existsSync(calendar)) return;
-      mkdirSync(join(dist, "api/wec"), { recursive: true });
-      cpSync(calendar, join(dist, "api/wec/index.json"));
+      // The rounds are asked for at the root `Data.Wec.Calendar.url` builds, so a bundle with no server behind it places them where those words resolve.
+      // The Le Mans laps are 25MB, so they are placed once rather than copied twice.
+      const rounds = join(staticDir, "wec");
+      cpSync(staticDir, join(dist, "static"), {
+        recursive: true,
+        filter: (src) => resolve(src) !== rounds,
+      });
+      if (!existsSync(rounds)) return;
+      mkdirSync(join(dist, "api"), { recursive: true });
+      cpSync(rounds, join(dist, "api/wec"), { recursive: true });
     },
   };
 }

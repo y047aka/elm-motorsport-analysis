@@ -4,7 +4,6 @@
 # one tracker shot, and costs 1.8MB against Le Mans's 25MB of laps.
 *.json
 *.jsonl
-!/index.json
 !/2025/le_mans_24h.json
 !/2025/le_mans_24h_laps.jsonl
 !/2025/le_mans_24h_timeline.jsonl

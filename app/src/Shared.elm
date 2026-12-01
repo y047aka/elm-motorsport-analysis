@@ -1,12 +1,12 @@
 module Shared exposing
-    ( Model, LoadedRound, RoundId, Catalogue(..), Problem(..)
+    ( Model, LoadedRound, RoundId, Problem(..)
     , init, update, subscriptions
     , loadedRound, roundId, isPlaying, problem
     )
 
 {-| Application-wide state.
 
-@docs Model, LoadedRound, RoundId, Catalogue, Problem
+@docs Model, LoadedRound, RoundId, Problem
 @docs init, update, subscriptions
 @docs loadedRound, roundId, isPlaying, problem
 
@@ -20,6 +20,7 @@ import Data.Wec.Circuits as Circuits exposing (Drawing)
 import Data.Wec.Laps as WecLaps
 import Dict exposing (Dict)
 import Effect exposing (Effect)
+import Generated.Calendar.Wec
 import Generated.Manufacturer.Wec
 import Http
 import Internal.Jsonl as Jsonl
@@ -50,21 +51,11 @@ so a half-loaded one cannot be read as a loaded one.
 -}
 type alias Model =
     { series : String
-    , calendar : Catalogue
+    , calendar : Calendar
     , carImages : Maybe CarImages
     , drawings : Dict.Dict String Drawing
     , round : Round
     }
-
-
-{-| The rounds there are, or the reason the app cannot say what they are. A
-failure here is the whole app's: it is the only thing that knows a round
-exists.
--}
-type Catalogue
-    = Arriving
-    | Listed Calendar
-    | Missing Http.Error
 
 
 {-| Why a round the URL named is not being shown. A round left as `Loading`
@@ -76,11 +67,9 @@ type Problem
     | LoadFailed Http.Error
 
 
-{-| `Waiting` is a URL that arrived before the calendar or the car images did.
-The calendar says where a round's files are, and the car images which photograph each car carries, so the request waits rather than being guessed at.
+{-| `Waiting` is a URL that arrived before the car images did: they say which photograph each car carries, so the request waits rather than being guessed at.
 
-`Loading` carries no `LoadedRound`, which is what stops the previous round's
-cars being shown under this one's name.
+`Loading` carries no `LoadedRound`, which is what stops the previous round's cars being shown under this one's name.
 
 -}
 type Round
@@ -91,8 +80,7 @@ type Round
     | Unavailable { season : String, event : String } Problem
 
 
-{-| Known as soon as the calendar resolves the URL, so the name can be shown
-while the files are still on their way.
+{-| Known as soon as the URL is matched to the calendar, so the name can be shown while the files are still on their way.
 -}
 type alias RoundId =
     { season : Int
@@ -162,27 +150,22 @@ type alias LoadedRound =
     }
 
 
-{-| The calendar and the car images are asked for here rather than by the pages that read them: a round reached by its URL still draws on both.
+{-| The car images are asked for here rather than by the pages that read them: a round reached by its URL still draws on them.
 -}
 init : String -> ( Model, Effect Msg )
 init series =
     ( { series = series
-      , calendar = Arriving
+      , calendar = Generated.Calendar.Wec.calendar
       , carImages = Nothing
       , drawings = Dict.empty
       , round = NoRound
       }
-    , Effect.sendCmd <|
-        Cmd.batch
-            [ Http.get
-                { url = "/api/" ++ series ++ "/index.json"
-                , expect = Http.expectJson CalendarLoaded Calendar.decoder
-                }
-            , Http.get
-                { url = "/static/car-images.json"
-                , expect = Http.expectJson CarImagesLoaded CarImage.decoder
-                }
-            ]
+    , Effect.sendCmd
+        (Http.get
+            { url = "/static/car-images.json"
+            , expect = Http.expectJson CarImagesLoaded CarImage.decoder
+            }
+        )
     )
 
 
@@ -251,16 +234,8 @@ isPlaying model =
 update : Msg -> Model -> ( Model, Effect Msg )
 update msg m =
     case msg of
-        CalendarLoaded (Ok calendar) ->
-            resumeWaitingRound { m | calendar = Listed calendar }
-
-        CalendarLoaded (Err error) ->
-            resumeWaitingRound { m | calendar = Missing error }
-
         CarImagesLoaded result ->
-            -- Unlike the calendar's, this failure does not hold the round
-            -- back: a table that has no picture of a car leaves it drawn
-            -- without one.
+            -- A table that has no picture of a car leaves it drawn without one, so a failure arrives as an empty table rather than a round that will not load.
             resumeWaitingRound
                 { m | carImages = Just (Result.withDefault CarImage.none result) }
 
@@ -319,30 +294,22 @@ update msg m =
             ( { m | round = mapLoaded (stepReplay replayMsg) m.round }, Effect.none )
 
 
-{-| Called as the URL, the calendar and the car images arrive, so whichever is last is the one that finds everything it needs here.
+{-| Called as the URL and the car images arrive, so whichever is last is the one that finds everything it needs here.
 -}
 resumeWaitingRound : Model -> ( Model, Effect Msg )
 resumeWaitingRound m =
     case ( m.round, m.carImages ) of
         ( Waiting params, Just carImages ) ->
-            case m.calendar of
-                Arriving ->
-                    ( m, Effect.none )
+            case Calendar.findRound params m.calendar of
+                Nothing ->
+                    ( { m | round = Unavailable params NotListed }, Effect.none )
 
-                Missing error ->
-                    ( { m | round = Unavailable params (LoadFailed error) }, Effect.none )
-
-                Listed calendar ->
-                    case Calendar.findRound params calendar of
-                        Nothing ->
-                            ( { m | round = Unavailable params NotListed }, Effect.none )
-
-                        Just ( season, round ) ->
-                            let
-                                id =
-                                    { season = season.season, id = round.id, name = round.name }
-                            in
-                            askFor params (photographIn carImages id) id round m
+                Just ( season, round ) ->
+                    let
+                        id =
+                            { season = season.season, id = round.id, name = round.name }
+                    in
+                    askFor params (photographIn carImages id) id round m
 
         _ ->
             ( m, Effect.none )
@@ -363,19 +330,23 @@ askFor params carImageUrl id round m =
             ( { m | round = Unavailable params NoClassGrid }, Effect.none )
 
         Just era ->
+            let
+                files =
+                    Calendar.files m.series id.season round
+            in
             ( { m | round = Loading id nothingYet }
             , Effect.sendCmd <|
                 Cmd.batch
                     [ Http.get
-                        { url = round.summary
+                        { url = files.summary
                         , expect = Http.expectJson (JsonLoaded_Wec (keyOf id)) (Wec.eventDecoder era Generated.Manufacturer.Wec.table carImageUrl)
                         }
                     , Http.get
-                        { url = round.laps
+                        { url = files.laps
                         , expect = expectJsonl (LapsLoaded_Wec (keyOf id)) WecLaps.fromJsonl
                         }
                     , Http.get
-                        { url = round.timeline
+                        { url = files.timeline
                         , expect = expectJsonl (TimelineLoaded_Wec (keyOf id)) (Jsonl.decode A2ui.Decode.decoder)
                         }
                     ]

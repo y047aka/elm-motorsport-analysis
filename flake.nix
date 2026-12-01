@@ -140,10 +140,8 @@
         csvDir = "--csv ../data/wec";
         outDir = "--out ../app/static/wec";
 
-        # What `.#tauri-build` runs first, and the one place every round is
-        # written: a bundle answers out of the files beside it, so a round left
-        # unwritten is a round it cannot open. Converts rather than exports,
-        # since a checkout has the CSV and an empty database.
+        # The one place every round is written, run by `.#tauri-build` alone: a bundle answers out of the files beside it, so a round left unwritten is a round it cannot open.
+        # Converts rather than exports, since a checkout has the CSV and an empty database.
         exportEveryRound = ''
           ${dbEnv}
           (cd backend && flix run -- ${csvDir} ${outDir})
@@ -227,7 +225,7 @@
           format               = { type = "app"; program = "${mkNodeApp "format"               "elm-format --yes app/src app/codegen package/src"}/bin/format";                   meta.description = "Format Elm code (elm-format)"; };
           car-images           = { type = "app"; program = "${carImagesApp}/bin/car-images";                                                                            meta.description = "Download a season's car photographs and register them"; };
           tauri-dev            = { type = "app"; program = "${mkTauriApp "tauri-dev"   (syncCircuitData + generateElm) "cargo tauri dev"}/bin/tauri-dev";                                              meta.description = "Start Tauri v2 native app (dev)"; };
-          tauri-build          = { type = "app"; program = "${mkTauriApp "tauri-build" (syncCircuitData + generateElm + exportEveryRound) "cargo tauri build"}/bin/tauri-build";                                          meta.description = "Build Tauri v2 native app (release; writes every round out first)"; };
+          tauri-build          = { type = "app"; program = "${mkTauriApp "tauri-build" (syncCircuitData + exportEveryRound + generateElm) "cargo tauri build"}/bin/tauri-build";                                          meta.description = "Build Tauri v2 native app (release; writes every round out first)"; };
           flix-build           = { type = "app"; program = "${mkFlixApp "flix-build" "flix build"}/bin/flix-build";                                                       meta.description = "Build the Flix project"; };
           flix-test            = { type = "app"; program = "${mkFlixApp "flix-test" "flix test"}/bin/flix-test";                                                     meta.description = "Run the Flix project's tests"; };
           sqlitefx-test        = { type = "app"; program = "${mkFlixApp "sqlitefx-test" "cd sqlitefx && flix test"}/bin/sqlitefx-test";                             meta.description = "Run backend/sqlitefx's tests, against SQLite databases in memory and in temporary files"; };

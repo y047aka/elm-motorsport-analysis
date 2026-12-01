@@ -19,7 +19,6 @@ pub mod Server.TestApi {
     use Motorsport.TestCalendarSupport
     use Motorsport.Wec
     use Motorsport.Wec.RawLap
-    use Util.Json.Extra
 
     def calendar(): Calendar =
         TestCalendarSupport.calendar()
@@ -58,22 +57,20 @@ pub mod Server.TestApi {
     def anythingElseIsNotFound(): Unit \ Assert =
         Assert.assertTrue(Api.route(calendar(), "/api/wec/2025/fuji_6h") == Route.NotFound);
         Assert.assertTrue(Api.route(calendar(), "/api/wec") == Route.NotFound);
-        Assert.assertTrue(Api.route(calendar(), "/static/wec/index.json") == Route.NotFound)
+        Assert.assertTrue(Api.route(calendar(), "/static/wec/index.json") == Route.NotFound);
+        Assert.assertTrue(Api.route(calendar(), "/api/wec/index.json") == Route.NotFound)
 
     /// The series segment admits one championship and answers every other word
     /// the same way no round does.
     @Test
     def anUnknownSeriesIsNotFound(): Unit \ Assert =
-        Assert.assertTrue(Api.route(calendar(), "/api/f1/index.json") == Route.NotFound);
         Assert.assertTrue(Api.route(calendar(), "/api/f1/2025/fuji_6h.json") == Route.NotFound);
         Assert.assertTrue(Api.route(calendar(), "/api/WEC/2025/fuji_6h.json") == Route.NotFound)
 
-    /// A database that is down is not a reason to be unable to list the
-    /// rounds: the calendar is written down, not counted out of the rows.
+    /// Whether a round is listed is the calendar's, not the rows': a database that is down answers a round no one listed with a 404, not a 503.
     @Test
     def onlyARoundNeedsADatabase(): Unit \ Assert =
         Assert.assertTrue(not Api.needsDatabase(Route.Health));
-        Assert.assertTrue(not Api.needsDatabase(Route.Calendar));
         Assert.assertTrue(not Api.needsDatabase(Route.NotFound));
         Assert.assertTrue(Api.needsDatabase(Route.Summary(2025, "fuji_6h")));
         Assert.assertTrue(Api.needsDatabase(Route.Laps(2025, "fuji_6h")));
@@ -121,25 +118,6 @@ pub mod Server.TestApi {
     @Test
     def notFoundIsAnsweredWithA404(): Unit \ Assert =
         Assert.assertTrue(offline(Route.NotFound)#status == 404)
-
-    /// One path is the other with its root replaced, which is what the dev
-    /// server's fallback and a bundle's own calendar are built on.
-    @Test
-    def theTwoRootsNameTheSameRounds(): Unit \ Assert =
-        let served = offline(Route.Calendar)#body;
-        let exported = Extra.render(Manifest.toJson(Cli.Export.urlRoot(calendar()), calendar()#seasons));
-        Assert.assertTrue(
-            String.replace({src = Api.urlRoot(calendar())}, {dst = Cli.Export.urlRoot(calendar())}, served) == exported
-        )
-
-    /// The calendar the server hands out points back at the server.
-    @Test
-    def theCalendarNamesTheApisOwnPaths(): Unit \ Assert =
-        let body = offline(Route.Calendar)#body;
-        Assert.assertTrue(String.contains({substr = "\"summary\": \"/api/wec/2025/fuji_6h.json\""}, body));
-        Assert.assertTrue(String.contains({substr = "\"laps\": \"/api/wec/2025/fuji_6h_laps.jsonl\""}, body));
-        Assert.assertTrue(String.contains({substr = "\"timeline\": \"/api/wec/2025/fuji_6h_timeline.jsonl\""}, body));
-        Assert.assertTrue(not String.contains({substr = "/static/"}, body))
 
     /// The round the server answers with is the round the export would write,
     /// compared against `Round.Render`, which is what either side renders it
