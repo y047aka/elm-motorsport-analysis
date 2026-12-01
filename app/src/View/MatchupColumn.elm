@@ -128,7 +128,7 @@ now config snapshot cars =
             }
     in
     div [ class "grid gap-y-px" ]
-        (List.map2 (BattleRow.view picks (Snapshot.lapHistory snapshot)) running chasing)
+        (List.map2 (BattleRow.view BattleRow.WithPortrait picks (Snapshot.lapHistory snapshot)) running chasing)
 
 
 
@@ -164,16 +164,40 @@ lapsShown =
 
 gapSection : Snapshot -> List CarAt -> Html msg
 gapSection snapshot cars =
-    let
-        reference =
-            List.head cars
-                |> Maybe.map (\car -> "#" ++ car.metadata.carNumber)
-                |> Maybe.withDefault ""
-    in
-    section ("Gap to " ++ reference ++ ", last " ++ String.fromInt gapLaps ++ " laps")
-        (GapChart.gapToCarView (lastLaps gapLaps cars) snapshot cars
+    section ("Gap to the cars around them, last " ++ String.fromInt gapLaps ++ " laps")
+        (GapChart.gapAmongView (lastLaps gapLaps cars) snapshot { drawn = cars, among = around snapshot cars }
             |> Maybe.withDefault (empty "No laps to measure yet.")
         )
+
+
+{-| The class-mates from two ahead of the matchup's leading car to two behind its last, the cars between them included: the group its gaps are measured against, as a car's own column measures its fight against a ring wider than it.
+-}
+around : Snapshot -> List CarAt -> List CarAt
+around snapshot cars =
+    let
+        classCars =
+            List.head cars
+                |> Maybe.map (\car -> Snapshot.inClass car.metadata.class snapshot)
+                |> Maybe.withDefault []
+
+        places =
+            List.filterMap
+                (\car -> List.Extra.findIndex (\other -> other.metadata.carNumber == car.metadata.carNumber) classCars)
+                cars
+    in
+    case ( List.minimum places, List.maximum places ) of
+        ( Just front, Just back ) ->
+            classCars
+                |> List.drop (max 0 (front - aroundReach))
+                |> List.take (back - max 0 (front - aroundReach) + aroundReach + 1)
+
+        _ ->
+            cars
+
+
+aroundReach : Int
+aroundReach =
+    2
 
 
 

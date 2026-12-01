@@ -109,8 +109,8 @@ battleView config history battle =
             [ ClassMark.name battle.class
             , compareButton config battle
             ]
-            :: BattleRow.view (picks config) history first.ahead Nothing
-            :: List.map (\duel -> BattleRow.view (picks config) history duel.behind (Just duel)) (first :: rest)
+            :: BattleRow.view BattleRow.Compact (picks config) history first.ahead Nothing
+            :: List.map (\duel -> BattleRow.view BattleRow.Compact (picks config) history duel.behind (Just duel)) (first :: rest)
         )
     )
 

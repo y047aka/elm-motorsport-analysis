@@ -1,15 +1,15 @@
-module View.BattleRow exposing (Picks, view)
+module View.BattleRow exposing (Picks, Layout(..), view)
 
 {-| A car of a battle as a row: its class place, its badge, the driver over the team, the gap to the car it chases with which way it has been going, and, where it has been closing, how soon it would be on that car were it to keep closing so.
 
 The battle column and a matchup's column both draw their cars this way.
 
-@docs Picks, view
+@docs Picks, Layout, view
 
 -}
 
-import Html exposing (Html, button, div, text)
-import Html.Attributes exposing (attribute, class, style, title)
+import Html exposing (Html, button, div, img, span, text)
+import Html.Attributes exposing (alt, attribute, class, src, style, title)
 import Html.Events exposing (onClick)
 import Motorsport.Analysis.Battles as Battles exposing (Duel, Trend(..))
 import Motorsport.Class as Class
@@ -44,41 +44,96 @@ recentLaps behind =
 
 {-| One car of a battle; `chasing` is the duel it is the car behind in, which the car at the head of a battle has none of.
 -}
-view : Picks msg -> LapHistory -> CarAt -> Maybe Duel -> Html msg
-view config history item chasing =
-    row config item (Maybe.map (\duel -> ( duel, Battles.trend (recentLaps duel.behind) history duel )) chasing)
+view : Layout -> Picks msg -> LapHistory -> CarAt -> Maybe Duel -> Html msg
+view layout config history item chasing =
+    row layout config item (Maybe.map (\duel -> ( duel, Battles.trend (recentLaps duel.behind) history duel )) chasing)
 
 
-row : Picks msg -> CarAt -> Maybe ( Duel, Maybe Trend ) -> Html msg
-row config item chasing =
-    button
-        (rowButton config item ++ [ class rowClass ])
-        [ div [ class "col-start-1 row-span-2 self-center text-[10px] tabular-nums text-right text-muted-foreground" ]
-            [ text (String.fromInt item.standing.positionInClass) ]
-        , div [ class "col-start-2 row-span-2 self-center" ] [ CarNumberBadge.viewCompact item.metadata ]
-        , div [ class "col-start-3 min-w-0 truncate ps-1.5 text-[11px] font-semibold leading-[18px] tracking-tight" ]
-            [ text (Driver.initialsAndSurname item.currentDriver) ]
-        , div [ class "col-start-4 justify-self-end text-[10px] leading-[18px] tabular-nums whitespace-nowrap" ]
-            [ text (chasing |> Maybe.map (Tuple.first >> .gap >> Gap.seconds >> Gap.toString) |> Maybe.withDefault "") ]
-        , div [ class "col-start-3 row-start-2 min-w-0 truncate ps-1.5 text-[11px] leading-[18px] text-muted-foreground" ]
-            [ text item.metadata.team ]
-        , trendView (Maybe.andThen Tuple.second chasing)
-        , catchView chasing
-        ]
-
-
-{-| Which way the gap has been going, in the colours a lap's change wears: green where it came down.
+{-| How much of the row the car gets. `WithPortrait` is the row a class's column draws, the car's photograph down the right edge, and the laps to a catch beside the trend rather than in a track of their own.
 -}
-trendView : Maybe Trend -> Html msg
-trendView trend =
+type Layout
+    = Compact
+    | WithPortrait
+
+
+row : Layout -> Picks msg -> CarAt -> Maybe ( Duel, Maybe Trend ) -> Html msg
+row layout config item chasing =
+    let
+        catch =
+            catchOf chasing
+
+        trend =
+            Maybe.andThen Tuple.second chasing
+    in
+    button
+        (rowButton config item
+            ++ [ class
+                    (case layout of
+                        Compact ->
+                            "w-full grid grid-cols-[0.875rem_1.625rem_minmax(0,1fr)_3.375rem_2.75rem] items-start gap-x-[3px] gap-y-[2px] px-0.5 py-[2px] rounded text-left transition-colors cursor-pointer"
+
+                        WithPortrait ->
+                            "w-full grid grid-cols-[0.875rem_1.625rem_minmax(0,1fr)_4.25rem_5.25rem] items-start gap-x-[3px] gap-y-[2px] px-0.5 py-[2px] rounded text-left transition-colors cursor-pointer"
+                    )
+               ]
+        )
+        ([ div [ class "col-start-1 row-span-2 self-center text-[10px] tabular-nums text-right text-muted-foreground" ]
+            [ text (String.fromInt item.standing.positionInClass) ]
+         , div [ class "col-start-2 row-span-2 self-center" ] [ CarNumberBadge.viewCompact item.metadata ]
+         , div [ class "col-start-3 min-w-0 truncate ps-1.5 text-[11px] font-semibold leading-[18px] tracking-tight" ]
+            [ text (Driver.initialsAndSurname item.currentDriver) ]
+         , div [ class "col-start-4 justify-self-end text-[10px] leading-[18px] tabular-nums whitespace-nowrap" ]
+            [ text (chasing |> Maybe.map (Tuple.first >> .gap >> Gap.seconds >> Gap.toString) |> Maybe.withDefault "") ]
+         , div [ class "col-start-3 row-start-2 min-w-0 truncate ps-1.5 text-[11px] leading-[18px] text-muted-foreground" ]
+            [ text item.metadata.team ]
+         ]
+            ++ (case layout of
+                    Compact ->
+                        [ trendView Nothing trend, catchView catch ]
+
+                    WithPortrait ->
+                        [ trendView catch trend, portrait item ]
+               )
+        )
+
+
+{-| The car side on, as a class's column draws it, and nothing where the round has no photograph for it.
+-}
+portrait : CarAt -> Html msg
+portrait item =
+    case item.metadata.imageUrl of
+        Just url ->
+            img
+                [ src url
+                , alt (item.metadata.carNumber ++ " " ++ item.metadata.team)
+                , class "col-start-5 row-span-2 self-center justify-self-end h-7 w-[5.25rem] object-contain"
+                ]
+                []
+
+        Nothing ->
+            text ""
+
+
+{-| Which way the gap has been going, in the colours a lap's change wears: green where it came down, and the laps to a catch after it where they are written beside it.
+-}
+trendView : Maybe Int -> Maybe Trend -> Html msg
+trendView catch trend =
     let
         drawn word colour note =
             div
                 [ class ("col-start-4 row-start-2 justify-self-end text-[10px] leading-[18px] tabular-nums whitespace-nowrap " ++ colour)
-                , title note
+                , title (note ++ (catch |> Maybe.map (\count -> " · on the car ahead in " ++ lapsText count ++ " at this rate") |> Maybe.withDefault ""))
                 , attribute "data-battle-trend" ""
                 ]
-                [ text word ]
+                (text word
+                    :: (case catch of
+                            Just count ->
+                                [ span [ class "ms-1 text-muted-foreground" ] [ text (String.fromInt count ++ "L") ] ]
+
+                            Nothing ->
+                                []
+                       )
+                )
     in
     case trend of
         Just (Closing perLap) ->
@@ -94,19 +149,20 @@ trendView trend =
             text ""
 
 
-catchView : Maybe ( Duel, Maybe Trend ) -> Html msg
-catchView chasing =
-    let
-        laps =
-            case chasing of
-                Just ( duel, Just (Closing perLap) ) ->
-                    Catch.laps { gap = duel.gap, closingPerLap = perLap }
+catchOf : Maybe ( Duel, Maybe Trend ) -> Maybe Int
+catchOf chasing =
+    case chasing of
+        Just ( duel, Just (Closing perLap) ) ->
+            Catch.laps { gap = duel.gap, closingPerLap = perLap }
 
-                _ ->
-                    Nothing
-    in
+        _ ->
+            Nothing
+
+
+catchView : Maybe Int -> Html msg
+catchView catch =
     div [ class "col-start-5 row-span-2 self-center justify-self-end text-[10px] leading-none tabular-nums whitespace-nowrap text-muted-foreground" ]
-        (case laps of
+        (case catch of
             Just count ->
                 [ div [ title ("On the car ahead in " ++ lapsText count ++ " at this rate") ] [ text (lapsText count) ] ]
 
@@ -122,13 +178,6 @@ lapsText count =
 
     else
         String.fromInt count ++ " laps"
-
-
-{-| The tracks: the class place and the compact badge, each held two lines; the driver over the team; the gap over its trend; and the laps to a catch.
--}
-rowClass : String
-rowClass =
-    "w-full grid grid-cols-[0.875rem_1.625rem_minmax(0,1fr)_3.375rem_2.75rem] items-start gap-x-[3px] gap-y-[2px] px-0.5 py-[2px] rounded text-left transition-colors cursor-pointer"
 
 
 {-| A row of a class's column answers a press the same way: a car with no column is picked, and one with a column already is revealed.
