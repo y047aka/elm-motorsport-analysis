@@ -2,7 +2,7 @@ module Motorsport.Chart.LapTrace exposing (view)
 
 {-| A few cars' lap times lap by lap, as [`NamedLines`](Motorsport-Chart-NamedLines), quicker up.
 
-A lap run through the pit lane or under a procedure is no reading of pace ([`Lap.atRacePace`](Motorsport-Lap#atRacePace)), and breaks the car's line rather than drawing it up to a stop's time and back.
+Every lap with a time is drawn and joined to the next, a stop's and a procedure's included. The axis is read off the laps at pace alone ([`Lap.atRacePace`](Motorsport-Lap#atRacePace)): a stop's time is no reading of pace, and an axis long enough to hold one would leave the laps that are a line.
 
 @docs view
 
@@ -20,9 +20,9 @@ import Motorsport.Race.Snapshot exposing (CarAt)
 
 {-| The cars' lap times over the range.
 
-The axis runs only as slow as the cars' laps together allow (the upper IQR fence of them all), so one lap held up in traffic does not flatten every other lap into a line at the top. Such a lap is still drawn: its line runs off the bottom of the drawing and is clipped there.
+The axis runs only as slow as the cars' laps at pace together allow (the upper IQR fence of them all), so one lap held up in traffic does not flatten every other lap into a line at the top. A lap slower than that -- held up, through the lane, under a procedure -- runs off the bottom of the drawing and is clipped there.
 
-`Nothing` where none of the cars has a lap at pace in the range.
+`Nothing` where none of the cars has a lap at pace in the range, which leaves nothing to set the axis by.
 
 -}
 view : LapRange -> LapHistory -> List { car : CarAt, pattern : Pattern } -> Maybe (Html msg)
@@ -61,7 +61,7 @@ view range history cars =
                             { color = car.metadata.manufacturer.color
                             , label = car.metadata.carNumber
                             , pattern = pattern
-                            , points = List.map (\lap -> ( lap.lap, Maybe.map toFloat (paceOf lap) )) (lapsOf car)
+                            , points = List.map (\lap -> ( lap.lap, Maybe.map toFloat lap.time )) (lapsOf car)
                             }
                         )
                         cars
