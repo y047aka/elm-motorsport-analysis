@@ -19,7 +19,6 @@ pub mod Server.Api {
     use Motorsport.Calendar.Calendar
     use Motorsport.Calendar.Entry
     use Motorsport.Wec
-    use Util.Json.Extra
 
     /// `cause` is what went wrong, for the log rather than for the answer: a
     /// failure says what it says in the database's words, which name tables
@@ -33,25 +32,17 @@ pub mod Server.Api {
 
     pub enum Route with Eq, ToString {
         case Health
-        case Calendar
         case Summary(Int32, String)
         case Laps(Int32, String)
         case Timeline(Int32, String)
         case NotFound
     }
 
-    /// Where the app reads the rounds from, as `/static/wec` is where it reads
-    /// the exported files from. A round is named here the way the export names
-    /// its files, so one path is the other with its root replaced.
-    pub def urlRoot(calendar: Calendar): String =
-        "/api/${Calendar.series(calendar)}"
-
     /// The series segment is read, not matched: a path under a series no
     /// calendar answers to is no one's round.
     pub def route(calendar: Calendar, path: String): Route =
         match String.splitOn({substr = "/"}, path) {
             case "" :: "api" :: "health" :: Nil => Route.Health
-            case "" :: "api" :: series :: "index.json" :: Nil if series == Calendar.series(calendar) => Route.Calendar
             case "" :: "api" :: series :: season :: file :: Nil if series == Calendar.series(calendar) => roundRoute(calendar, season, file)
             case _ => Route.NotFound
         }
@@ -78,7 +69,6 @@ pub mod Server.Api {
             case None    => Route.NotFound
         }
 
-    /// The calendar is `Motorsport.Calendar`, not a count of the rows.
     pub def needsDatabase(route: Route): Bool =
         match route {
             case Route.Summary(_, _)  => true
@@ -90,7 +80,6 @@ pub mod Server.Api {
     pub def respond(calendar: Calendar, route: Route): Response \ {SqlRead, RawSql} =
         match route {
             case Route.Health            => ok("text/plain", "ok")
-            case Route.Calendar          => ok("application/json", calendarJson(calendar))
             case Route.Summary(year, id)  => body("application/json", () -> summary(calendar, year, id))
             case Route.Laps(year, id)     => body("application/jsonl", () -> laps(calendar, year, id))
             case Route.Timeline(year, id) => body("application/jsonl", () -> timeline(calendar, year, id))
@@ -123,9 +112,6 @@ pub mod Server.Api {
             case _                                                 => (500, "the round could not be read")
         };
         { status = status, contentType = "text/plain", body = reason, cause = Some(DbError.describeFailure(cause)) }
-
-    def calendarJson(calendar: Calendar): String =
-        Extra.render(Manifest.toJson(urlRoot(calendar), calendar#seasons))
 
     def summary(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
         answer(calendar, season, id, e ->

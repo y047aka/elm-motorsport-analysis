@@ -38,7 +38,7 @@ season and the id, but that rule would then be written down twice -- here and in
 the CLI that writes the files -- with nothing to notice when the two stop
 agreeing.
 
-They are read without the root they were rendered under, which [`url`](#url) puts back.
+They are relative to the calendar itself, and [`url`](#url) says where that is served from.
 
 -}
 type alias Round =
@@ -61,49 +61,41 @@ url series path =
     "/api/" ++ series ++ "/" ++ path
 
 
-{-| Reading a calendar the export wrote, with every path taken off the root it was rendered under.
-
-The file spells its paths in full because which root they were written for is the run's answer -- `/static/wec` beside the files, `/api/wec` from the server.
-A path outside the root it claims is a calendar pointing at files nothing serves from where it says, so it fails the read rather than becoming a round that will not load.
-
+{-| A path that starts at a root fails the read: it is a calendar written before the paths became relative, and `url` would put a second root in front of it.
 -}
-decoder : String -> Decoder Calendar
-decoder root =
-    field "seasons" (list (seasonDecoder root))
+decoder : Decoder Calendar
+decoder =
+    field "seasons" (list seasonDecoder)
 
 
-seasonDecoder : String -> Decoder Season
-seasonDecoder root =
+seasonDecoder : Decoder Season
+seasonDecoder =
     Decode.map2 Season
         (field "season" int)
-        (field "rounds" (list (roundDecoder root)))
+        (field "rounds" (list roundDecoder))
 
 
-roundDecoder : String -> Decoder Round
-roundDecoder root =
+roundDecoder : Decoder Round
+roundDecoder =
     Decode.map6 Round
         (field "id" string)
         (field "name" string)
         (field "date" string)
-        (underRoot root "summary")
-        (underRoot root "laps")
-        (underRoot root "timeline")
+        (relative "summary")
+        (relative "laps")
+        (relative "timeline")
 
 
-underRoot : String -> String -> Decoder String
-underRoot root name =
-    let
-        prefix =
-            root ++ "/"
-    in
+relative : String -> Decoder String
+relative name =
     field name string
         |> Decode.andThen
             (\path ->
-                if String.startsWith prefix path then
-                    Decode.succeed (String.dropLeft (String.length prefix) path)
+                if String.startsWith "/" path then
+                    Decode.fail (path ++ " is not relative to the calendar")
 
                 else
-                    Decode.fail (path ++ " is not under " ++ root)
+                    Decode.succeed path
             )
 
 

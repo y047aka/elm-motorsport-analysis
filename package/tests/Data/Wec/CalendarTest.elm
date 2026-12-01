@@ -8,7 +8,7 @@ import Test exposing (Test, describe, test)
 
 {-| Two seasons running the same round, which is the case the app cannot resolve
 on the id alone.
-Shaped as `Manifest.toJson` writes it: the paths carry the root the export rendered them under, which the read takes off.
+Shaped as `Manifest.toJson` writes it: the paths are relative to the file.
 -}
 json : String
 json =
@@ -17,23 +17,23 @@ json =
         [ { "season": 2026
           , "rounds":
                 [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2026-05-09"
-                  , "summary": "/static/wec/2026/spa_6h.json"
-                  , "laps": "/static/wec/2026/spa_6h_laps.jsonl"
-                  , "timeline": "/static/wec/2026/spa_6h_timeline.jsonl"
+                  , "summary": "2026/spa_6h.json"
+                  , "laps": "2026/spa_6h_laps.jsonl"
+                  , "timeline": "2026/spa_6h_timeline.jsonl"
                   }
                 ]
           }
         , { "season": 2025
           , "rounds":
                 [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2025-05-10"
-                  , "summary": "/static/wec/2025/spa_6h.json"
-                  , "laps": "/static/wec/2025/spa_6h_laps.jsonl"
-                  , "timeline": "/static/wec/2025/spa_6h_timeline.jsonl"
+                  , "summary": "2025/spa_6h.json"
+                  , "laps": "2025/spa_6h_laps.jsonl"
+                  , "timeline": "2025/spa_6h_timeline.jsonl"
                   }
                 , { "id": "fuji_6h", "name": "6 Hours of Fuji", "date": "2025-09-28"
-                  , "summary": "/static/wec/2025/fuji_6h.json"
-                  , "laps": "/static/wec/2025/fuji_6h_laps.jsonl"
-                  , "timeline": "/static/wec/2025/fuji_6h_timeline.jsonl"
+                  , "summary": "2025/fuji_6h.json"
+                  , "laps": "2025/fuji_6h_laps.jsonl"
+                  , "timeline": "2025/fuji_6h_timeline.jsonl"
                   }
                 ]
           }
@@ -42,16 +42,9 @@ json =
     """
 
 
-{-| The root `Cli.Export.urlRoot` writes the file under.
--}
-root : String
-root =
-    "/static/wec"
-
-
 decoded : Calendar.Calendar
 decoded =
-    Decode.decodeString (Calendar.decoder root) json
+    Decode.decodeString (Calendar.decoder) json
         |> Result.withDefault []
 
 
@@ -81,11 +74,10 @@ suite =
                               , "2026/spa_6h_laps.jsonl"
                               )
                             ]
-            , test "refuses a path outside the root the calendar says it is under" <|
+            , test "refuses a path that starts at a root" <|
                 \_ ->
-                    -- A calendar rendered under `/static/wec` and read against another root points at files nothing serves from there.
-                    """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2025-05-10", "summary": "/api/wec/2025/spa_6h.json", "laps": "/api/wec/2025/spa_6h_laps.jsonl", "timeline": "/api/wec/2025/spa_6h_timeline.jsonl" } ] } ] }"""
-                        |> Decode.decodeString (Calendar.decoder "/static/wec")
+                    """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2025-05-10", "summary": "/static/wec/2025/spa_6h.json", "laps": "/static/wec/2025/spa_6h_laps.jsonl", "timeline": "/static/wec/2025/spa_6h_timeline.jsonl" } ] } ] }"""
+                        |> Decode.decodeString (Calendar.decoder)
                         |> Result.toMaybe
                         |> Expect.equal Nothing
             , test "fails rather than guessing when a round is missing its paths" <|
@@ -93,20 +85,20 @@ suite =
                     -- A CLI that stopped writing them would otherwise leave the
                     -- app fetching the empty string.
                     """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "date": "2025-05-10" } ] } ] }"""
-                        |> Decode.decodeString (Calendar.decoder root)
+                        |> Decode.decodeString (Calendar.decoder)
                         |> Result.toMaybe
                         |> Expect.equal Nothing
             , test "fails rather than listing a round nobody can name or date" <|
                 \_ ->
                     -- The calendar file requires both, so a feed missing one is a broken export rather than a round to be shown without a name.
-                    [ """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "date": "2025-05-10", "summary": "/static/wec/s", "laps": "/static/wec/l", "timeline": "/static/wec/t" } ] } ] }"""
-                    , """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "summary": "/static/wec/s", "laps": "/static/wec/l", "timeline": "/static/wec/t" } ] } ] }"""
+                    [ """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "date": "2025-05-10", "summary": "s", "laps": "l", "timeline": "t" } ] } ] }"""
+                    , """{ "seasons": [ { "season": 2025, "rounds": [ { "id": "spa_6h", "name": "6 Hours of Spa", "summary": "s", "laps": "l", "timeline": "t" } ] } ] }"""
                     ]
-                        |> List.map (\feed -> Decode.decodeString (Calendar.decoder root) feed |> Result.toMaybe)
+                        |> List.map (\feed -> Decode.decodeString (Calendar.decoder) feed |> Result.toMaybe)
                         |> Expect.equalLists [ Nothing, Nothing ]
             ]
         , describe "url"
-            [ test "puts back the root the calendar was read under" <|
+            [ test "serves a path from the series the URL names" <|
                 \_ ->
                     Calendar.url "wec" "2025/spa_6h.json"
                         |> Expect.equal "/api/wec/2025/spa_6h.json"

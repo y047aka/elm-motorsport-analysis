@@ -32,15 +32,6 @@ pub mod Cli.Export {
         timelineJsonl = String
     }
 
-    /// Where the app reads the exported files from, as `/api/wec` is where it
-    /// reads the served rounds from.
-    ///
-    /// Not where the files are written to. That is the run's `--out`, and
-    /// `../app/static/wec` and `/static/wec` are the same place reached two
-    /// different ways.
-    pub def urlRoot(calendar: Calendar.Calendar): String =
-        "/static/${Calendar.series(calendar)}"
-
     pub def runAll(calendar: Motorsport.Calendar.Calendar, root: String, rounds: FileTask.Rounds): Int32 \ {IO, Console, SqlRead, RawSql} =
         let tasks = FileTask.outputs(calendar, root, rounds);
         let summary = List.foldLeft(
@@ -121,7 +112,7 @@ pub mod Cli.Export {
     /// what there is, not of what was written.
     def writeCalendar(calendar: Calendar.Calendar, root: String): Int32 \ {IO, Console} =
         let path = "${root}/index.json";
-        match Files.write(path, Extra.render(Manifest.toJson(urlRoot(calendar), calendar#seasons))) {
+        match Files.write(path, Extra.render(Manifest.toJson(calendar#seasons))) {
             case Ok(_) =>
                 Console.println("Calendar -> ${path}");
                 0

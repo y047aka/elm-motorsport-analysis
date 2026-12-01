@@ -15,7 +15,7 @@ Requests are answered on a pool of eight, and each opens a connection of its own
 An answer reads only what it is made of, rather than reading a round's laps to throw them away.
 The timeline's answer reads `Round.Index` too and walks every lap, then reads the round's laps besides; `Server.flix` computes the `ETag` off the rendered bytes, so even a request that comes back 304 pays for the walk.
 
-A route that reads nothing is answered before connecting at all, under `Sqlitefx.DbTest.runWithRows`: the calendar is `data/wec/calendar.json` read at startup rather than a count of the rows, so a database that is down stops a round being opened and not the app being used.
+A route that reads nothing is answered before connecting at all, under `Sqlitefx.DbTest.runWithRows`: which rounds are listed is `data/wec/calendar.json` read at startup rather than a count of the rows, so a database that is down stops a round being opened and nothing else.
 
 A 200 carries a CRC32 `ETag` that a reload revalidates into a 304, and a body goes out gzipped where the request accepts it — Le Mans's laps are 25MB, and 3.4MB on the wire.
 
@@ -23,8 +23,8 @@ A 200 carries a CRC32 `ETag` that a reload revalidates into a 304, and a body go
 Those that name a driver take a `Round.Drivers` as well, read once per round.
 `Round.loaded` is what both callers ask first, and it asks `laps` and `cars`: laps without cars is a round half in the database, and answered off the laps alone it would be a race whose grid was empty.
 
-The root is the one thing the two callers differ by, and `Server.TestApi` asserts it: it compares the served calendar against `Manifest` rendered with `Cli.Export`'s root, because the dev server's fallback and a bundle's own calendar rely on one path being the other with `/static/wec` and `/api/wec` swapped.
-`Manifest.toJson` is the rendering either root goes through; `Cli.Export.urlRoot` and `Server.Api.urlRoot` are what the two sides hand it.
+A round's path is the same under either caller, `/api/wec/<season>/<file>` served and `<season>/<file>` under `--out`: the dev server's fallback and a bundle with no server rely on one being the other with its root swapped.
+`Manifest.toJson` writes the calendar's paths relative to `index.json` itself, and the app compiles it in and puts `/api/<series>` in front (`Data.Wec.Calendar.url`); the server does not serve it.
 
 ## The tables
 
@@ -105,7 +105,7 @@ The file is in the working copy so it can be queried after a run, and the flag i
 
 The server runs as the jar: `flix run` takes the JVM down with `main`, and the server's `main` does not return.
 `flix build-jar` leaves the Maven dependencies out, so the JDBC driver is named on the class path beside the jar.
-`.#serve-api` answers `/api/health`, `/api/wec/index.json`, and a round's `/api/wec/<season>/<id>.json`, `_laps.jsonl` and `_timeline.jsonl`.
+`.#serve-api` answers `/api/health` and a round's `/api/wec/<season>/<id>.json`, `_laps.jsonl` and `_timeline.jsonl`.
 
 ## Why SQLite
 

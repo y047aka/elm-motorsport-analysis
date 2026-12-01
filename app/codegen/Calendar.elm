@@ -2,8 +2,7 @@ module Calendar exposing (main)
 
 {-| Writes `app/static/wec/index.json` out as `Generated.Calendar.Wec`, read with the app's own [`Data.Wec.Calendar.decoder`](Data-Wec-Calendar#decoder), so a calendar the app would refuse fails the build instead.
 
-The file arrives as the flags with the root its paths were rendered under: `elm-codegen run --flags-from`.
-The paths are written without that root, which [`Data.Wec.Calendar.url`](Data-Wec-Calendar#url) puts back.
+The file arrives as the flags: `elm-codegen run --flags-from`.
 
 -}
 
@@ -11,21 +10,12 @@ import Data.Wec.Calendar as Calendar exposing (Calendar, Round, Season)
 import Elm
 import Elm.Annotation as Type
 import Gen.CodeGen.Generate as Generate
-import Json.Decode as Decode exposing (Decoder)
+import Json.Decode as Decode
 
 
 main : Program Decode.Value () ()
 main =
-    Generate.fromJson flagsDecoder (\calendar -> [ file calendar ])
-
-
-flagsDecoder : Decoder Calendar
-flagsDecoder =
-    Decode.field "root" Decode.string
-        |> Decode.andThen
-            (\root ->
-                Decode.field "calendar" (Calendar.decoder root)
-            )
+    Generate.fromJson Calendar.decoder (\calendar -> [ file calendar ])
 
 
 file : Calendar -> Elm.File

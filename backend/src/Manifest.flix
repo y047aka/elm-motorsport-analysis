@@ -1,6 +1,5 @@
-/// The file the app reads before it has asked for a round -- rendered the
-/// same way whether the rounds are exported or served, since only the root a
-/// path is built under differs between them.
+/// The list of the rounds there are, written beside the season directories it names.
+/// `app/codegen` compiles it into the app.
 pub mod Manifest {
 
     use oj::OrderedJson
@@ -11,22 +10,24 @@ pub mod Manifest {
     /// The paths are stated rather than left to a rule the reader reproduces. A
     /// convention both sides know is two copies of it, and the app has no way to
     /// notice when its copy stops matching where the files went.
-    pub def toJson(urlRoot: String, seasons: List[Season]): OrderedJson.Json =
+    ///
+    /// They are relative to the file itself: where the directory is served from is the app's to say, not the run's.
+    pub def toJson(seasons: List[Season]): OrderedJson.Json =
         JObject(
-            ("seasons", JArray(seasons |> List.map(seasonToJson(urlRoot)) |> List.toVector)) ::
+            ("seasons", JArray(seasons |> List.map(seasonToJson) |> List.toVector)) ::
             Nil
         )
 
-    def seasonToJson(urlRoot: String): Season -> OrderedJson.Json =
-        s -> JObject(
+    def seasonToJson(s: Season): OrderedJson.Json =
+        JObject(
             ("season", JNumber(Int32.toBigDecimal(s#season))) ::
-            ("rounds", JArray(s#rounds |> List.map(roundToJson(urlRoot, s#season)) |> List.toVector)) ::
+            ("rounds", JArray(s#rounds |> List.map(roundToJson(s#season)) |> List.toVector)) ::
             Nil
         )
 
-    def roundToJson(urlRoot: String, season: Int32): Round -> OrderedJson.Json =
+    def roundToJson(season: Int32): Round -> OrderedJson.Json =
         r -> {
-            let stem = "${urlRoot}/${season}/${r#id}";
+            let stem = "${season}/${r#id}";
             JObject(
                 ("id",       JString(r#id)) ::
                 ("name",     JString(r#name)) ::
