@@ -1,6 +1,6 @@
 module View.BattleColumn exposing (view)
 
-{-| The battles of the whole field as a column of the strip: every run of class-mates within the threshold of the one ahead, the closest first.
+{-| The battles of the whole field as a column of the strip: every run of class-mates within `threshold` of the one ahead, the closest first.
 
 A class's column says how its cars stand; this says where, across the classes, a place is being fought for now.
 A row picks the car it names, as a row of a class's column does.
@@ -12,10 +12,9 @@ Under each car's gap stands which way it has been going over the last laps, and,
 -}
 
 import Html exposing (Html, button, div, text)
-import Html.Attributes exposing (attribute, class, selected, style, title, value)
-import Html.Events exposing (on, onClick)
+import Html.Attributes exposing (attribute, class, style, title)
+import Html.Events exposing (onClick)
 import Html.Keyed as Keyed
-import Json.Decode as Decode
 import Motorsport.Analysis.Battles as Battles exposing (Battle, Duel, Trend(..))
 import Motorsport.Class as Class
 import Motorsport.Driver as Driver
@@ -39,8 +38,6 @@ type alias Config msg =
     { onSelect : CarNumber -> msg
     , onReveal : CarNumber -> msg
     , withColumns : List CarNumber
-    , threshold : Duration
-    , onThreshold : Duration -> msg
     , onClose : Maybe msg
     , grip : Maybe (Html msg)
     }
@@ -52,7 +49,7 @@ view : Config msg -> Snapshot -> Html msg
 view config snapshot =
     let
         battles =
-            Battles.within config.threshold snapshot
+            Battles.within threshold snapshot
 
         history =
             Snapshot.lapHistory snapshot
@@ -66,7 +63,7 @@ view config snapshot =
                     , case battles of
                         [] ->
                             div [ class "text-[11px] text-muted-foreground" ]
-                                [ text ("No class-mates within " ++ Duration.toStringToTenths config.threshold ++ "s of each other.") ]
+                                [ text ("No class-mates within " ++ Duration.toStringToTenths threshold ++ "s of each other.") ]
 
                         _ ->
                             Keyed.node "div"
@@ -85,46 +82,20 @@ head config battles =
     div [ class "flex items-center gap-x-2" ]
         [ div [ class "text-xs font-semibold tracking-tight" ] [ text "Battles" ]
         , div [ class "ms-auto text-[10px] text-muted-foreground tabular-nums whitespace-nowrap" ]
-            [ text (String.fromInt (List.length battles)) ]
-        , thresholdChoice config
+            [ text (String.fromInt (List.length battles) ++ " within " ++ Duration.toStringToTenths threshold ++ "s") ]
         , div [ class "flex items-start gap-x-1" ]
             (List.filterMap identity [ config.grip, Maybe.map Header.closeButton config.onClose ])
         ]
 
 
-thresholds : List Duration
-thresholds =
-    [ 500, 1000, 2000 ]
+{-| What counts as a battle, and the only figure the column offers.
 
+Chosen against the two 2025 rounds a checkout keeps: at 2.0s about half of the laps a pair spent as a battle belonged to fights that lasted three laps or more, against under a third at 1.0s, where seven pairs in ten were gone by the next line.
 
-thresholdChoice : Config msg -> Html msg
-thresholdChoice config =
-    Html.select
-        [ class "shrink-0 rounded-md border border-border bg-transparent px-1 py-px text-[10px] text-muted-foreground"
-        , attribute "aria-label" "Gap that counts as a battle"
-        , on "change"
-            (Decode.at [ "target", "value" ] Decode.string
-                |> Decode.andThen
-                    (\word ->
-                        case String.toInt word of
-                            Just threshold ->
-                                Decode.succeed (config.onThreshold threshold)
-
-                            Nothing ->
-                                Decode.fail ("no threshold reads " ++ word)
-                    )
-            )
-        ]
-        (List.map
-            (\threshold ->
-                Html.option
-                    [ value (String.fromInt threshold)
-                    , selected (threshold == config.threshold)
-                    ]
-                    [ text ("≤ " ++ Duration.toStringToTenths threshold ++ "s") ]
-            )
-            thresholds
-        )
+-}
+threshold : Duration
+threshold =
+    2000
 
 
 {-| One battle: its class, then its cars from the front, each but the first with the gap to the one ahead of it.

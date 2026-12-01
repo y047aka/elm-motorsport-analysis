@@ -26,7 +26,6 @@ import Motorsport.Chart.Tracker as TrackerChart
 import Motorsport.Chart.Tracker.Detail exposing (Detail(..))
 import Motorsport.Class as Class exposing (Class)
 import Motorsport.Clock as Clock
-import Motorsport.Duration exposing (Duration)
 import Motorsport.Position exposing (Position)
 import Motorsport.Race exposing (Race)
 import Motorsport.Race.Car exposing (Car, CarNumber)
@@ -62,7 +61,6 @@ import View.TimelineColumn as TimelineColumn
 type alias Model =
     { strip : Columns.Model
     , rowTrace : Dict String ClassColumn.Trace
-    , battleThreshold : Duration
     , timelineColumn : TimelineColumn.Model
     , comparison : CarDetail.Comparison
     , standings : Resize.Model
@@ -94,7 +92,6 @@ init : { season : String, event : String } -> ( Model, Effect Msg )
 init params =
     ( { strip = Columns.init
       , rowTrace = Dict.empty
-      , battleThreshold = 1000
       , timelineColumn = TimelineColumn.init
       , comparison = CarDetail.initialComparison
       , standings = Resize.init LiveStandings.width
@@ -116,7 +113,6 @@ type Msg
     | ColumnsMsg Columns.Msg
     | ResizeMsg Resize.Msg
     | RowTraceChosen Class ClassColumn.Trace
-    | BattleThresholdChosen Duration
     | TimelineColumnMsg Feed.Msg
     | ReplayMsg Replay.Msg
     | CarDetailMsg CarDetail.Msg
@@ -169,9 +165,6 @@ update shared msg m =
 
         RowTraceChosen class_ trace ->
             ( { m | rowTrace = Dict.insert (Class.toString class_) trace m.rowTrace }, Effect.none )
-
-        BattleThresholdChosen threshold ->
-            ( { m | battleThreshold = threshold }, Effect.none )
 
         TimelineColumnMsg feedMsg ->
             ( { m | timelineColumn = Feed.update feedMsg m.timelineColumn }, Effect.none )
@@ -470,7 +463,7 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                         trackerCard several (Columns.isCarried placement) track snapshot
 
                     Columns.Battles ->
-                        Html.Lazy.lazy5 battleColumn several (Columns.isCarried placement) m.battleThreshold m.strip.order snapshot
+                        Html.Lazy.lazy4 battleColumn several (Columns.isCarried placement) m.strip.order snapshot
 
                     Columns.Timeline ->
                         TimelineColumn.view
@@ -587,8 +580,8 @@ classColumn several standing held trace snapshot pitCycle class_ =
 `Html.Lazy` compares what it is handed by reference, the function included, so it is handed this function unapplied and the strip's order rather than the keys `columnStrip` resolves: both of those are new on every render, and the order stays the same one through a carry's pointer moves.
 
 -}
-battleColumn : Bool -> Bool -> Duration -> List Columns.StripKey -> Snapshot -> Html Msg
-battleColumn several held threshold order snapshot =
+battleColumn : Bool -> Bool -> List Columns.StripKey -> Snapshot -> Html Msg
+battleColumn several held order snapshot =
     let
         controls =
             corner several held Columns.Battles
@@ -599,8 +592,6 @@ battleColumn several held threshold order snapshot =
         , withColumns =
             Columns.carsIn snapshot (Columns.resolve snapshot (Columns.keysOf snapshot order))
                 |> List.map (.metadata >> .carNumber)
-        , threshold = threshold
-        , onThreshold = BattleThresholdChosen
         , onClose = controls.onClose
         , grip = controls.grip
         }

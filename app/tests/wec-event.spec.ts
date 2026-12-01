@@ -21,7 +21,7 @@ test.describe('Le Mans 2025 Visual Tests', () => {
   });
 
   // The battle column, opened from the header where it stands closed: the class-mates
-  // within a second of the one ahead, each chasing car's gap with which way it has
+  // within two seconds of the one ahead, each chasing car's gap with which way it has
   // been going. At lap 180 every one of them has just been passed and is opening.
   test('should render the battle column at mid-race', async ({ page }) => {
     await setLapCount(page, LE_MANS, 180);
