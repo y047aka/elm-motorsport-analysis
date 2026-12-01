@@ -11,7 +11,7 @@ The gap and the lap times are counted back from the last lap the first car finis
 
 -}
 
-import Html exposing (Html, div, text)
+import Html exposing (Html, div, span, text)
 import Html.Attributes exposing (attribute, class, style, title)
 import List.Extra
 import Motorsport.Analysis.Battles exposing (Duel)
@@ -208,36 +208,6 @@ aroundReach =
     2
 
 
-
--- TABLES
-
-
-{-| A table with a column per car, headed by its badge, and a row per reading, labelled at the left.
-
-The columns are as many as the cars, which no class string can be written for, so the template is a style.
-
--}
-table : List CarAt -> List ( String, List (Html msg) ) -> Html msg
-table cars rows =
-    let
-        template =
-            style "grid-template-columns" ("2.25rem repeat(" ++ String.fromInt (List.length cars) ++ ", minmax(0, 1fr))")
-
-        rowOf ( label, cells ) =
-            div [ class "grid items-center gap-x-1 text-[10px] leading-[18px] tabular-nums", template ]
-                (div [ class "text-muted-foreground whitespace-nowrap" ] [ text label ]
-                    :: List.map (\cell -> div [ class "min-w-0 text-right whitespace-nowrap" ] [ cell ]) cells
-                )
-    in
-    div [ class "grid gap-y-px" ]
-        (div [ class "grid items-center gap-x-1", template ]
-            (div [] []
-                :: List.map (\car -> div [ class "justify-self-end" ] [ CarNumberBadge.viewCompact car.metadata ]) cars
-            )
-            :: List.map rowOf rows
-        )
-
-
 {-| Track dominance: the lap painted, stretch by stretch, in the colour of whichever car is the quicker there, against each car's [`SegmentPace`](Motorsport-Analysis-SegmentPace) on its latest run.
 
 On a circuit the app has a map of, the paint is laid on the map; on any other, along a bar the length of the lap.
@@ -400,33 +370,43 @@ bar paints =
         )
 
 
-{-| How far into its run each car is, how many times it has stopped, and how much of its energy it has left -- the standings' reading of it.
+{-| How far into its run each car is, how many times it has stopped, and how much of its energy it has left -- the standings' reading of it -- a car to a row.
 -}
 strategyTable : Energy.Table -> LapHistory -> List CarAt -> Html msg
 strategyTable energy history cars =
-    table cars
-        [ ( "Stint"
-          , List.map
-                (\car ->
-                    case (AnalysisStint.summarize (LapHistory.get car.metadata.carNumber history)).current of
-                        Just stint ->
-                            text (String.fromInt stint.lapCount ++ "L")
+    let
+        rowClass =
+            "grid grid-cols-[1.625rem_2.5rem_2.5rem_minmax(0,1fr)] items-center gap-x-2 text-[10px] leading-[18px] tabular-nums"
 
-                        Nothing ->
-                            div [ class "text-muted-foreground" ] [ text "pit" ]
-                )
-                cars
-          )
-        , ( "Stops", List.map (\car -> text (String.fromInt car.pitStops)) cars )
-        , ( "Energy"
-          , List.map
+        heading word =
+            div [ class "text-right text-muted-foreground" ] [ text word ]
+
+        stintOf car =
+            case (AnalysisStint.summarize (LapHistory.get car.metadata.carNumber history)).current of
+                Just stint ->
+                    text (String.fromInt stint.lapCount ++ "L")
+
+                Nothing ->
+                    span [ class "text-muted-foreground" ] [ text "pit" ]
+    in
+    div [ class "grid gap-y-px" ]
+        (div [ class rowClass ]
+            [ div [] []
+            , heading "Stint"
+            , heading "Stops"
+            , div [ class "text-muted-foreground" ] [ text "Energy" ]
+            ]
+            :: List.map
                 (\car ->
-                    div [ class "w-full" ]
-                        [ EnergyBar.bar (Energy.level car.metadata.carNumber car.standing.lapsCompleted energy) ]
+                    div [ class rowClass ]
+                        [ CarNumberBadge.viewCompact car.metadata
+                        , div [ class "text-right" ] [ stintOf car ]
+                        , div [ class "text-right" ] [ text (String.fromInt car.pitStops) ]
+                        , EnergyBar.bar (Energy.level car.metadata.carNumber car.standing.lapsCompleted energy)
+                        ]
                 )
                 cars
-          )
-        ]
+        )
 
 
 empty : String -> Html msg
