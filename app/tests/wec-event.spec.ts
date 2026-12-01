@@ -31,6 +31,17 @@ test.describe('Le Mans 2025 Visual Tests', () => {
     await expect(battles).toHaveScreenshot('battle-column.png');
   });
 
+  // A matchup opened from the closest of those battles: the two cars as they run,
+  // the gap between them lap by lap, their laps, sectors and strategy side by side.
+  test('should render a matchup opened from the battle column', async ({ page }) => {
+    await setLapCount(page, LE_MANS, 180);
+    await page.getByRole('button', { name: 'Open the battle column' }).click();
+    await page.locator('[data-battle-column]').getByRole('button', { name: /^Compare cars/ }).first().click();
+    const matchup = page.locator('[data-matchup-column]');
+    await expect(matchup.locator('svg').first()).toBeVisible();
+    await expect(matchup).toHaveScreenshot('matchup-column.png');
+  });
+
   // The tracker drew the surveyed lap and not the ring it falls back to --
   // asserted without a baseline, as the circuit's own drawing is held to its
   // bytes by the geometry project's fences rather than by pixels.
