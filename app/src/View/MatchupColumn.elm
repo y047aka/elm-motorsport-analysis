@@ -4,14 +4,13 @@ module View.MatchupColumn exposing (view)
 
 A car's column measures one car against whoever runs beside it at the moment; this keeps to the cars it was given, so a fight can be followed past the lap it broke up on.
 
-Below the cars as they run now: the gap between them lap by lap, the laps they have just run, where on the lap each is quicker on its latest run, and where each stands on its stint and its energy.
-The gap and the laps are counted back from the last lap the first car finished, which is the car the gaps are measured to.
+Below the cars as they run now: the gap between them lap by lap, their lap times lap by lap, where on the lap each is quicker on its latest run, and where each stands on its stint and its energy.
+The gap and the lap times are counted back from the last lap the first car finished, which is the car the gaps are measured to.
 
 @docs view
 
 -}
 
-import Dict
 import Html exposing (Html, div, text)
 import Html.Attributes exposing (attribute, class, style, title)
 import List.Extra
@@ -21,12 +20,12 @@ import Motorsport.Analysis.SegmentPace as SegmentPace
 import Motorsport.Analysis.Stint as AnalysisStint
 import Motorsport.Chart.Common as ChartCommon
 import Motorsport.Chart.GapChart as GapChart
+import Motorsport.Chart.LapTrace as LapTrace
 import Motorsport.Chart.Tracker as TrackerChart
 import Motorsport.Chart.Tracker.Circuit as Circuit
 import Motorsport.Chart.Tracker.Dominance as Dominance
-import Motorsport.Duration as Duration exposing (Duration)
-import Motorsport.Lap as Lap exposing (Lap)
-import Motorsport.LapRange as LapRange exposing (LapRange)
+import Motorsport.Duration as Duration
+import Motorsport.LapRange exposing (LapRange)
 import Motorsport.Race.Car exposing (CarNumber)
 import Motorsport.Race.LapHistory as LapHistory exposing (LapHistory)
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
@@ -75,7 +74,7 @@ view config snapshot carNumbers =
                     , div [ class "min-h-0 overflow-y-auto grid auto-rows-min content-start gap-y-3" ]
                         [ section "Now" (now config snapshot cars)
                         , gapSection snapshot cars
-                        , section "Laps" (lapsTable history cars)
+                        , lapsSection history cars
                         , section "Track dominance, this run's clean laps" (dominance config.track history cars)
                         , section "Strategy" (strategyTable config.energy history cars)
                         ]
@@ -149,24 +148,32 @@ lastLaps count cars =
     { first = max 1 (last - count + 1), last = last }
 
 
-gapLaps : Int
-gapLaps =
+chartLaps : Int
+chartLaps =
     20
-
-
-lapsShown : Int
-lapsShown =
-    6
 
 
 
 -- GAP
 
 
+lapsSection : LapHistory -> List CarAt -> Html msg
+lapsSection history cars =
+    section ("Lap times, last " ++ String.fromInt chartLaps ++ " laps, quicker up")
+        (LapTrace.view (lastLaps chartLaps cars) history (patterned cars)
+            |> Maybe.withDefault (empty "No lap run at pace yet.")
+        )
+
+
+patterned : List CarAt -> List { car : CarAt, pattern : ChartCommon.Pattern }
+patterned cars =
+    List.map2 (\car look -> { car = car, pattern = look.pattern }) cars (looksOf cars)
+
+
 gapSection : Snapshot -> List CarAt -> Html msg
 gapSection snapshot cars =
-    section ("Gap to the cars around them, last " ++ String.fromInt gapLaps ++ " laps")
-        (GapChart.gapAmongView (lastLaps gapLaps cars) snapshot { drawn = List.map2 (\car look -> { car = car, pattern = look.pattern }) cars (looksOf cars), among = around snapshot cars }
+    section ("Gap to the cars around them, last " ++ String.fromInt chartLaps ++ " laps")
+        (GapChart.gapAmongView (lastLaps chartLaps cars) snapshot { drawn = patterned cars, among = around snapshot cars }
             |> Maybe.withDefault (empty "No laps to measure yet.")
         )
 
@@ -229,130 +236,6 @@ table cars rows =
             )
             :: List.map rowOf rows
         )
-
-
-{-| Times side by side: the quickest of a row whole and picked out, the others as how far behind it they are, which is what is compared and what fits a column of six cars.
--}
-timesRow : String -> List (Maybe Duration) -> ( String, List (Html msg) )
-timesRow label times =
-    let
-        timed =
-            List.filterMap identity times
-
-        quickest =
-            List.minimum timed
-    in
-    ( label
-    , List.map
-        (\time ->
-            case ( time, quickest ) of
-                ( Just t, Just best ) ->
-                    if List.length timed < 2 then
-                        text (Duration.toString t)
-
-                    else if t == best then
-                        div [ class "font-semibold text-green-500" ] [ text (Duration.toString t) ]
-
-                    else
-                        div [ title (Duration.toString t) ] [ text ("+" ++ Duration.toString (t - best)) ]
-
-                _ ->
-                    div [ class "text-muted-foreground" ] [ text "-" ]
-        )
-        times
-    )
-
-
-lapsOf : LapHistory -> LapRange -> CarAt -> List Lap
-lapsOf history range car =
-    LapHistory.get car.metadata.carNumber history
-        |> LapRange.within range
-
-
-{-| The laps just run, the latest first. A lap run through the lane or under a procedure is not raced, so it is marked for what it was and is never the quickest.
--}
-lapsTable : LapHistory -> List CarAt -> Html msg
-lapsTable history cars =
-    let
-        range =
-            lastLaps lapsShown cars
-
-        byCar =
-            List.map (\car -> lapsOf history range car |> List.map (\lap -> ( lap.lap, lap )) |> Dict.fromList) cars
-
-        rowAt lapNumber =
-            let
-                laps =
-                    List.map (Dict.get lapNumber) byCar
-
-                ( label, cells ) =
-                    timesRow ("L" ++ String.fromInt lapNumber)
-                        (List.map
-                            (Maybe.andThen
-                                (\lap ->
-                                    if Lap.atRacePace lap then
-                                        lap.time
-
-                                    else
-                                        Nothing
-                                )
-                            )
-                            laps
-                        )
-            in
-            ( label
-            , List.map2
-                (\lap cell ->
-                    case lap of
-                        Just l ->
-                            if Lap.atRacePace l then
-                                cell
-
-                            else
-                                div [ class "text-muted-foreground", title (unraced l ++ (Maybe.map (\time -> ", " ++ Duration.toString time) l.time |> Maybe.withDefault "")) ]
-                                    [ text (unracedMark l) ]
-
-                        Nothing ->
-                            cell
-                )
-                laps
-                cells
-            )
-    in
-    if range.last < 1 then
-        empty "No lap finished yet."
-
-    else
-        table cars (List.map rowAt (List.reverse (List.range range.first range.last)))
-
-
-unracedMark : Lap -> String
-unracedMark lap =
-    if not (Lap.isRacingLap lap) then
-        "PIT"
-
-    else
-        case lap.flag of
-            Lap.FullCourseYellow ->
-                "FCY"
-
-            Lap.SlowZone ->
-                "SZ"
-
-            Lap.Red ->
-                "RED"
-
-            _ ->
-                "-"
-
-
-unraced : Lap -> String
-unraced lap =
-    if Lap.isRacingLap lap then
-        "Run under a procedure"
-
-    else
-        "Run through the pit lane"
 
 
 {-| Track dominance: the lap painted, stretch by stretch, in the colour of whichever car is the quicker there, against each car's [`SegmentPace`](Motorsport-Analysis-SegmentPace) on its latest run.
