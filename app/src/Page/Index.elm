@@ -1,6 +1,6 @@
 module Page.Index exposing (view)
 
-{-| The top page. It holds no state of its own, so it exposes only a `view`; the calendar it lists is compiled into the app by `app/codegen`.
+{-| The top page. It holds no state of its own, so it exposes only a `view`.
 
 @docs view
 

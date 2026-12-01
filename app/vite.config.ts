@@ -102,8 +102,8 @@ function staticAssets(): Plugin {
     closeBundle() {
       if (!existsSync(staticDir)) return;
       const dist = resolve(import.meta.dirname, "dist");
-      // The rounds are asked for at `/api/wec`, which is where the dev server answers them from too -- out of its own files when no server is up.
-      // A bundle with none behind it needs the same words to resolve, and the Le Mans laps are 24MB, so they are placed once rather than copied twice.
+      // The rounds are asked for at the root `Data.Wec.Calendar.url` builds, so a bundle with no server behind it places them where those words resolve.
+      // The Le Mans laps are 25MB, so they are placed once rather than copied twice.
       const rounds = join(staticDir, "wec");
       cpSync(staticDir, join(dist, "static"), {
         recursive: true,

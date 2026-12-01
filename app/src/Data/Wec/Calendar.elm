@@ -61,7 +61,7 @@ url series path =
     "/api/" ++ series ++ "/" ++ path
 
 
-{-| A path that starts at a root fails the read: it is a calendar written before the paths became relative, and `url` would put a second root in front of it.
+{-| A path that starts at a root fails the read: [`url`](#url) would put a second root in front of it.
 -}
 decoder : Decoder Calendar
 decoder =
