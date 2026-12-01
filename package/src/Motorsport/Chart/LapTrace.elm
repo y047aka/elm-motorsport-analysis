@@ -20,7 +20,7 @@ import Motorsport.Race.Snapshot exposing (CarAt)
 
 {-| The cars' lap times over the range.
 
-A lap slower than the cars' laps together allow (the upper IQR fence of them all) breaks the line too: one lap held up in traffic would otherwise flatten every other lap into a line at the top.
+The axis runs only as slow as the cars' laps together allow (the upper IQR fence of them all), so one lap held up in traffic does not flatten every other lap into a line at the top. Such a lap is still drawn: its line runs off the bottom of the drawing and is clipped there.
 
 `Nothing` where none of the cars has a lap at pace in the range.
 
@@ -48,13 +48,6 @@ view range history cars =
 
                 margin =
                     toFloat (slowest - quickest) * 0.1 + 100
-
-                within time =
-                    if time <= fence then
-                        Just (toFloat time)
-
-                    else
-                        Nothing
             in
             Just
                 (NamedLines.view
@@ -68,7 +61,7 @@ view range history cars =
                             { color = car.metadata.manufacturer.color
                             , label = car.metadata.carNumber
                             , pattern = pattern
-                            , points = List.map (\lap -> ( lap.lap, paceOf lap |> Maybe.andThen within )) (lapsOf car)
+                            , points = List.map (\lap -> ( lap.lap, Maybe.map toFloat (paceOf lap) )) (lapsOf car)
                             }
                         )
                         cars
