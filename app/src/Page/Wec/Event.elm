@@ -50,6 +50,7 @@ import View.CarNumberBadge as CarNumberBadge
 import View.ClassColumn as ClassColumn
 import View.Feed as Feed
 import View.LiveStandings as LiveStandings
+import View.MatchupColumn as MatchupColumn
 import View.PlaybackControls as PlaybackControls
 import View.TimelineColumn as TimelineColumn
 
@@ -465,6 +466,9 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                     Columns.Battles ->
                         Html.Lazy.lazy4 battleColumn several (Columns.isCarried placement) m.strip.order snapshot
 
+                    Columns.Matchup carNumbers ->
+                        Html.Lazy.lazy5 matchupColumn several (Columns.isCarried placement) m.strip.order carNumbers snapshot
+
                     Columns.Timeline ->
                         TimelineColumn.view
                             { corner = cornerControls (corner several (Columns.isCarried placement) Columns.Timeline)
@@ -589,13 +593,44 @@ battleColumn several held order snapshot =
     BattleColumn.view
         { onSelect = pickCar
         , onReveal = revealCar
-        , withColumns =
-            Columns.carsIn snapshot (Columns.resolve snapshot (Columns.keysOf snapshot order))
-                |> List.map (.metadata >> .carNumber)
+        , onCompare = compareCars
+        , withColumns = carsWithColumns order snapshot
         , onClose = controls.onClose
         , grip = controls.grip
         }
         snapshot
+
+
+{-| A matchup of the cars a battle held, opened from the battle column. Its cars come with its key, so they are as stable a reference as the order they are held in.
+-}
+matchupColumn : Bool -> Bool -> List Columns.StripKey -> List CarNumber -> Snapshot -> Html Msg
+matchupColumn several held order carNumbers snapshot =
+    let
+        controls =
+            corner several held (Columns.Matchup carNumbers)
+    in
+    MatchupColumn.view
+        { onSelect = pickCar
+        , onReveal = revealCar
+        , withColumns = carsWithColumns order snapshot
+        , onClose = controls.onClose
+        , grip = controls.grip
+        }
+        snapshot
+        carNumbers
+
+
+carsWithColumns : List Columns.StripKey -> Snapshot -> List CarNumber
+carsWithColumns order snapshot =
+    Columns.carsIn snapshot (Columns.resolve snapshot (Columns.keysOf snapshot order))
+        |> List.map (.metadata >> .carNumber)
+
+
+{-| The cars of a battle, opened together in a column of their own.
+-}
+compareCars : List CarNumber -> Msg
+compareCars carNumbers =
+    ColumnsMsg (Columns.Open (Columns.Matchup carNumbers))
 
 
 {-| The answer for a class the race holds none of -- no scale, no window, and
@@ -776,6 +811,9 @@ headerColumn keys maybeSnapshot key =
                 ( Columns.Battles, _ ) ->
                     mark "BATTLE"
 
+                ( Columns.Matchup _, _ ) ->
+                    mark "VS"
+
         mark label =
             div [ Attributes.class "w-[35px] p-1 rounded flex flex-col items-center justify-center border border-border leading-none text-[9px] font-bold" ]
                 [ text label ]
@@ -800,6 +838,9 @@ headerColumn keys maybeSnapshot key =
 
                     Columns.Battles ->
                         "Scroll to the battle column"
+
+                    Columns.Matchup carNumbers ->
+                        "Scroll to the matchup of " ++ String.join ", " (List.map (\carNumber -> "#" ++ carNumber) carNumbers)
 
             else
                 case key of

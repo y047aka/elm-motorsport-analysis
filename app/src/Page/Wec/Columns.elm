@@ -8,7 +8,7 @@ module Page.Wec.Columns exposing
 carrying, and where each is drawn while that goes on.
 
 A column belongs to a class, to a car, to the tracker, to the timeline
-table or to the battles; `StripKey` is that choice, and the order -- `Columns` -- is a list of
+table, to the battles or to a matchup of cars; `StripKey` is that choice, and the order -- `Columns` -- is a list of
 them. Every edit is total.
 
 The names sort into five shelves:
@@ -41,7 +41,11 @@ import Task
 
 
 {-| A column of the strip: a class's, a car's, the tracker's, the timeline
-table's or the battles'.
+table's, the battles' or a matchup's.
+
+A matchup is the cars it was opened with, in the order they were running then,
+and stays those cars however the race moves them.
+
 -}
 type StripKey
     = Car CarNumber
@@ -49,6 +53,7 @@ type StripKey
     | Tracker
     | Timeline
     | Battles
+    | Matchup (List CarNumber)
 
 
 keyName : StripKey -> String
@@ -68,6 +73,9 @@ keyName key =
 
         Battles ->
             "battles"
+
+        Matchup carNumbers ->
+            "matchup-" ++ String.join "-" carNumbers
 
 
 {-| What a column is called when one is spoken about, which is what the reader
@@ -90,6 +98,9 @@ name key =
 
         Battles ->
             "Battle column"
+
+        Matchup carNumbers ->
+            "Matchup of " ++ String.join ", " (List.map (\carNumber -> "#" ++ carNumber) carNumbers)
 
 
 carOfKey : StripKey -> Maybe CarNumber
@@ -148,6 +159,9 @@ resolve snapshot =
 
                 Battles ->
                     True
+
+                Matchup carNumbers ->
+                    List.length (List.filterMap (\carNumber -> Snapshot.get carNumber snapshot) carNumbers) >= 2
         )
 
 

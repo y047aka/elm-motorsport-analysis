@@ -160,6 +160,38 @@ suite =
                         |> List.length
                         |> Expect.equal 5
             ]
+        , describe "a matchup's column"
+            [ test "joins the back when opened, and opening the same cars again changes nothing" <|
+                \_ ->
+                    Columns.init
+                        |> step (Open (Matchup [ "1", "3" ]))
+                        |> step (Open (Matchup [ "1", "3" ]))
+                        |> keysOf
+                        |> Expect.equal (classColumns ++ [ Tracker, Timeline, Matchup [ "1", "3" ] ])
+            , test "stands while two of its cars are in the field, and goes once fewer are" <|
+                \_ ->
+                    Columns.resolve field [ Matchup [ "1", "3", "9" ], Matchup [ "1", "9" ] ]
+                        |> Expect.equal [ Matchup [ "1", "3", "9" ] ]
+            , test "is keyed by its cars, apart from another matchup's" <|
+                \_ ->
+                    [ Matchup [ "1", "3" ], Matchup [ "1", "2" ], Car "1" ]
+                        |> List.map Columns.keyName
+                        |> List.Extra.unique
+                        |> List.length
+                        |> Expect.equal 3
+            , test "is announced by its cars when it moves" <|
+                \_ ->
+                    Columns.init
+                        |> step (Open (Matchup [ "1", "3" ]))
+                        |> step (Step (Matchup [ "1", "3" ]) -1)
+                        |> .announcement
+                        |> String.startsWith "Matchup of #1, #3 moved to column"
+                        |> Expect.equal True
+            , test "is no car's column" <|
+                \_ ->
+                    Columns.carsIn field [ Matchup [ "1", "3" ] ]
+                        |> Expect.equal []
+            ]
         , describe "carries"
             [ test "a step is ignored while a column is carried" <|
                 \_ ->
