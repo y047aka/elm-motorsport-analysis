@@ -24,7 +24,7 @@ Those that name a driver take a `Round.Drivers` as well, read once per round.
 `Round.loaded` is what both callers ask first, and it asks `laps` and `cars`: laps without cars is a round half in the database, and answered off the laps alone it would be a race whose grid was empty.
 
 A round's path is the same under either caller, `/api/wec/<season>/<file>` served and `<season>/<file>` under `--out`: the dev server's fallback and a bundle with no server rely on one being the other with its root swapped.
-`Manifest.toJson` writes the calendar's paths relative to `index.json` itself, and the app compiles it in and puts `/api/<series>` in front (`Data.Wec.Calendar.url`); the server does not serve it.
+The app names a round's files itself (`Data.Wec.Calendar.files`) off the calendar `app/codegen` compiles in from `data/wec/calendar.json`; nothing here writes or serves a list of the rounds.
 
 ## The tables
 
@@ -93,7 +93,7 @@ It also fixes the order events sharing an instant come back in: `List.sortBy` is
 
 ## Two stages, one database, and the jar
 
-`Cli` runs in two stages: the load reads each round's CSV — of every round `data/wec/calendar.json` lists, under `--csv` — and rebuilds every table off it, and the export writes out of the rows alone, under `--out`, a round's summary `.json`, its laps `_laps.jsonl` one lap per line, its timeline column `_timeline.jsonl` one A2UI message per line, and `index.json` beside them, in the same season directories.
+`Cli` runs in two stages: the load reads each round's CSV — of every round `data/wec/calendar.json` lists, under `--csv` — and rebuilds every table off it, and the export writes out of the rows alone, under `--out`, a round's summary `.json`, its laps `_laps.jsonl` one lap per line, and its timeline column `_timeline.jsonl` one A2UI message per line, in the same season directories.
 `--load` and `--export` are those stages singly, and `--export-only <season>/<id>` narrows the writing stage alone, repeated to name more than one; a name no round on the calendar answers to fails the run before anything is written.
 
 The writing stage reads no CSV: the files are an image of the rows, a row corrected in SQL is exported, and re-exporting after a renderer change costs no decoding.

@@ -87,15 +87,10 @@ rec {
   # `app/codegen`'s output — `app/generated/`, and the package's `TestHelpers/Survey/` and `TestHelpers/Map/` — is not committed, so every command that compiles the app or its tests writes it first; elm-codegen comes from `app/node_modules`.
   # elm-codegen 0.6 exits 0 when the generator itself does not compile, so the old output is removed first: a broken generator then fails the app's compile by module name instead of leaving last run's table in place.
   # Both fixtures generators read the pinned input, so no caller runs `syncCircuitData` for them, and the helper modules are removed with `app/generated/` so a circuit dropped upstream leaves none behind.
-  # The calendar is read off `app/static/wec/index.json` when the command runs, so a command that exports first (`.#tauri-build`) compiles the calendar it just wrote.
   generateElm = ''
     rm -rf app/generated package/tests/Motorsport/TestHelpers/Survey package/tests/Motorsport/TestHelpers/Map
     (cd app && pnpm exec elm-codegen run --flags-from ../data/wec/manufacturers.json --output generated)
-    if [ ! -f app/static/wec/index.json ]; then
-      printf 'app/static/wec/index.json is not there, so there is no calendar to generate from. The export writes it:\n\n    nix run .#cli-export\n' >&2
-      exit 1
-    fi
-    (cd app && pnpm exec elm-codegen run codegen/Calendar.elm --flags-from static/wec/index.json --output generated)
+    (cd app && pnpm exec elm-codegen run codegen/Calendar.elm --flags-from ../data/wec/calendar.json --output generated)
     (cd app && pnpm exec elm-codegen run codegen/TestFixtures.elm --flags-from ${testFixtureFlags} --output ../package/tests)
   '';
 

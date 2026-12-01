@@ -331,22 +331,22 @@ askFor params carImageUrl id round m =
 
         Just era ->
             let
-                at =
-                    Calendar.url m.series
+                files =
+                    Calendar.files m.series id.season round
             in
             ( { m | round = Loading id nothingYet }
             , Effect.sendCmd <|
                 Cmd.batch
                     [ Http.get
-                        { url = at round.summary
+                        { url = files.summary
                         , expect = Http.expectJson (JsonLoaded_Wec (keyOf id)) (Wec.eventDecoder era Generated.Manufacturer.Wec.table carImageUrl)
                         }
                     , Http.get
-                        { url = at round.laps
+                        { url = files.laps
                         , expect = expectJsonl (LapsLoaded_Wec (keyOf id)) WecLaps.fromJsonl
                         }
                     , Http.get
-                        { url = at round.timeline
+                        { url = files.timeline
                         , expect = expectJsonl (TimelineLoaded_Wec (keyOf id)) (Jsonl.decode A2ui.Decode.decoder)
                         }
                     ]
