@@ -140,10 +140,8 @@
         csvDir = "--csv ../data/wec";
         outDir = "--out ../app/static/wec";
 
-        # What `.#tauri-build` runs first, and the one place every round is
-        # written: a bundle answers out of the files beside it, so a round left
-        # unwritten is a round it cannot open. Converts rather than exports,
-        # since a checkout has the CSV and an empty database.
+        # The one place every round is written, run by `.#tauri-build` alone: a bundle answers out of the files beside it, so a round left unwritten is a round it cannot open.
+        # Converts rather than exports, since a checkout has the CSV and an empty database.
         exportEveryRound = ''
           ${dbEnv}
           (cd backend && flix run -- ${csvDir} ${outDir})
