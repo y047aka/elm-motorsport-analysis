@@ -340,7 +340,7 @@ mainGrid round keys m =
     div
         [ Attributes.class "row-start-2 h-full min-h-0 relative grid grid-cols-[auto_1fr] gap-2.5 p-[0_10px_10px_10px]" ]
         [ standingsCell "col-start-1 min-h-0 grid relative" keys m round.energy snapshot replay.race.cars
-        , columnStrip "col-start-2" round.track round.timelineSurface keys m round.pitCycles replay snapshot
+        , columnStrip "col-start-2" round.track round.timelineSurface round.energy keys m round.pitCycles replay snapshot
         , Html.map FloatMsg (Float.view m.float (TrackerChart.circuit round.track) snapshot)
         , standingsPopover
         , div [ attribute "aria-live" "polite", Attributes.class "sr-only" ] [ text m.strip.announcement ]
@@ -426,8 +426,8 @@ stripColumn key width placement content =
     )
 
 
-columnStrip : String -> TrackerChart.Track -> TimelineFeed.Surface -> List Columns.StripKey -> Model -> Dict String PitCycle -> Replay.Model -> Snapshot -> Html Msg
-columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
+columnStrip : String -> TrackerChart.Track -> TimelineFeed.Surface -> Energy.Table -> List Columns.StripKey -> Model -> Dict String PitCycle -> Replay.Model -> Snapshot -> Html Msg
+columnStrip cell track timelineSurface energy keys m pitCycles replay snapshot =
     let
         several =
             List.length keys > 1
@@ -467,7 +467,7 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                         Html.Lazy.lazy4 battleColumn several (Columns.isCarried placement) m.strip.order snapshot
 
                     Columns.Matchup carNumbers ->
-                        Html.Lazy.lazy5 matchupColumn several (Columns.isCarried placement) m.strip.order carNumbers snapshot
+                        Html.Lazy.lazy6 matchupColumn several (Columns.isCarried placement) m.strip.order energy carNumbers snapshot
 
                     Columns.Timeline ->
                         TimelineColumn.view
@@ -603,8 +603,8 @@ battleColumn several held order snapshot =
 
 {-| A matchup of the cars a battle held, opened from the battle column. Its cars come with its key, so they are as stable a reference as the order they are held in.
 -}
-matchupColumn : Bool -> Bool -> List Columns.StripKey -> List CarNumber -> Snapshot -> Html Msg
-matchupColumn several held order carNumbers snapshot =
+matchupColumn : Bool -> Bool -> List Columns.StripKey -> Energy.Table -> List CarNumber -> Snapshot -> Html Msg
+matchupColumn several held order energy carNumbers snapshot =
     let
         controls =
             corner several held (Columns.Matchup carNumbers)
@@ -613,6 +613,7 @@ matchupColumn several held order carNumbers snapshot =
         { onSelect = pickCar
         , onReveal = revealCar
         , withColumns = carsWithColumns order snapshot
+        , energy = energy
         , onClose = controls.onClose
         , grip = controls.grip
         }
