@@ -4,8 +4,8 @@ module View.MatchupColumn exposing (view)
 
 A car's column measures one car against whoever runs beside it at the moment; this keeps to the cars it was given, so a fight can be followed past the lap it broke up on.
 
-Below the cars as they run now: the gap between them lap by lap, the laps they have just run, where on the lap each is quicker, and where each stands on its stint and its energy.
-Every stretch is counted back from the last lap the first car finished, which is the car the gaps are measured to.
+Below the cars as they run now: the gap between them lap by lap, the laps they have just run, where on the lap each is quicker on its latest run, and where each stands on its stint and its energy.
+The gap and the laps are counted back from the last lap the first car finished, which is the car the gaps are measured to.
 
 @docs view
 
@@ -14,18 +14,23 @@ Every stretch is counted back from the last lap the first car finished, which is
 import Dict
 import Html exposing (Html, div, text)
 import Html.Attributes exposing (attribute, class, style, title)
+import List.Extra
 import Motorsport.Analysis.Battles exposing (Duel)
 import Motorsport.Analysis.Energy as Energy
-import Motorsport.Analysis.Pace as Pace
+import Motorsport.Analysis.SegmentPace as SegmentPace
 import Motorsport.Analysis.Stint as AnalysisStint
 import Motorsport.Chart.GapChart as GapChart
+import Motorsport.Chart.Tracker as TrackerChart
+import Motorsport.Chart.Tracker.Circuit as Circuit
+import Motorsport.Chart.Tracker.Dominance as Dominance
 import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Lap as Lap exposing (Lap)
 import Motorsport.LapRange as LapRange exposing (LapRange)
 import Motorsport.Race.Car exposing (CarNumber)
 import Motorsport.Race.LapHistory as LapHistory exposing (LapHistory)
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
-import Motorsport.Sector as Sector
+import Svg
+import Svg.Attributes as SvgAttr
 import UI.Shadcn.Card as Card
 import View.BattleRow as BattleRow
 import View.CarDetail.Header as Header
@@ -40,6 +45,7 @@ type alias Config msg =
     , onReveal : CarNumber -> msg
     , withColumns : List CarNumber
     , energy : Energy.Table
+    , track : TrackerChart.Track
     , onClose : Maybe msg
     , grip : Maybe (Html msg)
     }
@@ -69,7 +75,7 @@ view config snapshot carNumbers =
                         [ section "Now" (now config snapshot cars)
                         , gapSection snapshot cars
                         , section "Laps" (lapsTable history cars)
-                        , section ("Best over the last " ++ String.fromInt sectorLaps ++ " laps") (sectorTable history cars)
+                        , section "Track dominance, this run's clean laps" (dominance config.track history cars)
                         , section "Strategy" (strategyTable config.energy history cars)
                         ]
                     ]
@@ -152,11 +158,6 @@ lapsShown =
     6
 
 
-sectorLaps : Int
-sectorLaps =
-    10
-
-
 
 -- GAP
 
@@ -205,31 +206,32 @@ table cars rows =
         )
 
 
-{-| Times side by side, the quickest of a row picked out. Ties are all picked out.
+{-| Times side by side: the quickest of a row whole and picked out, the others as how far behind it they are, which is what is compared and what fits a column of six cars.
 -}
 timesRow : String -> List (Maybe Duration) -> ( String, List (Html msg) )
 timesRow label times =
     let
+        timed =
+            List.filterMap identity times
+
         quickest =
-            List.filterMap identity times |> List.minimum
+            List.minimum timed
     in
     ( label
     , List.map
         (\time ->
-            case time of
-                Just t ->
-                    div
-                        [ class
-                            (if Just t == quickest && List.length (List.filterMap identity times) > 1 then
-                                "font-semibold text-green-500"
+            case ( time, quickest ) of
+                ( Just t, Just best ) ->
+                    if List.length timed < 2 then
+                        text (Duration.toString t)
 
-                             else
-                                ""
-                            )
-                        ]
-                        [ text (Duration.toString t) ]
+                    else if t == best then
+                        div [ class "font-semibold text-green-500" ] [ text (Duration.toString t) ]
 
-                Nothing ->
+                    else
+                        div [ title (Duration.toString t) ] [ text ("+" ++ Duration.toString (t - best)) ]
+
+                _ ->
                     div [ class "text-muted-foreground" ] [ text "-" ]
         )
         times
@@ -242,7 +244,7 @@ lapsOf history range car =
         |> LapRange.within range
 
 
-{-| The laps just run, the latest first. A lap run through the lane or under a procedure is not raced, so its time is greyed and never the quickest.
+{-| The laps just run, the latest first. A lap run through the lane or under a procedure is not raced, so it is marked for what it was and is never the quickest.
 -}
 lapsTable : LapHistory -> List CarAt -> Html msg
 lapsTable history cars =
@@ -282,8 +284,8 @@ lapsTable history cars =
                                 cell
 
                             else
-                                div [ class "text-muted-foreground", title (unraced l) ]
-                                    [ text (Maybe.map Duration.toString l.time |> Maybe.withDefault "-") ]
+                                div [ class "text-muted-foreground", title (unraced l ++ (Maybe.map (\time -> ", " ++ Duration.toString time) l.time |> Maybe.withDefault "")) ]
+                                    [ text (unracedMark l) ]
 
                         Nothing ->
                             cell
@@ -299,6 +301,26 @@ lapsTable history cars =
         table cars (List.map rowAt (List.reverse (List.range range.first range.last)))
 
 
+unracedMark : Lap -> String
+unracedMark lap =
+    if not (Lap.isRacingLap lap) then
+        "PIT"
+
+    else
+        case lap.flag of
+            Lap.FullCourseYellow ->
+                "FCY"
+
+            Lap.SlowZone ->
+                "SZ"
+
+            Lap.Red ->
+                "RED"
+
+            _ ->
+                "-"
+
+
 unraced : Lap -> String
 unraced lap =
     if Lap.isRacingLap lap then
@@ -308,24 +330,165 @@ unraced lap =
         "Run through the pit lane"
 
 
-{-| Each sector's best and the best lap, over the stretch: where on the lap each car is the quicker.
+{-| Track dominance: the lap painted, stretch by stretch, in the colour of whichever car is the quicker there, against each car's [`SegmentPace`](Motorsport-Analysis-SegmentPace) on its latest run.
+
+On a circuit the app has a map of, the paint is laid on the map; on any other, along a bar the length of the lap.
+
 -}
-sectorTable : LapHistory -> List CarAt -> Html msg
-sectorTable history cars =
+dominance : TrackerChart.Track -> LapHistory -> List CarAt -> Html msg
+dominance track history cars =
     let
-        range =
-            lastLaps sectorLaps cars
+        paces =
+            List.map (\car -> SegmentPace.ofLatestRun (LapHistory.get car.metadata.carNumber history)) cars
 
-        laps =
-            List.map (\car -> LapHistory.get car.metadata.carNumber history) cars
+        segments =
+            Dominance.segments (TrackerChart.trackConfig track) paces
 
-        sectorRow sector =
-            timesRow (Sector.toString sector)
-                (List.map (Pace.bestSectors range >> Sector.get sector) laps)
+        looks =
+            looksOf cars
+
+        paints =
+            List.filterMap
+                (\segment ->
+                    Dominance.quickest segment
+                        |> Maybe.andThen
+                            (\{ car, by } ->
+                                Maybe.map2
+                                    (\look item ->
+                                        { start = segment.start
+                                        , share = segment.share
+                                        , color = look.color
+                                        , pattern = look.pattern
+                                        , note = segment.name ++ ": #" ++ item.metadata.carNumber ++ " by " ++ Duration.toString by ++ "s"
+                                        }
+                                    )
+                                    (List.Extra.getAt car looks)
+                                    (List.Extra.getAt car cars)
+                            )
+                )
+                segments
+
+        owned car =
+            List.length (List.filter (\segment -> Maybe.map .car (Dominance.quickest segment) == Just car) segments)
     in
-    table cars
-        (List.map sectorRow Sector.all
-            ++ [ timesRow "Lap" (List.map (Pace.racingTimes range >> List.minimum) laps) ]
+    div [ class "grid gap-y-1.5", attribute "data-dominance" "" ]
+        [ case TrackerChart.circuit track of
+            Just drawn ->
+                div [ class "h-72 w-full" ] [ Circuit.painted drawn paints ]
+
+            Nothing ->
+                bar paints
+        , div [ class "grid gap-y-px" ]
+            (List.map3
+                (\index car ( look, pace ) ->
+                    div [ class "flex items-center gap-x-1.5 text-[10px] leading-[18px] tabular-nums" ]
+                        [ swatch look
+                        , div [ class "font-semibold" ] [ text ("#" ++ car.metadata.carNumber) ]
+                        , div [ class "text-muted-foreground" ]
+                            [ text
+                                ("quicker in "
+                                    ++ String.fromInt (owned index)
+                                    ++ " of "
+                                    ++ String.fromInt (List.length segments)
+                                    ++ " · "
+                                    ++ String.fromInt pace.laps
+                                    ++ " clean laps"
+                                )
+                            ]
+                        ]
+                )
+                (List.range 0 (List.length cars - 1))
+                cars
+                (List.map2 Tuple.pair looks paces)
+            )
+        ]
+
+
+{-| How a car's paint looks: the colour its maker races in, and, where a car before it in the matchup already wears that colour, a broken line, as two cars of one team are told apart.
+-}
+looksOf : List CarAt -> List { color : String, pattern : Circuit.Pattern }
+looksOf cars =
+    List.indexedMap
+        (\index car ->
+            let
+                color =
+                    car.metadata.manufacturer.color
+
+                before =
+                    List.take index cars
+                        |> List.filter (\earlier -> earlier.metadata.manufacturer.color == color)
+                        |> List.length
+            in
+            { color = color
+            , pattern =
+                case modBy 3 before of
+                    0 ->
+                        Circuit.Solid
+
+                    1 ->
+                        Circuit.Dashed
+
+                    _ ->
+                        Circuit.Dotted
+            }
+        )
+        cars
+
+
+swatch : { color : String, pattern : Circuit.Pattern } -> Html msg
+swatch look =
+    Svg.svg [ SvgAttr.width "24", SvgAttr.height "6", SvgAttr.viewBox "0 0 24 6" ]
+        [ Svg.line
+            ([ SvgAttr.x1 "0"
+             , SvgAttr.x2 "24"
+             , SvgAttr.y1 "3"
+             , SvgAttr.y2 "3"
+             , SvgAttr.stroke look.color
+             , SvgAttr.strokeWidth "4"
+             ]
+                ++ (case look.pattern of
+                        Circuit.Solid ->
+                            []
+
+                        Circuit.Dashed ->
+                            [ SvgAttr.strokeDasharray "6 3" ]
+
+                        Circuit.Dotted ->
+                            [ SvgAttr.strokeDasharray "2 2" ]
+                   )
+            )
+            []
+        ]
+
+
+{-| The lap as a bar, the paints laid along it, for a circuit with no map. A stretch nobody owns is the bar's own grey.
+-}
+bar : List Circuit.Paint -> Html msg
+bar paints =
+    div [ class "relative h-3 w-full overflow-hidden rounded-[2px] bg-muted" ]
+        (List.map
+            (\paint ->
+                div
+                    [ class "absolute top-0 h-full"
+                    , style "left" (String.fromFloat (100 * paint.start) ++ "%")
+                    , style "width" (String.fromFloat (100 * paint.share) ++ "%")
+                    , style "background-color" paint.color
+                    , style "opacity"
+                        (case paint.pattern of
+                            Circuit.Solid ->
+                                "1"
+
+                            Circuit.Dashed ->
+                                "0.6"
+
+                            Circuit.Dotted ->
+                                "0.35"
+                        )
+                    , title paint.note
+                    ]
+                    []
+            )
+            paints
         )
 
 

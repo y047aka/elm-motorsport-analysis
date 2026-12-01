@@ -467,7 +467,7 @@ columnStrip cell track timelineSurface energy keys m pitCycles replay snapshot =
                         Html.Lazy.lazy4 battleColumn several (Columns.isCarried placement) m.strip.order snapshot
 
                     Columns.Matchup carNumbers ->
-                        Html.Lazy.lazy6 matchupColumn several (Columns.isCarried placement) m.strip.order energy carNumbers snapshot
+                        Html.Lazy.lazy7 matchupColumn several (Columns.isCarried placement) m.strip.order energy track carNumbers snapshot
 
                     Columns.Timeline ->
                         TimelineColumn.view
@@ -603,8 +603,8 @@ battleColumn several held order snapshot =
 
 {-| A matchup of the cars a battle held, opened from the battle column. Its cars come with its key, so they are as stable a reference as the order they are held in.
 -}
-matchupColumn : Bool -> Bool -> List Columns.StripKey -> Energy.Table -> List CarNumber -> Snapshot -> Html Msg
-matchupColumn several held order energy carNumbers snapshot =
+matchupColumn : Bool -> Bool -> List Columns.StripKey -> Energy.Table -> TrackerChart.Track -> List CarNumber -> Snapshot -> Html Msg
+matchupColumn several held order energy track carNumbers snapshot =
     let
         controls =
             corner several held (Columns.Matchup carNumbers)
@@ -614,6 +614,7 @@ matchupColumn several held order energy carNumbers snapshot =
         , onReveal = revealCar
         , withColumns = carsWithColumns order snapshot
         , energy = energy
+        , track = track
         , onClose = controls.onClose
         , grip = controls.grip
         }
