@@ -7,7 +7,7 @@ re-derived: sampling every car at the clock, putting the field in running order,
 measuring the gaps, rating the times. `Snapshot.at` is all of that, and every
 view of the frame reads the one result.
 
-`Battles.within` is read off that result on every frame the battle column is open, so it is timed against it.
+`Battles.among` is read off that result on every frame the battle column is open, so it is timed against it.
 
 Half distance is the frame that costs the most -- every car has laps behind it
 and a lap in progress.
@@ -47,5 +47,5 @@ suite =
             snapshot =
                 Snapshot.at clock race
           in
-          Benchmark.benchmark "Battles.within" (\_ -> Battles.within 1000 snapshot)
+          Benchmark.benchmark "Battles.among" (\_ -> Battles.among snapshot)
         ]

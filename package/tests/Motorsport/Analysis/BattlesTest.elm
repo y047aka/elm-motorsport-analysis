@@ -25,51 +25,80 @@ suite : Test
 suite =
     describe "Motorsport.Analysis.Battles"
         [ describe "who is fighting"
-            [ test "class-mates within the threshold of the one ahead, the closest battle first" <|
+            [ test "class-mates fighting the one ahead, the closest battle first" <|
                 \_ ->
-                    Battles.within 1000 (fieldAt [])
+                    Battles.among (fieldAt [])
                         |> List.map carNumbers
                         |> Expect.equal [ [ "7", "8" ], [ "1", "2", "3" ] ]
             , test "the gap is the road between class-mates, a car of another class on it included" <|
                 \_ ->
                     -- Car 7, a GT3, runs between Hypercars 2 and 3.
-                    Battles.within 1000 (fieldAt [])
+                    Battles.among (fieldAt [])
                         |> List.concatMap (.duels >> NonEmpty.toList)
                         |> List.map (\duel -> ( duel.ahead.metadata.carNumber, duel.behind.metadata.carNumber, duel.gap ))
                         |> Expect.equal [ ( "7", "8", 500 ), ( "1", "2", 600 ), ( "2", "3", 800 ) ]
-            , test "a gap of exactly the threshold is a battle, and a millisecond more is not" <|
-                \_ ->
-                    [ 600, 599 ]
-                        |> List.map (\threshold -> Battles.within threshold (fieldAt []) |> List.map carNumbers)
-                        |> Expect.equal
-                            [ [ [ "7", "8" ], [ "1", "2" ] ]
-                            , [ [ "7", "8" ] ]
-                            ]
             , test "a car of another class close behind is traffic, not a rival" <|
                 \_ ->
                     -- Car 8, a GT3, runs 100 behind Hypercar 3.
-                    Battles.within 200 (fieldAt [])
-                        |> List.map carNumbers
-                        |> Expect.equal []
+                    Battles.among (fieldAt [])
+                        |> List.all (\battle -> List.all (\car -> car.metadata.class == battle.class) (Battles.cars battle))
+                        |> Expect.equal True
             , test "a class-mate a lap down is being lapped, not fought" <|
                 \_ ->
                     -- Car 5 is a lap behind Hypercar 4 and half a second behind it on the road.
-                    Battles.within 10000 (fieldAt [])
+                    Battles.among (fieldAt [])
                         |> List.concatMap Battles.cars
                         |> List.map (.metadata >> .carNumber)
                         |> List.member "5"
                         |> Expect.equal False
             , test "the smallest gap of a battle is the one it is ordered by" <|
                 \_ ->
-                    Battles.within 1000 (fieldAt [])
+                    Battles.among (fieldAt [])
                         |> List.map Battles.tightest
                         |> Expect.equal [ 500, 600 ]
+            ]
+        , describe "close for two laps, or close and coming closer"
+            [ test "within 1.5s at the line on each of the last two laps, though coming no closer" <|
+                \_ ->
+                    pairAt (always 1200)
+                        |> Expect.equal [ [ "1", "2" ] ]
+            , test "within 1.5s on the last lap and not the one before is not two laps" <|
+                \_ ->
+                    pairAt
+                        (\lapNumber ->
+                            if lapNumber == 8 then
+                                1600
+
+                            else
+                                1200
+                        )
+                        |> Expect.equal []
+            , test "within a second now is fighting, whichever way the gap is going" <|
+                \_ ->
+                    pairAt (\lapNumber -> 300 + 100 * (lapNumber - 4))
+                        |> Expect.equal [ [ "1", "2" ] ]
+            , test "closing fast enough to be within a second inside three laps" <|
+                \_ ->
+                    pairAt (\lapNumber -> 2500 + 600 * (9 - lapNumber))
+                        |> Expect.equal [ [ "1", "2" ] ]
+            , test "or past it by then" <|
+                \_ ->
+                    pairAt (\lapNumber -> 2900 + 1500 * (9 - lapNumber))
+                        |> Expect.equal [ [ "1", "2" ] ]
+            , test "closing too slowly to be within a second inside three laps is not" <|
+                \_ ->
+                    pairAt (\lapNumber -> 2500 + 300 * (9 - lapNumber))
+                        |> Expect.equal []
+            , test "further back than three seconds is not, however fast it is closing" <|
+                \_ ->
+                    pairAt (\lapNumber -> 3200 + 1000 * (9 - lapNumber))
+                        |> Expect.equal []
             ]
         , describe "a car in the pit lane"
             [ test "is in no battle, and the cars either side of it are not fighting through it" <|
                 \_ ->
                     -- Car 2 drove out of the lane at the head of the lap it is on.
-                    Battles.within 2000 (fieldAt [ "2" ])
+                    Battles.among (fieldAt [ "2" ])
                         |> List.map carNumbers
                         |> Expect.equal [ [ "7", "8" ] ]
             ]
@@ -156,6 +185,24 @@ carNumbers =
     Battles.cars >> List.map (.metadata >> .carNumber)
 
 
+
+
+{-| The battles at 850.000 between Hypercar 1 and Hypercar 2, which crossed the line `gapAt` behind it on each lap: eight laps finished, and `gapAt 9` the gap on the road on the ninth.
+-}
+pairAt : (Int -> Duration) -> List (List String)
+pairAt gapAt =
+    let
+        carOf carNumber offsetAt =
+            { metadata = metadataOf carNumber (classOf "HYPERCAR")
+            , startPosition = 1
+            , laps = List.range 1 9 |> List.map (\lapNumber -> lapOf carNumber lapNumber (lapNumber * 100000 + offsetAt lapNumber))
+            }
+    in
+    Race.fromCars { timeLimit = Instant.fromDuration 10000000, index = noIndex }
+        [ carOf "1" (always 0), carOf "2" gapAt ]
+        |> Snapshot.at { elapsed = Instant.fromDuration 850000 }
+        |> Battles.among
+        |> List.map carNumbers
 
 
 {-| Hypercar 2 behind Hypercar 1 at `gapAt` each lap's line, read over all eight laps, with `alter` applied to car 2's laps.
