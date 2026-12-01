@@ -27,7 +27,7 @@ suite =
                 , Route.fromUrl (url "/WEC/2025/spa_6h")
                 ]
                     |> Expect.equal
-                        [ Just (Route.Event { season = "2025", event = "spa_6h" })
+                        [ Just (Route.Event { series = "wec", season = "2025", event = "spa_6h" })
                         , Nothing
                         , Nothing
                         ]
@@ -43,7 +43,7 @@ suite =
             \_ ->
                 let
                     route =
-                        Route.Event { season = "2025", event = "le_mans_24h" }
+                        Route.Event { series = "wec", season = "2025", event = "le_mans_24h" }
                 in
                 route
                     |> Route.toString

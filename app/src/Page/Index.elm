@@ -7,7 +7,6 @@ module Page.Index exposing (view)
 -}
 
 import Data.Wec.Calendar exposing (Round, Season)
-import Generated.Calendar.Wec
 import Html exposing (Html, a, div, h1, h2, h3, header, main_, p, section, span, text)
 import Html.Attributes exposing (class)
 import Route
@@ -20,7 +19,7 @@ import View exposing (View)
 {-| The seasons come out in the order the calendar lists them, first one latest.
 -}
 view : Shared.Model -> View msg
-view { calendar } =
+view { calendar, series } =
     { title = "Race Analysis"
     , body =
         [ div
@@ -28,7 +27,7 @@ view { calendar } =
             ]
             [ pageHeader
             , main_ [ class "mx-auto flex max-w-5xl flex-col gap-12 px-6 pb-20" ]
-                (List.indexedMap (\i season -> seasonSection { isLatest = i == 0 } season) calendar)
+                (List.indexedMap (\i season -> seasonSection series { isLatest = i == 0 } season) calendar)
             ]
         ]
     }
@@ -44,15 +43,15 @@ pageHeader =
         ]
 
 
-seasonSection : { isLatest : Bool } -> Season -> Html msg
-seasonSection { isLatest } { season, rounds } =
+seasonSection : String -> { isLatest : Bool } -> Season -> Html msg
+seasonSection series { isLatest } { season, rounds } =
     let
         seasonLabel =
             String.fromInt season
     in
     section []
         [ div [ class "mb-4 flex items-center gap-3" ]
-            [ h2 [ class "text-xl font-semibold tracking-tight" ] [ text (String.toUpper Generated.Calendar.Wec.series ++ " " ++ seasonLabel) ]
+            [ h2 [ class "text-xl font-semibold tracking-tight" ] [ text (String.toUpper series ++ " " ++ seasonLabel) ]
             , if isLatest then
                 Badge.view { label = "Latest", variant = Badge.Default } []
 
@@ -62,14 +61,14 @@ seasonSection { isLatest } { season, rounds } =
                 [ text (String.fromInt (List.length rounds) ++ " races") ]
             ]
         , div [ class "grid gap-4 sm:grid-cols-2 lg:grid-cols-3" ]
-            (List.map (eventCard seasonLabel) rounds)
+            (List.map (eventCard series seasonLabel) rounds)
         ]
 
 
-eventCard : String -> Round -> Html msg
-eventCard season round =
+eventCard : String -> String -> Round -> Html msg
+eventCard series season round =
     a
-        [ Route.href (Route.Event { season = season, event = round.id })
+        [ Route.href (Route.Event { series = series, season = season, event = round.id })
         , class "group block transition duration-150 hover:-translate-y-0.5 hover:brightness-125"
         ]
         [ Card.card []
