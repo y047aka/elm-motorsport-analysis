@@ -376,7 +376,7 @@ strategyTable : Energy.Table -> LapHistory -> List CarAt -> Html msg
 strategyTable energy history cars =
     let
         rowClass =
-            "grid grid-cols-[1.625rem_2.5rem_2.5rem_minmax(0,1fr)] items-center gap-x-2 text-[10px] leading-[18px] tabular-nums"
+            "grid grid-cols-[3.125rem_2.5rem_2.5rem_minmax(0,1fr)] items-center gap-x-2 text-[10px] leading-[18px] tabular-nums"
 
         heading word =
             div [ class "text-right text-muted-foreground" ] [ text word ]
@@ -399,7 +399,7 @@ strategyTable energy history cars =
             :: List.map
                 (\car ->
                     div [ class rowClass ]
-                        [ CarNumberBadge.viewCompact car.metadata
+                        [ CarNumberBadge.viewRow car.metadata
                         , div [ class "text-right" ] [ stintOf car ]
                         , div [ class "text-right" ] [ text (String.fromInt car.pitStops) ]
                         , EnergyBar.bar (Energy.level car.metadata.carNumber car.standing.lapsCompleted energy)
