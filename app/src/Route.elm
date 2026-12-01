@@ -12,7 +12,8 @@ import Url exposing (Url)
 import Url.Parser as Parser exposing ((</>), Parser, string, top)
 
 
-{-| The first segment is the series, which the parser takes as any word rather than knowing the ones that exist -- the same rule the server routes by, and the calendar the word names answers for the rest.
+{-| The first segment is the series, which the parser takes as any word rather than knowing the ones that exist -- the same rule the server routes by.
+The word says where a round's files are served, not which calendar the round is looked for in: the app holds the one it was compiled with, so a word naming no calendar still lists its rounds off that one.
 -}
 type Route
     = Index
