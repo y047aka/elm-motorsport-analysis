@@ -108,7 +108,7 @@ pub mod Round.TimelineFeed {
                 handover(f, carNumber, item#event#lap)
                     |> Option.getWithDefault(Node.Text(describe(item#event#eventType)))
             case (EventType.Of(_, CarEvent.FastestLap), Some(d)) => fastestLap(d)
-            case (EventType.Of(_, CarEvent.LeadBattle(ahead)), _) => Node.Chasing(ahead)
+            case (EventType.Of(_, CarEvent.Battle(ahead)), _) => Node.Chasing(ahead)
             case (other, _) => Node.Text(describe(other))
         }
 
@@ -160,7 +160,7 @@ pub mod Round.TimelineFeed {
             case EventType.Flag(Flag.GreenFlag)               => "Green Flag"
             case EventType.Of(_, CarEvent.OvertakeForLead)    => "Overtake for Lead"
             case EventType.Of(_, CarEvent.LeaderInPit)        => "Leader In Pit"
-            case EventType.Of(_, CarEvent.LeadBattle(_))      => "Lead Battle"
+            case EventType.Of(_, CarEvent.Battle(_))          => "Battle"
             case EventType.Of(_, CarEvent.FastestLap)         => "Fastest Lap"
             case EventType.Of(_, CarEvent.DriverChange)       => "Driver Change"
             case EventType.Of(_, CarEvent.Retired)            => "Retired"

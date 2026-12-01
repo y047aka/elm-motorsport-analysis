@@ -21,7 +21,7 @@ pub mod Db.TestTimelineEvents {
         at(900, EventType.Flag(Flag.GreenFlag)) ::
         at(1000, EventType.Of("7", CarEvent.OvertakeForLead)) ::
         at(1200, EventType.Of("8", CarEvent.LeaderInPit)) ::
-        at(1300, EventType.Of("7", CarEvent.LeadBattle("8"))) ::
+        at(1300, EventType.Of("7", CarEvent.Battle("8"))) ::
         at(1200, EventType.Of("8", CarEvent.FastestLap)) ::
         at(1200, EventType.Of("8", CarEvent.DriverChange)) ::
         at(4000, EventType.Of("8", CarEvent.Retired)) ::
@@ -101,10 +101,10 @@ pub mod Db.TestTimelineEvents {
     /// lost it would spell no event at all.
     @Test
     def theCarABattleNamesSurvivesTheRow(): Unit \ Assert =
-        let battle = at(1300, EventType.Of("7", CarEvent.LeadBattle("8")));
+        let battle = at(1300, EventType.Of("7", CarEvent.Battle("8")));
         let rows = TimelineEvents.fromEvents(1, battle :: Nil);
         Assert.assertTrue(List.map(r -> r#otherCar, rows) == Some("8") :: Nil);
-        Assert.assertTrue(line(battle) == (1300, "leadBattle", Some("7"), Some("8"), None));
+        Assert.assertTrue(line(battle) == (1300, "battle", Some("7"), Some("8"), None));
         match List.head(rows) |> Option.flatMap(TimelineEvents.toEvent) {
             case Some(readBack) => Assert.assertTrue(line(readBack) == line(battle))
             case None           => Assert.assertTrue(false)

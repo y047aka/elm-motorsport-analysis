@@ -299,7 +299,7 @@ pub mod Round.TestTimelineCatalog {
             at(0, EventType.RaceStart, None) ::
             at(1000, EventType.Flag(Flag.SafetyCar), None) ::
             at(2000, EventType.Of("7", CarEvent.DriverChange), Some(1)) ::
-            at(2500, EventType.Of("8", CarEvent.LeadBattle("7")), Some(1)) ::
+            at(2500, EventType.Of("8", CarEvent.Battle("7")), Some(1)) ::
             at(3000, EventType.Of("99", CarEvent.Retired), Some(1)) ::
             fastestLap(4000, "7", None) ::
             fastestLap(5000, "7", Some((MiniSectorId.SCL2, rated(8000, 8000, 8000)) :: (MiniSectorId.Z4, untimed()) :: Nil)) ::

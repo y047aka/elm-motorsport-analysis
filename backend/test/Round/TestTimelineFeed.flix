@@ -79,7 +79,7 @@ pub mod Round.TestTimelineFeed {
     /// chasing, and the body names the one ahead of it.
     @Test
     def aBattleNamesTheCarAhead(): Unit \ Assert =
-        match TimelineFeed.posts(noField(), at(0, EventType.Of("8", CarEvent.LeadBattle("7")), Some(1)) :: Nil) {
+        match TimelineFeed.posts(noField(), at(0, EventType.Of("8", CarEvent.Battle("7")), Some(1)) :: Nil) {
             case p :: Nil => Assert.assertTrue(p#body == Node.Chasing("7"))
             case _        => Assert.assertTrue(false)
         }

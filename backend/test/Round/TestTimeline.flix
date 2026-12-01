@@ -49,7 +49,7 @@ pub mod Round.TestTimeline {
         match carEvent {
             case CarEvent.OvertakeForLead   => "overtakeForLead"
             case CarEvent.LeaderInPit       => "leaderInPit"
-            case CarEvent.LeadBattle(_)     => "leadBattle"
+            case CarEvent.Battle(_)         => "battle"
             case CarEvent.FastestLap        => "fastestLap"
             case CarEvent.DriverChange      => "driverChange"
             case CarEvent.Retired           => "retired"
@@ -98,7 +98,7 @@ pub mod Round.TestTimeline {
     /// what a test asking who is on whom wants.
     def battles(events: List[Event]): List[(String, String, String)] =
         events |> List.filterMap(event -> match event#eventType {
-            case EventType.Of(carNumber, CarEvent.LeadBattle(ahead)) =>
+            case EventType.Of(carNumber, CarEvent.Battle(ahead)) =>
                 Some((Util.Duration.format(event#elapsed), carNumber, ahead))
             case _ => None
         })
@@ -429,7 +429,7 @@ pub mod Round.TestTimeline {
             Nil);
         Assert.assertTrue(leadChanges(events) == Nil)
 
-    // ------------------------------------------------------------ lead battles
+    // --------------------------------------------------------------- battles
 
     /// Four laps of a rival within a call is a battle, and it is the chasing car's:
     /// the event is the run's first lap, at that car's own crossing of it.
@@ -498,6 +498,41 @@ pub mod Round.TestTimeline {
             lap("7", 4, "240.000") :: gtLap("91", 4, "240.500") ::
             Nil);
         Assert.assertTrue(battles(events) == Nil)
+
+    /// The place a car runs in is fought for as the lead is: the battle is the pair's,
+    /// not the class leader's.
+    @Test
+    def aBattleForThirdPlaceIsAnEventOfItsOwn(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") :: lap("8", 1, "65.000") ::
+            lap("9", 1, "70.000") :: lap("10", 1, "70.500") ::
+            lap("7", 2, "120.000") :: lap("8", 2, "125.000") ::
+            lap("9", 2, "130.000") :: lap("10", 2, "130.500") ::
+            lap("7", 3, "180.000") :: lap("8", 3, "185.000") ::
+            lap("9", 3, "190.000") :: lap("10", 3, "190.500") ::
+            lap("7", 4, "240.000") :: lap("8", 4, "245.000") ::
+            lap("9", 4, "250.000") :: lap("10", 4, "250.500") ::
+            Nil);
+        Assert.assertTrue(battles(events) == ("1:10.500", "10", "9") :: Nil)
+
+    /// The places a class's order runs out to are fought over to the third; the car
+    /// running fourth and the one running fifth post nothing.
+    @Test
+    def aBattleForFifthPlaceIsNoBattle(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") :: lap("8", 1, "60.500") ::
+            lap("9", 1, "61.000") :: lap("10", 1, "61.500") :: lap("11", 1, "62.000") ::
+            lap("7", 2, "120.000") :: lap("8", 2, "120.500") ::
+            lap("9", 2, "121.000") :: lap("10", 2, "121.500") :: lap("11", 2, "122.000") ::
+            lap("7", 3, "180.000") :: lap("8", 3, "180.500") ::
+            lap("9", 3, "181.000") :: lap("10", 3, "181.500") :: lap("11", 3, "182.000") ::
+            lap("7", 4, "240.000") :: lap("8", 4, "240.500") ::
+            lap("9", 4, "241.000") :: lap("10", 4, "241.500") :: lap("11", 4, "242.000") ::
+            Nil);
+        Assert.assertTrue(battles(events) ==
+            ("1:00.500", "8", "7") ::
+            ("1:01.000", "9", "8") ::
+            ("1:01.500", "10", "9") :: Nil)
 
     // ------------------------------------------------------------------ flags
 

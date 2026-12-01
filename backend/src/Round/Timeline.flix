@@ -79,7 +79,7 @@ pub mod Round.Timeline {
             flags         = Round.Index.flags(entry),
             overtakes     = overtakes(entry),
             inPits        = leadersInPit(entry),
-            battles       = leadBattles(entry),
+            battles       = battles(entry),
             fastestLaps   = fastestLaps(entry),
             driverChanges = driverChanges(entry)
         })
@@ -209,16 +209,17 @@ pub mod Round.Timeline {
                 })
             |> Sql.selectAll
 
-    // ----------------------------------------------------------- lead battles
+    // --------------------------------------------------------------- battles
 
-    /// Where a class's lead was held by a call: the leader of a class whose second car
-    /// across the line was within `pressure()` of it, both of them on the road, on
-    /// `heldFor()` laps in a row. The event is the run's first lap, and it is the
-    /// chasing car's: timed at its own crossing of that lap, and naming the car ahead.
+    /// Where a place was held by a call: a car whose successor across the line was
+    /// within `pressure()` of it, both of them on the road, on `heldFor()` laps in a
+    /// row, down to the car running `places()`th. The event is the run's first lap,
+    /// and it is the chasing car's: timed at its own crossing of that lap, and naming
+    /// the car ahead.
     ///
     /// The gap is two crossings of one lap apart, the way `Motorsport.Gap` measures
-    /// one, so a car a lap back is never in a battle with the leader.
-    def leadBattles(entry: Entry): List[Timeline.LeadBattle] \ DbRead + RawSql =
+    /// one, so a car a lap back is never in a battle with the car ahead of it.
+    def battles(entry: Entry): List[Timeline.Battle] \ DbRead + RawSql =
         let x = crossings();
         let l = seen("l", x);
         let ahead = seen("ahead", x);
@@ -226,17 +227,22 @@ pub mod Round.Timeline {
         let d = seen("d", x);
         let p = seen("p", x);
         let contested = contestedName();
+        // A run belongs to one pair, not to one class: the two battles a class is
+        // holding at once say nothing about each other's laps.
+        let runOf =
+            ("WHERE ${p#carNumber} = ${d#carNumber}" ::
+            "AND ${Schema.qualified(p#table, aheadCar())} = ${Schema.qualified(d#table, aheadCar())}" ::
+            Nil);
         let restOfRun =
             List.map(offset ->
-                "AND EXISTS (SELECT 1 FROM ${contested} AS ${p#table}" ::
-                "WHERE ${p#carClass} = ${d#carClass}" ::
-                "AND ${p#lapNumber} = ${d#lapNumber} + ${offset})" :: Nil,
+                ("AND EXISTS (SELECT 1 FROM ${contested} AS ${p#table}" :: runOf) ++
+                ("AND ${p#lapNumber} = ${d#lapNumber} + ${offset})" :: Nil),
                 List.range(1, heldFor()))
                 |> List.flatten;
         Sql.statement(
             ("WITH ${crossed(x)}," ::
-                // The laps a class's lead was contested on, kept under the chasing
-                // car's own name: the event is its crossing that is posted.
+                // The laps a place was contested on, kept under the chasing car's own
+                // name: the event is its crossing that is posted.
             "${contested} AS (" ::
             "SELECT ${ahead#carClass}, ${ahead#lapNumber}," ::
             "${behind#carNumber}, ${behind#elapsedMs}, ${ahead#carNumber} AS ${Schema.name(aheadCar())}" ::
@@ -244,15 +250,15 @@ pub mod Round.Timeline {
             "JOIN ${l#table} AS ${behind#table}" ::
             "ON ${behind#carClass} = ${ahead#carClass}" ::
             "AND ${behind#lapNumber} = ${ahead#lapNumber}" ::
-            "WHERE ${ahead#place} = 1 AND ${behind#place} = 2" ::
+            "WHERE ${ahead#place} <= ${places()}" ::
+            "AND ${behind#place} = ${ahead#place} + 1" ::
             "AND ${behind#elapsedMs} - ${ahead#elapsedMs} < ${pressure()}" ::
             "AND NOT ${ahead#pitted} AND NOT ${behind#pitted})" ::
             "SELECT %% FROM ${contested} AS ${d#table}" ::
-                // The run's first lap: no lap before it was contested, and the
-                // `heldFor()` - 1 after it were.
-            "WHERE NOT EXISTS (SELECT 1 FROM ${contested} AS ${p#table}" ::
-            "WHERE ${p#carClass} = ${d#carClass}" ::
-            "AND ${p#lapNumber} = ${d#lapNumber} - 1)" :: Nil)
+                // The run's first lap: this pair had no contested lap before it, and
+                // the `heldFor()` - 1 after it were.
+            "WHERE NOT EXISTS (SELECT 1 FROM ${contested} AS ${p#table}" :: runOf) ++
+            ("AND ${p#lapNumber} = ${d#lapNumber} - 1)" :: Nil)
                 ++ restOfRun
                 ++ ("ORDER BY ${d#elapsedMs}" :: Nil),
             Map#{ "scope" => Laps.scope(entry, Nil) },
@@ -271,16 +277,21 @@ pub mod Round.Timeline {
     def aheadCar(): Column[LapRow, String] =
         Schema.derived("ahead_car", "text", Sql.text)
 
-    /// How far behind the leader a car has to cross the line for the lead to be
-    /// contested.
+    /// How far behind the car ahead of it a car has to cross the line for the place
+    /// between them to be contested.
     def pressure(): Int32 =
         2000
 
-    /// How many laps in a row the lead has to be held by that.
+    /// How many laps in a row a pair has to be within that of each other.
     def heldFor(): Int32 =
         4
 
-    /// The name the laps a class's lead was contested on are gathered under.
+    /// How far down a class a place is fought for: the car ahead runs `places()`th or
+    /// nearer.
+    def places(): Int32 =
+        3
+
+    /// The name the laps a place was contested on are gathered under.
     def contestedName(): String =
         "contested"
 
