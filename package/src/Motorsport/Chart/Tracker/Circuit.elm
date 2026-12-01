@@ -1,12 +1,14 @@
 module Motorsport.Chart.Tracker.Circuit exposing
     ( Circuit, fromLayout, view
     , Ground, ground
+    , Paint, Pattern(..), painted, trackConfig
     )
 
 {-| A circuit drawn to its own shape, flat: the lap, the pit lane beside it, the lines it is timed at, and the field placed round it.
 
 @docs Circuit, fromLayout, view
 @docs Ground, ground
+@docs Paint, Pattern, painted, trackConfig
 
 -}
 
@@ -25,7 +27,7 @@ import Motorsport.Sector as Sector
 import Motorsport.Simulation.Pace.ReferenceLap as ReferenceLap
 import Quantity
 import Svg exposing (Svg, g, line, polygon, polyline, svg, text, text_)
-import Svg.Attributes exposing (class, dominantBaseline, fill, points, stroke, strokeLinejoin, textAnchor)
+import Svg.Attributes exposing (class, dominantBaseline, fill, points, stroke, strokeDasharray, strokeLinecap, strokeLinejoin, textAnchor)
 import Svg.Keyed as Keyed
 import Svg.Lazy as Lazy
 import TypedSvg.Attributes as Attributes exposing (strokeWidth, viewBox, x1, x2, y1, y2)
@@ -233,7 +235,14 @@ view detail (Circuit circuit) standings =
 
 
 circuitTrack : Detail -> Drawing -> Svg msg
-circuitTrack detail circuit =
+circuitTrack =
+    circuitTrackWith []
+
+
+{-| The track, with `overlay` laid along the lap under the lines it is timed at.
+-}
+circuitTrackWith : List (Svg msg) -> Detail -> Drawing -> Svg msg
+circuitTrackWith overlay detail circuit =
     let
         c =
             circuitConstants detail circuit
@@ -278,7 +287,103 @@ circuitTrack detail circuit =
                             }
                     )
     in
-    g [] (pitLane :: lap :: boundaries ++ startFinishLine :: circuitLabels c.labels circuit)
+    g [] (pitLane :: lap :: overlay ++ boundaries ++ startFinishLine :: circuitLabels c.labels circuit)
+
+
+{-| The proportions the circuit was built against: its sectors' and mini-sectors' shares of the lap.
+-}
+trackConfig : Circuit -> TrackConfig
+trackConfig (Circuit circuit) =
+    circuit.config
+
+
+{-| A stretch of the lap painted in a colour, where it begins and how much of the lap it takes as fractions of the whole, with `note` for the reader who points at it.
+-}
+type alias Paint =
+    { start : Float
+    , share : Float
+    , color : String
+    , pattern : Pattern
+    , note : String
+    }
+
+
+{-| How a paint is laid: whole, or broken, so that two paints of one colour can be told apart.
+-}
+type Pattern
+    = Solid
+    | Dashed
+    | Dotted
+
+
+{-| The circuit at full detail with stretches of the lap painted over it, and no cars.
+-}
+painted : Circuit -> List Paint -> Svg msg
+painted (Circuit circuit) paints =
+    let
+        c =
+            circuitConstants Full circuit
+
+        { minX, minY, maxX, maxY } =
+            circuit.bounds
+    in
+    svg
+        [ viewBox (minX - c.margin) (minY - c.margin) (maxX - minX + 2 * c.margin) (maxY - minY + 2 * c.margin)
+        , class "h-full w-full"
+        ]
+        [ circuitTrackWith (List.map (paintAlong c circuit) paints) Full circuit ]
+
+
+paintAlong : CircuitConstants -> Drawing -> Paint -> Svg msg
+paintAlong c circuit paint =
+    let
+        from =
+            LapScale.distanceAt circuit.scale paint.start
+
+        to =
+            LapScale.distanceAt circuit.scale (paint.start + paint.share)
+
+        pointAt distance =
+            let
+                position =
+                    Shape.at distance circuit.shape
+            in
+            { x = position.x, y = position.y }
+
+        inside =
+            Shape.marks circuit.shape
+                |> List.filter (\mark -> Quantity.greaterThan from mark.metres && Quantity.lessThan to mark.metres)
+                |> List.map (\mark -> { x = mark.x, y = mark.y })
+
+        dashes =
+            case paint.pattern of
+                Solid ->
+                    []
+
+                Dashed ->
+                    [ strokeDasharray (String.fromFloat (c.trackWidth * paintWidth * 3) ++ " " ++ String.fromFloat (c.trackWidth * paintWidth * 1.5)) ]
+
+                Dotted ->
+                    [ strokeDasharray (String.fromFloat (c.trackWidth * paintWidth) ++ " " ++ String.fromFloat (c.trackWidth * paintWidth)) ]
+    in
+    polyline
+        ([ points (pointsAttribute (pointAt from :: inside ++ [ pointAt to ]))
+         , fill "none"
+         , stroke paint.color
+         , strokeWidth (px (c.trackWidth * paintWidth))
+         , strokeLinejoin "round"
+         , strokeLinecap "butt"
+         ]
+            ++ dashes
+        )
+        [ Svg.title [] [ text paint.note ] ]
+
+
+{-| How many track widths a paint is laid at: the track is drawn for a column to read cars on, and a stretch's colour drawn that thin cannot be read at all on Le Mans.
+-}
+paintWidth : Float
+paintWidth =
+    2.5
 
 
 pointsAttribute : List Point -> String

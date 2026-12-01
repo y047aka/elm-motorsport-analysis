@@ -1,6 +1,7 @@
 {
   "tests": [
     "Internal.Statistics",
+    "Motorsport.Chart.Tracker.Dominance",
     "Motorsport.Circuit.Geodesy",
     "Motorsport.Circuit.Relief",
     "Motorsport.Circuit.Shape",
