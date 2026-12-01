@@ -1,4 +1,4 @@
-module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline)
+module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline, gapToCarView)
 
 {-| The relative-gap chart: [`RelativeGap`](Motorsport-Analysis-RelativeGap)
 drawn full-width with axes ([`gapChartView`](#gapChartView)) or at card size
@@ -8,7 +8,9 @@ Both are given the cars as [`Rivals`](Motorsport-Analysis-Rivals) and take a
 wider ring of it to baseline on than they draw; how much wider, and why, is
 [`drawnRivals`](#drawnRivals).
 
-@docs gapChartView, gapSparkline
+[`gapToCarView`](#gapToCarView) is the same chart for a set of cars the caller names, measured against one of them.
+
+@docs gapChartView, gapSparkline, gapToCarView
 
 -}
 
@@ -133,6 +135,43 @@ gapChartView range snapshot rivals =
                         fight
                 , draw = drawn
                 }
+            )
+
+
+{-| The full chart for the cars given, each measured against the first of them, which runs flat along the zero line.
+
+Against one car and not against the group's mean: with two or three cars, a mean is the mirror the cars are drawn in, and the line one car draws would be the other's moves as much as its own.
+A lap the first car ran through the lane gives the others no point.
+
+`Nothing` where the range holds none of the laps the chart would draw.
+
+-}
+gapToCarView : LapRange -> Snapshot -> List CarAt -> Maybe (Html msg)
+gapToCarView range snapshot cars =
+    let
+        lapHistory =
+            Snapshot.lapHistory snapshot
+
+        drawn =
+            List.head cars
+                |> Maybe.andThen (historyOf lapHistory >> RelativeGap.baseline range)
+                |> Maybe.map
+                    (\baseline ->
+                        plotGaps
+                            { baseline = baseline
+                            , display = List.map (carLine range lapHistory Focused) cars
+                            }
+                    )
+                |> Maybe.withDefault []
+    in
+    if List.all (.points >> List.isEmpty) drawn then
+        Nothing
+
+    else
+        Just
+            (gapChartViewWith { dimensions = consolidated, showAxes = True }
+                ( toFloat range.first, toFloat (max range.last (range.first + 1)) )
+                { scaleOn = drawn, draw = drawn }
             )
 
 
