@@ -179,26 +179,26 @@ row config item chasing =
 trendView : Maybe Trend -> Html msg
 trendView trend =
     let
-        ( word, colour, note ) =
-            case trend of
-                Just (Closing perLap) ->
-                    ( "▼" ++ Duration.toString perLap, "text-green-500", "Closing by " ++ Duration.toString perLap ++ "s a lap" )
-
-                Just (Opening perLap) ->
-                    ( "▲" ++ Duration.toString perLap, "text-red-500", "Opening by " ++ Duration.toString perLap ++ "s a lap" )
-
-                Just Holding ->
-                    ( "=", "text-muted-foreground", "Holding" )
-
-                Nothing ->
-                    ( "", "", "" )
+        drawn word colour note =
+            div
+                [ class ("col-start-4 row-start-2 justify-self-end text-[10px] leading-[18px] tabular-nums whitespace-nowrap " ++ colour)
+                , title note
+                , attribute "data-battle-trend" ""
+                ]
+                [ text word ]
     in
-    div
-        [ class ("col-start-4 row-start-2 justify-self-end text-[10px] leading-[18px] tabular-nums whitespace-nowrap " ++ colour)
-        , title note
-        , attribute "data-battle-trend" ""
-        ]
-        [ text word ]
+    case trend of
+        Just (Closing perLap) ->
+            drawn ("▼" ++ Duration.toString perLap) "text-green-500" ("Closing by " ++ Duration.toString perLap ++ "s a lap")
+
+        Just (Opening perLap) ->
+            drawn ("▲" ++ Duration.toString perLap) "text-red-500" ("Opening by " ++ Duration.toString perLap ++ "s a lap")
+
+        Just Holding ->
+            drawn "=" "text-muted-foreground" "Holding"
+
+        Nothing ->
+            text ""
 
 
 catchView : Maybe ( Duel, Maybe Trend ) -> Html msg
