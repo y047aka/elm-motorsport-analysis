@@ -293,10 +293,10 @@ finishedCount crossed =
             String.fromInt n ++ " cars finished"
 
 
-{-| The cars of a post about the field, a line per class in the order the grid lists them, each
-class named once at the head of its line. Within a class the cars keep the order the post
-lists them in, which is the order the clock reached them. A car the field has no row for
-stands on the last line, under no name.
+{-| The cars of a post about the field, grouped by class in the order the grid lists them,
+each class named once above its cars, which take the body's whole width. Within a class the
+cars keep the order the post lists them in, which is the order the clock reached them. A car
+the field has no row for stands in the last group, under no name.
 -}
 byClass : Dict String Car -> (a -> String) -> (Maybe Car -> a -> Html msg) -> List a -> Html msg
 byClass carsByNumber carNumberOf draw items =
@@ -309,27 +309,28 @@ byClass carsByNumber carNumberOf draw items =
                 |> Maybe.map (.metadata >> .class)
                 |> Maybe.withDefault Class.none
 
-        line class_ =
-            [ if class_ == Class.none then
-                div [] []
+        group class_ =
+            div [ Attributes.class "grid gap-y-0.5" ]
+                [ if class_ == Class.none then
+                    text ""
 
-              else
-                div [ Attributes.class "flex h-[1.375rem] items-center" ] [ ClassMark.name class_ ]
-            , div [ Attributes.class "flex flex-wrap gap-x-2.5 gap-y-0.5" ]
-                (items |> List.filter (\item -> classOf item == class_) |> List.map (\item -> draw (carOf item) item))
-            ]
+                  else
+                    ClassMark.name class_
+                , div [ Attributes.class "flex flex-wrap gap-x-2.5 gap-y-0.5" ]
+                    (items |> List.filter (\item -> classOf item == class_) |> List.map (\item -> draw (carOf item) item))
+                ]
     in
-    div [ Attributes.class "grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1" ]
+    div [ Attributes.class "grid gap-y-1.5" ]
         (items
             |> List.map classOf
             |> List.Extra.unique
             |> List.sortWith Class.compare
-            |> List.concatMap line
+            |> List.map group
         )
 
 
-{-| A car that took the flag: its maker's badge beside its number. Its class is the line it
-stands on.
+{-| A car that took the flag: its maker's badge beside its number. Its class is the group it
+stands in.
 -}
 carFinish : Maybe Car -> Catalog.Finisher -> Html msg
 carFinish car f =
@@ -337,7 +338,7 @@ carFinish car f =
 
 
 {-| A car of the window: its maker's badge beside its number, and how long the lane took where
-the round timed it. Its class is the line it stands on.
+the round timed it. Its class is the group it stands in.
 -}
 carStop : Maybe Car -> Catalog.Stop -> Html msg
 carStop car s =
