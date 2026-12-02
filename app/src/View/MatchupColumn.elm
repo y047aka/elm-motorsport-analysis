@@ -281,37 +281,19 @@ dominance track history cars =
         ]
 
 
-{-| How a car's paint looks: the colour its maker races in, and, where a car before it in the matchup already wears that colour, a broken line, as two cars of one team are told apart.
+{-| How a car's lines and paint look: the colour its maker races in, broken where a car before it in the matchup already wears that colour.
 -}
 looksOf : List CarAt -> List { color : String, pattern : ChartCommon.Pattern }
 looksOf cars =
-    List.indexedMap
-        (\index car ->
-            let
-                color =
-                    car.metadata.manufacturer.color
-
-                before =
-                    List.take index cars
-                        |> List.filter (\earlier -> earlier.metadata.manufacturer.color == color)
-                        |> List.length
-            in
-            { color = color
-            , pattern =
-                case modBy 3 before of
-                    0 ->
-                        ChartCommon.Solid
-
-                    1 ->
-                        ChartCommon.Dashed
-
-                    _ ->
-                        ChartCommon.Dotted
-            }
-        )
-        cars
+    let
+        colors =
+            List.map (.metadata >> .manufacturer >> .color) cars
+    in
+    List.map2 (\color pattern -> { color = color, pattern = pattern }) colors (ChartCommon.patterns colors)
 
 
+{-| A stretch of the paint, laid as the circuit lays it, for the legend under the map.
+-}
 swatch : { color : String, pattern : ChartCommon.Pattern } -> Html msg
 swatch look =
     Svg.svg [ SvgAttr.width "24", SvgAttr.height "6", SvgAttr.viewBox "0 0 24 6" ]
@@ -321,21 +303,17 @@ swatch look =
              , SvgAttr.y1 "3"
              , SvgAttr.y2 "3"
              , SvgAttr.stroke look.color
-             , SvgAttr.strokeWidth "4"
+             , SvgAttr.strokeWidth (String.fromFloat swatchWidth)
              ]
-                ++ (case look.pattern of
-                        ChartCommon.Solid ->
-                            []
-
-                        ChartCommon.Dashed ->
-                            [ SvgAttr.strokeDasharray "6 3" ]
-
-                        ChartCommon.Dotted ->
-                            [ SvgAttr.strokeDasharray "2 2" ]
-                   )
+                ++ ChartCommon.dashes swatchWidth look.pattern
             )
             []
         ]
+
+
+swatchWidth : Float
+swatchWidth =
+    4
 
 
 {-| The lap as a bar, the paints laid along it, for a circuit with no map. A stretch nobody owns is the bar's own grey.

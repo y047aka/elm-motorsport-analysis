@@ -13,7 +13,7 @@ module Motorsport.Chart.Tracker.Circuit exposing
 -}
 
 import Length exposing (Length)
-import Motorsport.Chart.Common exposing (Pattern(..))
+import Motorsport.Chart.Common exposing (Pattern, dashes)
 import Motorsport.Chart.Tracker.Config as Config exposing (MiniSectorShares(..), TrackConfig)
 import Motorsport.Chart.Tracker.Detail exposing (Detail(..), Labels(..))
 import Motorsport.Chart.Tracker.LapScale as LapScale exposing (LapScale)
@@ -28,7 +28,7 @@ import Motorsport.Sector as Sector
 import Motorsport.Simulation.Pace.ReferenceLap as ReferenceLap
 import Quantity
 import Svg exposing (Svg, g, line, polygon, polyline, svg, text, text_)
-import Svg.Attributes exposing (class, dominantBaseline, fill, points, stroke, strokeDasharray, strokeLinecap, strokeLinejoin, textAnchor)
+import Svg.Attributes exposing (class, dominantBaseline, fill, points, stroke, strokeLinecap, strokeLinejoin, textAnchor)
 import Svg.Keyed as Keyed
 import Svg.Lazy as Lazy
 import TypedSvg.Attributes as Attributes exposing (strokeWidth, viewBox, x1, x2, y1, y2)
@@ -347,17 +347,6 @@ paintAlong c circuit paint =
             Shape.marks circuit.shape
                 |> List.filter (\mark -> Quantity.greaterThan from mark.metres && Quantity.lessThan to mark.metres)
                 |> List.map (\mark -> { x = mark.x, y = mark.y })
-
-        dashes =
-            case paint.pattern of
-                Solid ->
-                    []
-
-                Dashed ->
-                    [ strokeDasharray (String.fromFloat (c.trackWidth * paintWidth * 3) ++ " " ++ String.fromFloat (c.trackWidth * paintWidth * 1.5)) ]
-
-                Dotted ->
-                    [ strokeDasharray (String.fromFloat (c.trackWidth * paintWidth) ++ " " ++ String.fromFloat (c.trackWidth * paintWidth)) ]
     in
     polyline
         ([ points (pointsAttribute (pointAt from :: inside ++ [ pointAt to ]))
@@ -367,7 +356,7 @@ paintAlong c circuit paint =
          , strokeLinejoin "round"
          , strokeLinecap "butt"
          ]
-            ++ dashes
+            ++ dashes (c.trackWidth * paintWidth) paint.pattern
         )
         [ Svg.title [] [ text paint.note ] ]
 
