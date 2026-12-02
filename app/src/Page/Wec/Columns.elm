@@ -1,5 +1,5 @@
 module Page.Wec.Columns exposing
-    ( Model, init, update, Msg(..), StripKey(..), keyName, keysOf, resolve, carsIn
+    ( Model, init, update, Msg(..), StripKey(..), keyName, matchupCars, keysOf, resolve, carsIn
     , Placement(..), placements, carrying, isCarried, placementAttributes, gripId, stripId
     , scrollId, width, gap, pitch, slot, xOf, px
     )
@@ -14,14 +14,14 @@ them. Every edit is total.
 The names sort into five shelves:
 
   - `Model`, `init`, `update`, `Msg` -- the strip's state and what moves it.
-  - `StripKey`, `keyName` -- who a column is, and the `Html.Keyed` name of one.
+  - `StripKey`, `keyName`, `matchupCars` -- who a column is, the `Html.Keyed` name of one, and how a matchup's cars are spoken of.
   - `keysOf`, `resolve`, `carsIn` -- what order they stand in.
   - `placements`, `carrying`, `isCarried`, `placementAttributes` -- where each
     one is drawn, and whether it is the one under the pointer.
   - `gripId` ... `px` -- the names the page builds DOM out of, and the measures
     the carry arithmetic is done in.
 
-@docs Model, init, update, Msg, StripKey, keyName, keysOf, resolve, carsIn
+@docs Model, init, update, Msg, StripKey, keyName, matchupCars, keysOf, resolve, carsIn
 @docs Placement, placements, carrying, isCarried, placementAttributes, gripId, stripId
 @docs scrollId, width, gap, pitch, slot, xOf, px
 
@@ -92,7 +92,14 @@ name key =
             "Timeline column"
 
         Matchup carNumbers ->
-            "Matchup of " ++ String.join ", " (List.map (\carNumber -> "#" ++ carNumber) carNumbers)
+            "Matchup of " ++ matchupCars carNumbers
+
+
+{-| A matchup's cars as its name and the header's scroll label say them: `#50, #8`.
+-}
+matchupCars : List CarNumber -> String
+matchupCars carNumbers =
+    String.join ", " (List.map (\carNumber -> "#" ++ carNumber) carNumbers)
 
 
 carOfKey : StripKey -> Maybe CarNumber

@@ -340,6 +340,7 @@ pub mod Round.Timeline {
         1000
 
     /// ... within this many laps.
+    /// The matchup a battle opens writes the laps to a catch only inside as many, `Motorsport.Simulation.Pace.Catch`'s `horizon` in `/package`: move the two together.
     def horizon(): Int32 =
         10
 

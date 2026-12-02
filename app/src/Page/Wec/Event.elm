@@ -813,7 +813,7 @@ headerColumn keys maybeSnapshot key =
                         "Scroll to the timeline column"
 
                     Columns.Matchup carNumbers ->
-                        "Scroll to the matchup of " ++ String.join ", " (List.map (\carNumber -> "#" ++ carNumber) carNumbers)
+                        "Scroll to the matchup of " ++ Columns.matchupCars carNumbers
 
             else
                 "Open the tracker column"

@@ -49,6 +49,7 @@ laps { gap, closingPerLap } =
 
 A forecast past the car's next stop is a forecast across a pit cycle, which the rate it was read off knows nothing of.
 Chosen against Le Mans 2025, whose shortest run between stops is the LMGT3 cars' 10 laps at the median, against 11 for LMP2 and 12 for the Hypercars.
+The timeline posts a battle only where the chasing car is foretold within a second inside the same number of laps, `horizon()` in `backend/src/Round/Timeline.flix`: move the two together.
 
 -}
 horizon : Int
