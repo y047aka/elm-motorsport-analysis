@@ -153,20 +153,27 @@ post compare carsByNumber bucket p =
     }
 
 
-{-| The car a car's post is about, at the head of its body: its number beside its class's
-mark, and its team.
+{-| The car a car's post is about, at the head of its body: its maker's badge beside its
+number, its class, and its team.
 -}
 subject : String -> Maybe Car -> Html msg
 subject carNumber car =
     div [ Attributes.class "flex min-w-0 items-center gap-x-1.5" ]
-        [ carLabel carNumber car
-        , span [ Attributes.class "truncate text-muted-foreground" ]
-            [ text (car |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "") ]
-        ]
+        (badge car carNumber
+            :: (case car of
+                    Just c ->
+                        [ ClassMark.name c.metadata.class
+                        , span [ Attributes.class "truncate text-muted-foreground" ] [ text c.metadata.team ]
+                        ]
+
+                    Nothing ->
+                        []
+               )
+        )
 
 
 {-| A post's body, or its headline.
-Cars are looked up in the field, so a body naming a second car is drawn with its class.
+Cars are looked up in the field, so a body naming a second car is drawn with its badge.
 -}
 node : Dict String Car -> Int -> Catalog.Node -> Html msg
 node carsByNumber clock n =
@@ -202,7 +209,7 @@ node carsByNumber clock n =
 
         Catalog.Chasing ahead ms ->
             div [ Attributes.class "flex items-center gap-x-1.5" ]
-                [ text "Chasing", carLabel ahead (Dict.get ahead carsByNumber), text (closingRate ms) ]
+                [ text "Chasing", badge (Dict.get ahead carsByNumber) ahead, text (closingRate ms) ]
 
         Catalog.PitStop { laneTime, seat } ->
             [ Maybe.map (\t -> span [ Attributes.class "tabular-nums" ] [ text (Duration.toString t) ]) laneTime
@@ -376,14 +383,6 @@ battle compare cars clock chasing ahead body =
             ]
             [ text "Compare" ]
         ]
-
-
-carLabel : String -> Maybe Car -> Html msg
-carLabel carNumber car =
-    div [ Attributes.class "flex items-center gap-x-1.5" ]
-        (text ("#" ++ carNumber)
-            :: (car |> Maybe.map (.metadata >> .class >> ClassMark.name >> List.singleton) |> Maybe.withDefault [])
-        )
 
 
 fastestTime : Duration -> Html msg
