@@ -1,7 +1,8 @@
 # What writes the sources nobody edits: the manufacturer table, the calendar of
-# rounds, the geometry fixtures the package's tests read, the benchmark fixtures,
-# and the copy of the pinned circuit bytes the app serves. A line belongs here
-# rather than in `flake.nix` when it is about a file the build generates.
+# rounds, the geometry fixtures the package's tests read, the two kept rounds'
+# timeline files as the app's tests read them, the benchmark fixtures, and the copy
+# of the pinned circuit bytes the app serves. A line belongs here rather than in
+# `flake.nix` when it is about a file the build generates.
 { circuitData }:
 
 let
@@ -63,6 +64,26 @@ let
       laps = read "laps" "${round}_laps.jsonl";
     };
 
+  # The two kept rounds' own timeline files, which the app's test reads back through
+  # the decoder that draws the column: the loop between what `Round.TimelineFeed`
+  # writes and what `TimelineFeed.Catalog` reads is then closed on the served bytes.
+  servedFeedFlags =
+    let
+      read = round:
+        let
+          label = "app/static/wec/${round}_timeline.jsonl";
+          path = ../app/static/wec + "/${round}_timeline.jsonl";
+        in
+        if builtins.pathExists path then
+          blockStringBytes label path
+        else
+          builtins.throw "${label} is not there, and ${round} is not a round a checkout keeps. A run writes the timeline out:\n\n    nix run .#cli-export -- --export-only ${round}\n";
+    in
+    builtins.toFile "served-feed.json" (builtins.toJSON {
+      "2025/le_mans_24h" = read "2025/le_mans_24h";
+      "2025/cota_6h" = read "2025/cota_6h";
+    });
+
   # 2025's COTA is the whole round `PerFrameBenchmark` reads half distance off,
   # and 2025's Le Mans is the field `assignPositions` costs the laps times. Both
   # are rounds a checkout keeps, so nothing has to be run before this reads.
@@ -88,10 +109,11 @@ rec {
   # elm-codegen 0.6 exits 0 when the generator itself does not compile, so the old output is removed first: a broken generator then fails the app's compile by module name instead of leaving last run's table in place.
   # Both fixtures generators read the pinned input, so no caller runs `syncCircuitData` for them, and the helper modules are removed with `app/generated/` so a circuit dropped upstream leaves none behind.
   generateElm = ''
-    rm -rf app/generated package/tests/Motorsport/TestHelpers/Survey package/tests/Motorsport/TestHelpers/Map
+    rm -rf app/generated package/tests/Motorsport/TestHelpers/Survey package/tests/Motorsport/TestHelpers/Map app/tests/TestHelpers
     (cd app && pnpm exec elm-codegen run --flags-from ../data/wec/manufacturers.json --output generated)
     (cd app && pnpm exec elm-codegen run codegen/Calendar.elm --flags-from ../data/wec/calendar.json --output generated)
     (cd app && pnpm exec elm-codegen run codegen/TestFixtures.elm --flags-from ${testFixtureFlags} --output ../package/tests)
+    (cd app && pnpm exec elm-codegen run codegen/ServedFeed.elm --flags-from ${servedFeedFlags} --output ../app/tests)
   '';
 
   # The benchmarks' fixtures are a round's own export bytes as Elm strings.

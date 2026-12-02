@@ -79,8 +79,8 @@ They hold the fifteen of `Motorsport.MiniSector.all()` in track order, a null be
 
 A class's lead is `ROW_NUMBER` picking the class's first crossing of each lap with `LAG` asking who held the one before — two queries, since SQLite settles a `WHERE` before either window.
 The top class's lead is the field's in every round loaded, so the field's is not counted beside it.
-An overtake is about whoever crossed the next lap first, a leader in the pits about the car that led; a boundary the leader's stop settled is no overtake.
-A stop is counted at its out-lap and timed at its in-lap (`Db.Laps.pitOutLap`). The field's stops are not events: the app counts them off the laps in `Motorsport.Race.Stint`.
+An overtake is about whoever crossed the next lap first; a boundary the leader's stop settled is no overtake.
+Every stop the field made is an event, counted at its out-lap and timed at its in-lap (`Db.Laps.pitOutLap`) — the instant `Motorsport.Lap.pitEntryAt` reads off the out-lap on the Elm side, which is where the app's post finds the lane's time.
 
 `Motorsport.Timeline` weighs each car's last crossing against the time limit, `Metadata`'s estimate, so `Round.Summary.particulars` is read first.
 It also fixes the order events sharing an instant come back in: `List.sortBy` is not stable, so the gathering order rides in the sort key and lands in `seq`.
@@ -88,7 +88,7 @@ It also fixes the order events sharing an instant come back in: `List.sortBy` is
 
 `Round.Laps` reads where the car stood in the field as it crossed the line with a window beside the lap.
 
-`Round.TimelineFeed` says the timeline again as an A2UI surface for the app's timeline column, arranged out of the components of `data/a2ui/timeline.catalog.json`; its header says what has to move with that catalog.
+`Round.TimelineFeed` says the timeline again as an A2UI surface for the app's timeline column, arranged out of the components of `data/a2ui/timeline.catalog.json`; its header says what has to move with that catalog. The field's stops are folded there into pit windows, so the file holds one post per wave rather than one per stop: Le Mans 2025's 1,896 stops become 426 windows and 404 lone stops, and its 2,634 posts 1,568.
 `Round.Cars` and `Round.Drivers` say when a round is loaded by halves: a car with laps and no `cars` row, or a seat with none in `car_drivers`, is reported rather than written out as a car with no name.
 
 ## Two stages, one database, and the jar
@@ -207,7 +207,7 @@ What stays text is a column no declaration reaches — the fifteen `b0`..`b14` a
 **A written statement is checked by the database, not the build**: SQLite resolves names when it prepares a statement, so a missed rename is a refusal at run time.
 `Sqlitefx.Jdbc.raiseRefusal` carries the statement into `SchemaMismatch` and `Other` (a mistyped keyword is `Other`), whose messages otherwise say nowhere to look.
 
-A column a CTE makes up is `Schema.derived`; `Round.Timeline.crossings` declares them, and `Schema.qualified` reads a column under each name a source gives it (`l`, `led`, `stop`, `between_`, `c`, `l1`). `Sql.column` is a column no declaration reaches, typed by the caller's word.
+A column a CTE makes up is `Schema.derived`; `Round.Timeline.crossings` declares them, and `Schema.qualified` reads a column under each name a source gives it (`l`, `led`, `stop`, `c`, `l1`). `Sql.column` is a column no declaration reaches, typed by the caller's word.
 What a `LEFT JOIN` does to the far side is `Sql.orNull`, needed for a column the table has on every row, not for one nullable in its own right.
 
 `Sql.access`'s columns are the caller's word that the source text has them, and a wrong word fails where the query runs. `Db.Laps.rows` and `Db.Laps.rowsBeside` (the table beside a `json_each` of its own) are the two that cannot be wrong.

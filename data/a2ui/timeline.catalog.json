@@ -72,15 +72,50 @@
       },
       "required": ["component", "driver", "time", "grain", "cells"]
     },
-    "Handover": {
+    "PitStop": {
       "type": "object",
-      "description": "A car handed from one driver to another, shortened by the renderer.",
+      "description": "One car's turn down the lane: how long the lane took where the round timed it, and the drivers it ran between. The post stands under the driver the car goes back out under, whoever that is, and names the driver it came in under where that was someone else. The renderer spells the time and shortens the names.",
       "properties": {
-        "component": { "const": "Handover" },
-        "handedOver": { "type": "string", "description": "As the timing feed spells it." },
-        "tookOver": { "type": "string", "description": "As the timing feed spells it." }
+        "component": { "const": "PitStop" },
+        "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
+        "handedOver": { "type": "string", "description": "As the timing feed spells it. Present only where the stop changed driver." },
+        "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it. Absent where the laps name nobody." }
       },
-      "required": ["component", "handedOver", "tookOver"]
+      "required": ["component"],
+      "dependentRequired": { "handedOver": ["driver"] },
+      "additionalProperties": false
+    },
+    "PitWindowAvatar": {
+      "type": "object",
+      "description": "A pit window's avatar, drawn with how many stops the post shows -- which the race clock decides, since a stop the clock has not reached is not shown.",
+      "properties": {
+        "component": { "const": "PitWindowAvatar" }
+      },
+      "required": ["component"]
+    },
+    "PitWindow": {
+      "type": "object",
+      "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time. A stop names the driver its car goes back out under, and the driver it came in under where that was someone else, since a wave is one post.",
+      "properties": {
+        "component": { "const": "PitWindow" },
+        "stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "carNumber": { "type": "string" },
+              "enteredAt": { "type": "integer", "minimum": 0, "description": "The crossing into the pit lane, in race milliseconds." },
+              "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
+              "handedOver": { "type": "string", "description": "As the timing feed spells it. Present only where the stop changed driver." },
+              "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it." }
+            },
+            "required": ["carNumber", "enteredAt"],
+            "dependentRequired": { "handedOver": ["driver"] },
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["component", "stops"]
     },
     "Chasing": {
       "type": "object",
@@ -138,8 +173,10 @@
         { "$ref": "#/components/CarPost" },
         { "$ref": "#/components/Text" },
         { "$ref": "#/components/RaceControlAvatar" },
+        { "$ref": "#/components/PitWindowAvatar" },
         { "$ref": "#/components/FastestLap" },
-        { "$ref": "#/components/Handover" },
+        { "$ref": "#/components/PitStop" },
+        { "$ref": "#/components/PitWindow" },
         { "$ref": "#/components/Chasing" }
       ]
     },

@@ -1,18 +1,18 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, By(..), Node(..), Segments(..), Rating
+    , Feed, Post, By(..), Node(..), Stop, Seat, Segments(..), Rating
     , fromSurface
     )
 
 {-| The reading of a surface written in the timeline column's A2UI catalog into a `Feed`.
 
 The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their properties and what each means are its, and the backend's tests hold what `Round.TimelineFeed` writes to it.
-Nothing holds this reading to it but the lines of a backend file `TimelineFeedTest` reads, so a component or a property added there is read here by hand.
+`TimelineFeedTest` reads both kept rounds' own `_timeline.jsonl` -- the bytes `app/codegen/ServedFeed.elm` puts into the app's tests -- back through this reading, so a property the two sides spell differently fails there. A component no kept round writes is still read here by hand.
 
 A component whose properties are not what the catalog says is refused.
 
 @docs catalogId
-@docs Feed, Post, By, Node, Segments, Rating
+@docs Feed, Post, By, Node, Stop, Seat, Segments, Rating
 @docs fromSurface
 
 -}
@@ -78,9 +78,33 @@ type By
 type Node
     = Text String
     | RaceControlAvatar (Maybe Flag)
-    | Handover { handedOver : String, tookOver : String }
+    | PitWindowAvatar
+    | PitStop { laneTime : Maybe Duration, seat : Maybe Seat }
     | Chasing CarNumber Int
     | FastestLap { driver : String, time : Duration, segments : Segments }
+    | PitWindow (List Stop)
+
+
+{-| Whom a stop's post stands under: the driver the car goes back out under, and the
+name the driver came in under where that was someone else. Both are spelled as the timing
+feed spells them.
+-}
+type alias Seat =
+    { driver : String
+    , handedOver : Maybe String
+    }
+
+
+{-| One car's turn down the lane, and when: the app shows the stops of a window its own
+clock has reached. A stop names the driver its car goes back out under, since a wave is
+drawn as one post.
+-}
+type alias Stop =
+    { carNumber : CarNumber
+    , enteredAt : Duration
+    , laneTime : Maybe Duration
+    , seat : Maybe Seat
+    }
 
 
 type alias Rating =
@@ -155,10 +179,17 @@ node c =
             A2ui.optional flagDecoder c "flag"
                 |> Result.map RaceControlAvatar
 
-        "Handover" ->
-            Result.map2 (\handedOver tookOver -> Handover { handedOver = handedOver, tookOver = tookOver })
-                (string c "handedOver")
-                (string c "tookOver")
+        "PitWindowAvatar" ->
+            Ok PitWindowAvatar
+
+        "PitWindow" ->
+            A2ui.required (Decode.list stopDecoder) c "stops"
+                |> Result.map PitWindow
+
+        "PitStop" ->
+            Result.map2 (\lane seat -> PitStop { laneTime = lane, seat = seat })
+                (A2ui.optional Decode.int c "laneTime")
+                (seatFrom c)
 
         "Chasing" ->
             Result.map2 Chasing
@@ -173,6 +204,39 @@ node c =
 
         other ->
             Err (c.id ++ " is a " ++ other ++ ", which the catalog has no component for")
+
+
+stopDecoder : Decoder Stop
+stopDecoder =
+    Decode.map4 Stop
+        (Decode.field "carNumber" Decode.string)
+        (Decode.field "enteredAt" Decode.int)
+        (optionalNullableField "laneTime" Decode.int)
+        seatDecoder
+
+
+{-| Whom a stop's post stands under. A stop whose laps name nobody names nobody, and a
+`handedOver` with no `driver` beside it is read as no seat.
+-}
+seatDecoder : Decoder (Maybe Seat)
+seatDecoder =
+    Decode.maybe
+        (Decode.map2 Seat
+            (Decode.field "driver" Decode.string)
+            (optionalNullableField "handedOver" Decode.string)
+        )
+
+
+{-| The same seat read off the properties of a component rather than out of a JSON object.
+-}
+seatFrom : Component -> Result String (Maybe Seat)
+seatFrom c =
+    A2ui.optional Decode.string c "driver"
+        |> Result.andThen
+            (\driver ->
+                A2ui.optional Decode.string c "handedOver"
+                    |> Result.map (\handedOver -> Maybe.map (\who -> Seat who handedOver) driver)
+            )
 
 
 segments : Component -> Result String Segments

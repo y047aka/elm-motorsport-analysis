@@ -1,11 +1,8 @@
 pub mod Round.TestTimelineFeed {
 
-    use csv::Csv.Decode
-    use csv::Csv.Decode.FieldNames
     use Motorsport.Calendar.Entry
     use Motorsport.Flag.Flag
     use Motorsport.Timeline.{CarEvent, EventType}
-    use Motorsport.Wec
     use Motorsport.Wec.RawLap
     use Round.Drivers
     use Round.TimelineFeed
@@ -15,10 +12,11 @@ pub mod Round.TestTimelineFeed {
     use Round.Render
     use Round.Summary
     use Round.TestSupport
+    use Round.TestRows
     use Round.Timeline
     use Util.Duration.Duration
 
-    def noField(): TimelineFeed.Field = { teams = Map.empty(), drivers = Map.empty() }
+    def noField(): TimelineFeed.Field = { teams = Map.empty(), drivers = Map.empty(), lanes = Map.empty() }
 
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Timeline.Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
@@ -36,7 +34,7 @@ pub mod Round.TestTimelineFeed {
             at(25614321, EventType.Of("7", CarEvent.Finished), Some(380)) :: Nil
         ) == "4" :: "6:27 · Lap 2" :: "1:00:20" :: "7:06:54 · Lap 380" :: Nil)
 
-    /// A post's id is the event's place in the timeline, so it is the same however far the clock has run.
+    /// A post's id is its place among the posts, so it is the same however far the clock has run.
     @Test
     def aPostIsNamedByItsPlaceInTheTimeline(): Unit \ Assert =
         let lines = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil)
@@ -63,17 +61,109 @@ pub mod Round.TestTimelineFeed {
             case _ => Assert.assertTrue(false)
         }
 
-    /// A handover is named only where the two laps either side were driven by two people.
+    /// A stop the two laps either side name one driver for still names that driver: the post
+    /// stands under whoever drives the car next.
     @Test
-    def aDriverChangeOneDriverDroveBothSidesOfIsTheGenericLine(): Unit \ Assert =
+    def aStopThatKeptItsDriverNamesTheDriverItKept(): Unit \ Assert =
         let f = {
             teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
-            drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty()))
+            drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty())),
+            lanes   = Map.empty()
         };
-        match TimelineFeed.posts(f, at(0, EventType.Of("7", CarEvent.DriverChange), Some(1)) :: Nil) {
-            case p :: Nil => Assert.assertTrue(p#body == Node.Text("Driver Change"))
+        match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
+            case p :: Nil => Assert.assertTrue(p#body == Node.PitStop(Some((None, Some("Kamui KOBAYASHI"), Some("Kamui KOBAYASHI")))))
             case _        => Assert.assertTrue(false)
         }
+
+    // ------------------------------------------------------------ pit windows
+
+    def stopAt(ms: Int32, car: String, lap: Int32): Timeline.Detailed =
+        at(ms, EventType.Of(car, CarEvent.PitStop), Some(lap))
+
+    def stopsOf(posts: List[TimelineFeed.Post]): List[Int32] =
+        posts |> List.map(p -> match p#body {
+            case Node.PitWindow(stops) => List.length(stops)
+            case _                     => 0
+        })
+
+    /// A stop within the gap of the one before joins its window, and the window stands at
+    /// the first of them: when the wave began is the news.
+    @Test
+    def stopsWithinAGapAreOneWindowAtTheirFirstCrossing(): Unit \ Assert =
+        let posts = TimelineFeed.posts(noField(),
+            stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(645000, "8", 12) :: Nil);
+        Assert.assertTrue(List.length(posts) == 1);
+        Assert.assertTrue(List.map(p -> p#stamp, posts) == "10:00 · Lap 12" :: Nil);
+        Assert.assertTrue(stopsOf(posts) == 3 :: Nil)
+
+    /// A stop beyond the gap opens its own window, and a window of one stop is that car's
+    /// own post.
+    @Test
+    def aStopBeyondTheGapIsTheCarsOwnPost(): Unit \ Assert =
+        let f = { teams = Map.insert("8", "Porsche Penske Motorsport", Map.empty()), drivers = Map.empty(), lanes = Map.empty() };
+        let posts = TimelineFeed.posts(f,
+            stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil);
+        Assert.assertTrue(List.map(p -> p#stamp, posts) == "10:00 · Lap 12" :: "11:20 · Lap 12" :: Nil);
+        Assert.assertTrue(stopsOf(posts) == 2 :: 0 :: Nil);
+        Assert.assertTrue(List.map(p -> p#by, posts) ==
+            By.Frame(Node.PitWindowAvatar, Node.Text("Pit window"), Node.Text("Pit lane")) ::
+            By.Car("8") :: Nil)
+
+    /// A window closes ninety seconds after it opened, however steadily the stops keep
+    /// arriving: past that the reader is watching the next wave.
+    @Test
+    def aWindowClosesNinetySecondsAfterItOpens(): Unit \ Assert =
+        let posts = TimelineFeed.posts(noField(),
+            stopAt(0, "5", 3) :: stopAt(29000, "6", 3) :: stopAt(58000, "7", 4) ::
+            stopAt(87000, "8", 4) :: stopAt(95000, "9", 4) :: Nil);
+        Assert.assertTrue(stopsOf(posts) == 4 :: 0 :: Nil)
+
+    /// A stop no window took is the car's own post, and the post carries the lane's time the
+    /// window spells beside its chips.
+    @Test
+    def aLoneStopCarriesTheLanesTime(): Unit \ Assert =
+        let f = {
+            teams   = Map.empty(),
+            drivers = Map.empty(),
+            lanes   = Map.insert(("8", 13), Util.Duration.fromMillis(41121), Map.empty())
+        };
+        let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
+        Assert.assertTrue(List.map(p -> p#body, posts) == Node.PitStop(Some((Some(Util.Duration.fromMillis(41121)), None, None))) :: Nil)
+
+    /// A stop whose event names the out-lap -- the in-lap carried no mark of the pits -- is read
+    /// a lap back, and so keeps its lane's time and both of its names.
+    @Test
+    def aStopWhoseEventNamesTheOutLapIsReadALapBack(): Unit \ Assert =
+        let f = {
+            teams   = Map.empty(),
+            drivers = Map.insert(("12", 1), "Will STEVENS",
+                Map.insert(("12", 2), "Robin FRIJNS", Map.empty())),
+            lanes   = Map.insert(("12", 2), Util.Duration.fromMillis(63000), Map.empty())
+        };
+        let posts = TimelineFeed.posts(f, stopAt(95365, "12", 2) :: Nil);
+        Assert.assertTrue(List.map(p -> p#body, posts) ==
+            Node.PitStop(Some((Some(Util.Duration.fromMillis(63000)), Some("Will STEVENS"), Some("Robin FRIJNS")))) :: Nil)
+
+    /// Every stop of a window names the two drivers it ran between, the two one name where the
+    /// stop kept its driver: the wave is drawn as one post, and a stop has nowhere else to say
+    /// whom it goes back out under.
+    @Test
+    def aWindowNamesTheDriversEveryStopRanBetween(): Unit \ Assert =
+        let f = {
+            teams   = Map.empty(),
+            drivers = Map.insert(("5", 12), "Tom VAN ROMPUY",
+                Map.insert(("5", 13), "Rui ANDRADE",
+                    Map.insert(("6", 12), "Norman NATO", Map.insert(("6", 13), "Norman NATO", Map.empty())))),
+            lanes   = Map.empty()
+        };
+        let stops = TimelineFeed.posts(f, stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: Nil)
+            |> List.flatMap(p -> match p#body {
+                case Node.PitWindow(s) => s
+                case _                 => Nil
+            });
+        Assert.assertTrue(List.map(s -> (match s { case (_, _, laps) => laps }), stops) ==
+            Some((None, Some("Tom VAN ROMPUY"), Some("Rui ANDRADE"))) ::
+            Some((None, Some("Norman NATO"), Some("Norman NATO"))) :: Nil)
 
     /// A battle is between two cars and the post says which, and how fast the one
     /// behind is closing: its own car is the one chasing, and the body names the one
@@ -95,25 +185,13 @@ pub mod Round.TestTimelineFeed {
         circuit = Some(Motorsport.Circuit.Circuit.LeMans)
     }
 
-    def header(): String =
-        "NUMBER;DRIVER_NUMBER;LAP_NUMBER;LAP_TIME;LAP_IMPROVEMENT;CROSSING_FINISH_LINE_IN_PIT;S1;S1_IMPROVEMENT;S2;S2_IMPROVEMENT;S3;S3_IMPROVEMENT;KPH;ELAPSED;HOUR;S1_LARGE;S2_LARGE;S3_LARGE;TOP_SPEED;DRIVER_NAME;PIT_TIME;CLASS;GROUP;TEAM;MANUFACTURER;FLAG_AT_FL;S1_SECONDS;S2_SECONDS;S3_SECONDS"
-
-    /// `Round.TestRender`'s three rows: car 12 changes from Will STEVENS to Robin FRIJNS and sets the class's fastest lap on the lap it changed onto.
+    /// `Round.TestRender`'s three rows, with the lane's time on the lap out: the stop that
+    /// `PIT_TIME` makes a stop.
     def sampleRawLaps(): List[RawLap] =
-        let csv =
-            header() + "\n" +
-            "12;1;1;1:35.365;0;;23.155;0;29.928;0;42.282;0;160.7;1:35.365;11:02:00.000;;;;310.5;Will STEVENS;;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;\n" +
-            "7;1;1;1:33.291;0;;23.119;0;29.188;0;40.984;0;175.0;1:33.291;11:02:00.000;;;;298.6;Kamui KOBAYASHI;;HYPERCAR;H;Toyota Gazoo Racing;Toyota;GF;;;\n" +
-            "12;2;2;1:32.245;1;;22.500;1;29.100;1;40.645;1;165.2;3:07.610;11:03:32.000;;;;312.0;Robin FRIJNS;;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;";
-        match Decode.decodeCustom(
-            {fieldSeparator = ';'},
-            FieldNames.FieldNamesFromFirstRow,
-            Wec.decoder(),
-            csv
-        ) {
-            case Ok(rs) => rs
-            case Err(_) => unreachable!()
-        }
+        TestRows.lap(TestRows.stevens()) ::
+        TestRows.lap(TestRows.kobayashi()) ::
+        TestRows.lap(List.append(TestRows.frijns(), ("PIT_TIME", "1:03.000") :: Nil)) ::
+        Nil
 
     /// Read off the rows the way `Cli.Export` and `Server.Api` read them.
     def eventsOf(laps: List[RawLap]): List[String] \ IO =
@@ -145,12 +223,14 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(lineHolding("\"carNumber\": \"12\", \"body\"", lines));
         Assert.assertTrue(not lineHolding("Hertz Team JOTA", lines))
 
-    /// The two names travel as the feed spells them: how a name is shortened is the app's.
+    /// The two names travel as the feed spells them, on the stop that made the change: how a
+    /// name is shortened is the app's.
     @Test
-    def aDriverChangeNamesTheDriversOfTheLapsEitherSide(): Unit \ {Assert, IO} =
+    def aStopNamesTheDriversItHandedTheCarBetween(): Unit \ {Assert, IO} =
+        let lines = eventsOf(sampleRawLaps());
+        Assert.assertTrue(lineHolding("\"component\": \"PitStop\"", lines));
         Assert.assertTrue(lineHolding(
-            "\"component\": \"Handover\", \"handedOver\": \"Will STEVENS\", \"tookOver\": \"Robin FRIJNS\"",
-            eventsOf(sampleRawLaps())))
+            "\"handedOver\": \"Will STEVENS\", \"driver\": \"Robin FRIJNS\"", lines))
 
     @Test
     def theFastestLapIsTheDriverTheTimeAndTheSegmentsRated(): Unit \ {Assert, IO} =

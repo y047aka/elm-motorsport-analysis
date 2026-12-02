@@ -79,10 +79,9 @@ pub mod Round.Timeline {
             cars          = cars(entry),
             flags         = Round.Index.flags(entry),
             overtakes     = overtakes(entry),
-            inPits        = leadersInPit(entry),
+            pitStops      = pitStops(entry),
             battles       = battles(entry),
-            fastestLaps   = fastestLaps(entry),
-            driverChanges = driverChanges(entry)
+            fastestLaps   = fastestLaps(entry)
         })
 
     // ------------------------------------------------------------------ cars
@@ -131,37 +130,6 @@ pub mod Round.Timeline {
                 })
             |> Sql.selectAll
 
-    // --------------------------------------------------------- driver changes
-
-    /// Every lap whose driver is not the one of the car's lap before it, timed at
-    /// that lap before's crossing: the lap in progress from there on is the new
-    /// driver's, which is when the app reads the car as theirs. Not only out-laps,
-    /// though every change in the rounds loaded falls on one.
-    def driverChanges(entry: Entry): List[Timeline.DriverChange] \ DbRead + RawSql =
-        let c = Laps.columns();
-        let handed = {
-            at  = Schema.derived("handed_at", "int", Sql.int),
-            lap = Schema.derived("handed_lap", "int", Sql.int)
-        };
-        Sql.statement(
-            "WITH seated AS (SELECT car_number, driver_number," ::
-            "LAG(driver_number) OVER (PARTITION BY car_number ORDER BY lap_number) AS prior," ::
-            "LAG(elapsed_ms) OVER (PARTITION BY car_number ORDER BY lap_number) AS handed_at," ::
-            "LAG(lap_number) OVER (PARTITION BY car_number ORDER BY lap_number) AS handed_lap" ::
-            "FROM ${Laps.table()} WHERE {{scope}})" ::
-            "SELECT %% FROM seated" ::
-            "WHERE prior IS NOT NULL AND prior <> driver_number" ::
-            "ORDER BY handed_at" :: Nil,
-            Map#{ "scope" => Laps.scope(entry, Nil) },
-            (c#carNumber, handed#at, handed#lap))
-            |> Sql.reading(match (carNumber, elapsed, lapNumber) ->
-                {
-                    carNumber = carNumber,
-                    elapsed = Util.Duration.fromMillis(elapsed),
-                    lapNumber = lapNumber
-                })
-            |> Sql.selectAll
-
     // ------------------------------------------------------------ overtakes
 
     /// Where a class's lead changed hands on the track: the car that took it and
@@ -179,7 +147,7 @@ pub mod Round.Timeline {
     ///
     /// The car that lost the lead has to have crossed that boundary on the track. One
     /// that crossed it as either half of a stop was not overtaken -- the stop is
-    /// `leadersInPit`'s event -- and nor was one that never crossed it, having
+    /// `pitStops`'s event -- and nor was one that never crossed it, having
     /// retired.
     def overtakes(entry: Entry): List[Timeline.Overtake] \ DbRead + RawSql =
         let x = crossings();
@@ -404,40 +372,20 @@ pub mod Round.Timeline {
     def bestName(): String =
         "best_ms"
 
-    // ---------------------------------------------------------------- in pit
+    // ------------------------------------------------------------ pit stops
 
-    /// Every time the car leading its class went into the pits, whether the lead
-    /// changed hands over the stop or not: the crossing at which it turned down the
-    /// pit lane, made by a car that led its class on that lap or the lap before it.
+    /// Every stop the field made, whichever place its car held: the crossing at which
+    /// a car turned down the pit lane.
     /// A stop is counted at its out-lap, for `Db.Laps.pitOutLap`'s reason, and timed
     /// at its in-lap.
-    def leadersInPit(entry: Entry): List[Timeline.InPit] \ DbRead + RawSql =
+    def pitStops(entry: Entry): List[Timeline.PitStop] \ DbRead + RawSql =
         let x = crossings();
         let l = seen("l", x);
-        let led = seen("led", x);
         let stop = seen("stop", x);
-        let between = seen("between_", x);
         Sql.statement(
-            "WITH ${crossed(x)}," ::
-                // Who led their class on each lap. A car only ever leads its own class,
-                // so a stop is matched to its car's leads by the car alone.
-            "${led#table} AS (SELECT ${l#carNumber}, ${l#lapNumber}" ::
-            "FROM ${l#table} WHERE ${l#place} = 1)" ::
+            "WITH ${crossed(x)}" ::
             "SELECT %% FROM ${l#table} AS ${stop#table}" ::
-                // A stop the car in the lead made: it led the lap before its out-lap, or
-                // the lap before that -- the leader that lost the lead at the crossing it
-                // turned down the lane from, coming back out one lap later. Not the lap
-                // before that when the lap between was an out-lap of its own: that is a
-                // second stop straight after one, and the lead two laps back was lost at
-                // the first.
-            "WHERE ${stop#stopped} AND EXISTS (SELECT 1 FROM ${led#table}" ::
-            "WHERE ${led#carNumber} = ${stop#carNumber}" ::
-            "AND (${led#lapNumber} = ${stop#lapNumber} - 1" ::
-            "OR (${led#lapNumber} = ${stop#lapNumber} - 2" ::
-            "AND NOT EXISTS (SELECT 1 FROM ${l#table} AS ${between#table}" ::
-            "WHERE ${between#carNumber} = ${stop#carNumber}" ::
-            "AND ${between#lapNumber} = ${stop#lapNumber} - 1" ::
-            "AND ${between#stopped}))))" ::
+            "WHERE ${stop#stopped}" ::
             "ORDER BY ${stop#elapsedMs}" :: Nil,
             Map#{ "scope" => Laps.scope(entry, Nil) },
             (stop#carNumber, cameInAt(stop), cameInOn(stop)))
