@@ -33,7 +33,7 @@ pub mod Round.TestReadersResolve {
         decodeOne(header() + "\n"
             + "${num};${driverNumberOf(driver)};${lapNumber};${lapTime};0;${crossing};20.000;0;20.000;0;20.000;0;100;${elapsed};11:00:00.000;0:20.000;0:20.000;0:20.000;200;${driver};${pit};HYPERCAR;H;Team;Maker;${flag};20.000;20.000;20.000;")
 
-    /// Two cars, three laps each, and one event of every kind the timeline counts: a leader that boxes, a fastest lap, a driver change, and a lead that changes hands on the track.
+    /// Two cars, three laps each, and one event of every kind the timeline counts: a car that boxes, a fastest lap, a driver change, and a lead that changes hands on the track.
     /// The car that loses the lead crosses that lap on track, which is what makes the overtake one rather than a car that simply stopped.
     def laps(): List[RawLap] =
         lap("7", "Driver A", 1, "60.000", "1:00.000", "GF", "", "") ::
@@ -77,7 +77,7 @@ pub mod Round.TestReadersResolve {
         Assert.assertTrue(seen#flags == 1 and List.length(events) == 9);
         Assert.assertTrue(
             countOf(Timeline.CarEvent.OvertakeForLead, events) >= 1
-                and countOf(Timeline.CarEvent.LeaderInPit, events) >= 1
+                and countOf(Timeline.CarEvent.PitStop, events) >= 1
                 and countOf(Timeline.CarEvent.FastestLap, events) >= 1
                 and countOf(Timeline.CarEvent.DriverChange, events) >= 1)
 

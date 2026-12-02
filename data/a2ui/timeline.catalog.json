@@ -81,6 +81,35 @@
         "tookOver": { "type": "string", "description": "As the timing feed spells it." }
       },
       "required": ["component", "handedOver", "tookOver"]
+    },
+    "PitWindowAvatar": {
+      "type": "object",
+      "description": "A pit window's avatar, drawn with how many stops the post shows -- which the race clock decides, since a stop the clock has not reached is not shown.",
+      "properties": {
+        "component": { "const": "PitWindowAvatar" }
+      },
+      "required": ["component"]
+    },
+    "PitWindow": {
+      "type": "object",
+      "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time.",
+      "properties": {
+        "component": { "const": "PitWindow" },
+        "stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "carNumber": { "type": "string" },
+              "enteredAt": { "type": "integer", "minimum": 0, "description": "The crossing into the pit lane, in race milliseconds." },
+              "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." }
+            },
+            "required": ["carNumber", "enteredAt"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["component", "stops"]
     }
   },
   "functions": {},
@@ -128,8 +157,10 @@
         { "$ref": "#/components/CarPost" },
         { "$ref": "#/components/Text" },
         { "$ref": "#/components/RaceControlAvatar" },
+        { "$ref": "#/components/PitWindowAvatar" },
         { "$ref": "#/components/FastestLap" },
-        { "$ref": "#/components/Handover" }
+        { "$ref": "#/components/Handover" },
+        { "$ref": "#/components/PitWindow" }
       ]
     },
     "anyFunction": {

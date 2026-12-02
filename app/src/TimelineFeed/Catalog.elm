@@ -1,6 +1,6 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, By(..), Node(..), Segments(..), Rating
+    , Feed, Post, By(..), Node(..), Stop, Segments(..), Rating
     , fromSurface
     )
 
@@ -12,7 +12,7 @@ Nothing holds this reading to it but the lines of a backend file `TimelineFeedTe
 A component whose properties are not what the catalog says is refused.
 
 @docs catalogId
-@docs Feed, Post, By, Node, Segments, Rating
+@docs Feed, Post, By, Node, Stop, Segments, Rating
 @docs fromSurface
 
 -}
@@ -78,8 +78,20 @@ type By
 type Node
     = Text String
     | RaceControlAvatar (Maybe Flag)
+    | PitWindowAvatar
     | Handover { handedOver : String, tookOver : String }
     | FastestLap { driver : String, time : Duration, segments : Segments }
+    | PitWindow (List Stop)
+
+
+{-| One car's turn down the lane, and when: the app shows the stops of a window its own
+clock has reached.
+-}
+type alias Stop =
+    { carNumber : CarNumber
+    , enteredAt : Duration
+    , laneTime : Maybe Duration
+    }
 
 
 type alias Rating =
@@ -154,6 +166,13 @@ node c =
             A2ui.optional flagDecoder c "flag"
                 |> Result.map RaceControlAvatar
 
+        "PitWindowAvatar" ->
+            Ok PitWindowAvatar
+
+        "PitWindow" ->
+            A2ui.required (Decode.list stopDecoder) c "stops"
+                |> Result.map PitWindow
+
         "Handover" ->
             Result.map2 (\handedOver tookOver -> Handover { handedOver = handedOver, tookOver = tookOver })
                 (string c "handedOver")
@@ -167,6 +186,14 @@ node c =
 
         other ->
             Err (c.id ++ " is a " ++ other ++ ", which the catalog has no component for")
+
+
+stopDecoder : Decoder Stop
+stopDecoder =
+    Decode.map3 Stop
+        (Decode.field "carNumber" Decode.string)
+        (Decode.field "enteredAt" Decode.int)
+        (optionalNullableField "laneTime" Decode.int)
 
 
 segments : Component -> Result String Segments

@@ -119,6 +119,12 @@ posts earlier model cars feed occurred bucket =
 post : Dict String Car -> Int -> Catalog.Post -> Feed.Post msg
 post carsByNumber bucket p =
     let
+        clock =
+            bucket * Feed.step
+
+        reached =
+            reachedStops clock p.body
+
         frame =
             case p.by of
                 Catalog.ByCar carNumber ->
@@ -132,9 +138,15 @@ post carsByNumber bucket p =
                     }
 
                 Catalog.ByFrame slots ->
-                    { avatar = node slots.avatar
-                    , headline = node slots.headline
-                    , author = node slots.author
+                    { avatar =
+                        case slots.avatar of
+                            Catalog.PitWindowAvatar ->
+                                pitAvatar (List.length reached)
+
+                            _ ->
+                                node carsByNumber clock slots.avatar
+                    , headline = node carsByNumber clock slots.headline
+                    , author = node carsByNumber clock slots.author
                     }
     in
     { key = p.key
@@ -142,19 +154,58 @@ post carsByNumber bucket p =
     , headline = frame.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , author = frame.author
-    , body = node p.body
+    , body = node carsByNumber clock p.body
     , stamp = p.stamp
     }
 
 
-node : Catalog.Node -> Html msg
-node n =
+{-| The stops of a window the race clock has reached: a post shows no stop the clock has
+not seen, so a window arrives one car at a time.
+-}
+reachedStops : Int -> Catalog.Node -> List Catalog.Stop
+reachedStops clock body =
+    case body of
+        Catalog.PitWindow stops ->
+            List.filter (\s -> s.enteredAt <= clock) stops
+
+        _ ->
+            []
+
+
+{-| The window's avatar: how many of its stops the clock has reached.
+-}
+pitAvatar : Int -> Html msg
+pitAvatar count =
+    CarNumberBadge.circle
+        { ground = "bg-blue-600 text-blue-50 text-[10px] font-bold tabular-nums"
+        , colour = Nothing
+        , label = String.fromInt count
+        , mark = Nothing
+        }
+
+
+node : Dict String Car -> Int -> Catalog.Node -> Html msg
+node carsByNumber clock n =
     case n of
         Catalog.Text string ->
             text string
 
         Catalog.RaceControlAvatar flag ->
             raceControl flag
+
+        Catalog.PitWindowAvatar ->
+            pitAvatar 0
+
+        Catalog.PitWindow stops ->
+            let
+                reached =
+                    List.filter (\s -> s.enteredAt <= clock) stops
+            in
+            div [ Attributes.class "grid gap-y-1" ]
+                [ div [ Attributes.class "flex flex-wrap gap-x-2 gap-y-1" ] (List.map (carStop carsByNumber) reached)
+                , div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
+                    [ text (widthOf reached) ]
+                ]
 
         Catalog.Handover { handedOver, tookOver } ->
             text
@@ -173,6 +224,40 @@ node n =
                     Catalog.BySectors sectors ->
                         SegmentStrip.sectorsRated sectors
                 ]
+
+
+{-| How wide the wave is: the first stop's crossing to the last the clock has reached.
+-}
+widthOf : List Catalog.Stop -> String
+widthOf reached =
+    case ( List.head reached, List.maximum (List.map .enteredAt reached) ) of
+        ( Just first, Just latest ) ->
+            String.fromInt (List.length reached)
+                ++ (if List.length reached == 1 then
+                        " car"
+
+                    else
+                        " cars · " ++ Duration.toStringToSeconds (latest - first.enteredAt)
+                   )
+
+        _ ->
+            ""
+
+
+{-| A car of the window: its class's bar, its number, and how long the lane took where the
+round timed it.
+-}
+carStop : Dict String Car -> Catalog.Stop -> Html msg
+carStop carsByNumber s =
+    span [ Attributes.class "inline-flex items-center gap-x-1 tabular-nums" ]
+        [ Dict.get s.carNumber carsByNumber
+            |> Maybe.map (.metadata >> ClassMark.view)
+            |> Maybe.withDefault (text "")
+        , text ("#" ++ s.carNumber)
+        , s.laneTime
+            |> Maybe.map (\t -> span [ Attributes.class "text-muted-foreground" ] [ text (Duration.toStringToSeconds t) ])
+            |> Maybe.withDefault (text "")
+        ]
 
 
 {-| A car the field has no row for wears race control's plain avatar and no class mark: the agent names cars, and the field is what says how one looks.

@@ -1,4 +1,4 @@
-/// The round's events said as an A2UI surface for the app's timeline column: one post per event, each arranged out of the components of the timeline catalog.
+/// The round's events said as an A2UI surface for the app's timeline column: one post per thing that happened -- the field's stops a window at a time -- each arranged out of the components of the timeline catalog.
 ///
 /// Which events are posted, what each is called and how each post is arranged are decided here; how a component looks is the app's.
 /// A car is named by its number and a driver by the name the feed spells, and the app looks up the one and formats the other.
@@ -32,9 +32,15 @@ pub mod Round.TimelineFeed {
     pub enum Node with Eq {
         case Text(String)
         case RaceControlAvatar(Option[Flag])
+        case PitWindowAvatar
         case Handover(String, String)
         case FastestLap(String, Duration, Segments)
+        case PitWindow(List[Stop])
     }
+
+    /// One car's turn down the pit lane: which car, the crossing that did it, and the
+    /// lane's time where the round timed the stop. The app shows the stops its own clock has reached.
+    pub type alias Stop = (String, Duration, Option[Duration])
 
     /// A lap's cells, each named and, where it was timed, rated.
     pub enum Segments with Eq {
@@ -55,10 +61,12 @@ pub mod Round.TimelineFeed {
         stamp    = String
     }
 
-    /// What a post reads off the round beside its event: which cars are on the grid, and who drove each of a car's laps.
+    /// What a post reads off the round beside its event: which cars are on the grid, who
+    /// drove each of a car's laps, and how long the lane took on each of a car's out-laps.
     pub type alias Field = {
         teams   = Map[String, String],
-        drivers = Map[(String, Int32), String]
+        drivers = Map[(String, Int32), String],
+        lanes   = Map[(String, Int32), Duration]
     }
 
     pub def field(metadata: Metadata, laps: List[Placed]): Field =
@@ -67,12 +75,127 @@ pub mod Round.TimelineFeed {
                 |> List.foldLeft((acc, entry) -> Map.insert(entry#car#carNumber, entry#car#team, acc), Map.empty()),
             drivers = laps
                 |> List.foldLeft((acc, placed) ->
-                    Map.insert((placed#lap#car#carNumber, placed#lap#lapNumber), placed#lap#driver#name, acc), Map.empty())
+                    Map.insert((placed#lap#car#carNumber, placed#lap#lapNumber), placed#lap#driver#name, acc), Map.empty()),
+            lanes = laps
+                |> List.foldLeft((acc, placed) ->
+                    match placed#lap#pitTime {
+                        case None     => acc
+                        case Some(t)  => Map.insert((placed#lap#car#carNumber, placed#lap#lapNumber), t, acc)
+                    }, Map.empty())
         }
 
-    /// One post per event, in the timeline's order.
+    /// How far behind the stop before it a stop may stand and still be the same window,
+    /// and how wide a window may get. The field stops in waves.
+    def gapMillis(): Int32 =
+        30 * 1000
+
+    def spanMillis(): Int32 =
+        90 * 1000
+
+    /// One post per thing that happened, in the timeline's order.
+    ///
+    /// The field's stops are the exception: they are posted a window at a time. A window's
+    /// post stands at its first stop's crossing and holds every stop of the wave; which of
+    /// them the app shows, its race clock decides.
     pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
-        timeline |> List.map(item -> post(f, item))
+        let items = List.zipWithIndex(timeline);
+        let windows = groupStops(List.filterMap(stopOf, items));
+        let posted =
+            List.map(windowPost(f), List.filter(several, windows)) :::
+            List.filterMap(eventPost(f, List.filterMap(one, windows)), items);
+        List.map(snd, List.sortBy(fst, posted))
+
+    /// Whether the wave is one post. A lone stop is that car's own post.
+    def several(window: List[StopEvent]): Bool =
+        List.length(window) > 1
+
+    /// The place in the timeline of the one stop a window of one holds.
+    def one(window: List[StopEvent]): Option[Int32] =
+        match window {
+            case (place, _, _, _) :: Nil => Some(place)
+            case _                        => None
+        }
+
+    /// A stop event, beside the place its event holds in the timeline.
+    def stopOf(item: (Int32, Detailed)): Option[StopEvent] =
+        let event = snd(item)#event;
+        match event#eventType {
+            case EventType.Of(carNumber, CarEvent.PitStop) => Some((fst(item), carNumber, event#elapsed, event#lap))
+            case _                                         => None
+        }
+
+    /// An event posted as its own car's, beside its place in the timeline. A stop the
+    /// window took is no post of its own, and `solo` names the stops no window took.
+    def eventPost(f: Field, solo: List[Int32], item: (Int32, Detailed)): Option[(Int32, Post)] =
+        match snd(item)#event#eventType {
+            case EventType.Of(_, CarEvent.PitStop) =>
+                if (List.exists(place -> place == fst(item), solo)) Some((fst(item), post(f, snd(item)))) else None
+            case _                                 => Some((fst(item), post(f, snd(item))))
+        }
+
+    /// The stops gathered into windows, oldest window first.
+    def groupStops(stops: List[StopEvent]): List[List[StopEvent]] =
+        // The windows so far: newest window first, and within it newest stop first.
+        List.foldLeft(add, Nil, stops) |> List.map(List.reverse) |> List.reverse
+
+    /// A stop's event as the windows are gathered: the place it holds in the timeline,
+    /// which car, its crossing into the lane, and the lap the event names.
+    type alias StopEvent = (Int32, String, Duration, Option[Int32])
+
+    def add(events: List[List[StopEvent]], stop: StopEvent): List[List[StopEvent]] =
+        match events {
+            case Nil        => (stop :: Nil) :: Nil
+            case open :: up =>
+                if (joins(stop, open)) (stop :: open) :: up else (stop :: Nil) :: open :: up
+        }
+
+    /// A stop joins the window open before it, not the window of the stop nearest it.
+    def joins(stop: StopEvent, open: List[StopEvent]): Bool =
+        match (List.head(open), List.last(open)) {
+            case (Some(before), Some(since)) =>
+                let at = elapsedOf(stop);
+                Util.Duration.millis(at) - Util.Duration.millis(elapsedOf(before)) <= gapMillis()
+                    and Util.Duration.millis(at) - Util.Duration.millis(elapsedOf(since)) <= spanMillis()
+            case _                           => false
+        }
+
+    def elapsedOf(stop: StopEvent): Duration =
+        let (_, _, elapsed, _) = stop;
+        elapsed
+
+    /// The post a window is: its first stop's instant, and the whole wave.
+    def windowPost(f: Field, window: List[StopEvent]): (Int32, Post) =
+        match window {
+            case Nil                => bug!("a window holds a stop: `groupStops` opens one only for a stop")
+            case first :: _         =>
+                let (place, _, elapsed, lap) = first;
+                let stops = window |> List.map(stop -> {
+                    let (_, car, at, eventLap) = stop;
+                    (car, at, laneTimeOf(f, car, eventLap))
+                });
+                (
+                    place,
+                    {
+                        elapsed = elapsed,
+                        by = By.Frame(Node.PitWindowAvatar, Node.Text("Pit window"), Node.Text("Pit lane")),
+                        body = Node.PitWindow(stops),
+                        stamp = stamp(elapsed, lap)
+                    }
+                )
+        }
+
+    /// The lane's time of the stop whose in-lap was `lap`: the out-lap is the one the
+    /// feed wrote `pit_time` on, and where the stop has no in-lap of its own the event
+    /// names the out-lap.
+    def laneTimeOf(f: Field, carNumber: String, lap: Option[Int32]): Option[Duration] =
+        match lap {
+            case None    => None
+            case Some(n) =>
+                match Map.get((carNumber, n + 1), f#lanes) {
+                    case Some(t) => Some(t)
+                    case None    => Map.get((carNumber, n), f#lanes)
+                }
+        }
 
     def post(f: Field, item: Detailed): Post =
         let event = item#event;
@@ -107,8 +230,16 @@ pub mod Round.TimelineFeed {
                 handover(f, carNumber, item#event#lap)
                     |> Option.getWithDefault(Node.Text(describe(item#event#eventType)))
             case (EventType.Of(_, CarEvent.FastestLap), Some(d)) => fastestLap(d)
+            case (EventType.Of(carNumber, CarEvent.PitStop), _) =>
+                Node.Text("${describe(item#event#eventType)}${laneSuffix(f, carNumber, item#event#lap)}")
             case (other, _) => Node.Text(describe(other))
         }
+
+    /// A stop the round wrote no lane time for says only what it is: a stop the car never came
+    /// out of has no out-lap to read the time off.
+    def laneSuffix(f: Field, carNumber: String, lap: Option[Int32]): String =
+        Option.map(t -> " · ${Util.Duration.format(t)}", laneTimeOf(f, carNumber, lap))
+            |> Option.getWithDefault("")
 
     /// The driver of the lap the change fell on, and of the car's next: the change is stamped on the last crossing the driver before made.
     /// Two laps one name drove are no handover, and the post says the generic line.
@@ -157,7 +288,7 @@ pub mod Round.TimelineFeed {
             case EventType.Flag(Flag.RedFlag)                 => "Red Flag"
             case EventType.Flag(Flag.GreenFlag)               => "Green Flag"
             case EventType.Of(_, CarEvent.OvertakeForLead)    => "Overtake for Lead"
-            case EventType.Of(_, CarEvent.LeaderInPit)        => "Leader In Pit"
+            case EventType.Of(_, CarEvent.PitStop)            => "Pit Stop"
             case EventType.Of(_, CarEvent.FastestLap)         => "Fastest Lap"
             case EventType.Of(_, CarEvent.DriverChange)       => "Driver Change"
             case EventType.Of(_, CarEvent.Retired)            => "Retired"
@@ -188,7 +319,8 @@ pub mod Round.TimelineFeed {
     // WRITING THE SURFACE OUT
 
     /// The surface as JSON Lines: the surface, its `Feed`, and one `updateComponents` per post, every property a literal.
-    /// A post's id is its place in the timeline, so a post keeps its id however far the app's clock has run.
+    /// A post's id is its place among the posts, so a post keeps its id however far the app's clock has run.
+    /// The events folded into a window post hold no id of their own.
     pub def messages(posts: List[Post]): List[Json] =
         let postIds = posts |> List.zipWithIndex |> List.map(match (i, _) -> "p${i}");
         A2ui.createSurface(surfaceId(), catalogId()) ::
@@ -222,6 +354,8 @@ pub mod Round.TimelineFeed {
     def nodeComponent(id: String, node: Node): Component =
         match node {
             case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil)
+            case Node.PitWindowAvatar       => component(id, "PitWindowAvatar", Nil)
+            case Node.PitWindow(stops)      => component(id, "PitWindow", ("stops", stopsJson(stops)) :: Nil)
             case Node.RaceControlAvatar(f)  =>
                 component(id, "RaceControlAvatar", match f {
                     case Some(flag) => ("flag", JString(Motorsport.Flag.toString(flag))) :: Nil
@@ -232,6 +366,19 @@ pub mod Round.TimelineFeed {
             case Node.FastestLap(driver, time, segments) =>
                 component(id, "FastestLap", ("driver", JString(driver)) :: ("time", ms(time)) :: segmentsJson(segments))
         }
+
+    /// The window's stops, each with the instant its car turned down the lane, which the
+    /// app reads its clock against. The lane's time is absent where the round wrote none:
+    /// a stop the car never came out of has no lane time.
+    def stopsJson(stops: List[Stop]): Json =
+        JArray(stops |> List.map(s -> {
+            let (car, at, lane) = s;
+            JObject(("carNumber", JString(car)) :: ("enteredAt", ms(at)) ::
+                (match lane {
+                    case None    => Nil
+                    case Some(t) => ("laneTime", ms(t)) :: Nil
+                }))
+        }) |> List.toVector)
 
     def segmentsJson(segments: Segments): List[(String, Json)] =
         match segments {

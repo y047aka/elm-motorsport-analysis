@@ -289,11 +289,12 @@ pub mod Round.TestTimelineCatalog {
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
 
-    /// One of every component the feed can write: race control with and without a flag, a car on the grid and one off it, a handover and a change one driver drove both sides of, and a fastest lap timed to the sector and to the mini-sector.
+    /// One of every component the feed can write: race control with and without a flag, a car on the grid and one off it, a handover and a change one driver drove both sides of, a fastest lap timed to the sector and to the mini-sector, and a pit window standing beside a stop no window took.
     def everyKindOfPost(): List[TimelineFeed.Post] =
         let f = {
             teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
-            drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Mike CONWAY", Map.empty()))
+            drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Mike CONWAY", Map.empty())),
+            lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000), Map.empty())
         };
         TimelineFeed.posts(f,
             at(0, EventType.RaceStart, None) ::
@@ -302,6 +303,9 @@ pub mod Round.TestTimelineCatalog {
             at(3000, EventType.Of("99", CarEvent.Retired), Some(1)) ::
             fastestLap(4000, "7", None) ::
             fastestLap(5000, "7", Some((MiniSectorId.SCL2, rated(8000, 8000, 8000)) :: (MiniSectorId.Z4, untimed()) :: Nil)) ::
+            at(6000, EventType.Of("7", CarEvent.PitStop), Some(3)) ::
+            at(14000, EventType.Of("8", CarEvent.PitStop), Some(3)) ::
+            at(60000, EventType.Of("7", CarEvent.PitStop), Some(20)) ::
             Nil)
 
     @Test

@@ -11,13 +11,12 @@ pub mod Motorsport.Timeline {
     use Util.Duration.Duration
 
     /// What one car did. The lead is the car's class's. `OvertakeForLead` is about
-    /// the car that came in front of its class; `LeaderInPit` is about the car that
-    /// led it, and says nothing about who took the lead in its place. `DriverChange`
-    /// says the car's driver changed and not to whom: that is the car's own laps' to
-    /// say.
+    /// the car that came in front of its class. `PitStop` is one car turning down the
+    /// pit lane, whichever place it held. `DriverChange` says the car's driver changed
+    /// and not to whom: that is the car's own laps' to say.
     pub enum CarEvent with Eq {
         case OvertakeForLead
-        case LeaderInPit
+        case PitStop
         case FastestLap
         case DriverChange
         case Retired
@@ -46,9 +45,9 @@ pub mod Motorsport.Timeline {
         lapNumber = Int32
     }
 
-    /// The leader's crossing into the pit lane, and whose it was -- the in-lap, which
+    /// A car's crossing into the pit lane, and whose it was -- the in-lap, which
     /// is one of the car's own laps.
-    pub type alias InPit = {
+    pub type alias PitStop = {
         carNumber = String,
         elapsed   = Duration,
         lapNumber = Int32
@@ -79,7 +78,7 @@ pub mod Motorsport.Timeline {
         cars          = List[(String, Duration, Int32)],
         flags         = List[FlagShown],
         overtakes     = List[Overtake],
-        inPits        = List[InPit],
+        pitStops      = List[PitStop],
         fastestLaps   = List[FastestLap],
         driverChanges = List[DriverChange]
     }
@@ -95,7 +94,7 @@ pub mod Motorsport.Timeline {
             (raceStart() :: Nil) ::
             flagsShown(readings#flags) ::
             overtakesForLead(readings#overtakes) ::
-            leadersInPit(readings#inPits) ::
+            pitStops(readings#pitStops) ::
             fastestLaps(readings#fastestLaps) ::
             driverChanges(readings#driverChanges) ::
             terminals(readings#timeLimit, readings#cars) ::
@@ -116,12 +115,12 @@ pub mod Motorsport.Timeline {
                 lap = Some(overtake#lapNumber)
             })
 
-    def leadersInPit(inPits: List[InPit]): List[Event] =
-        inPits |> List.map(inPit ->
+    def pitStops(stops: List[PitStop]): List[Event] =
+        stops |> List.map(stop ->
             {
-                elapsed = inPit#elapsed,
-                eventType = EventType.Of(inPit#carNumber, CarEvent.LeaderInPit),
-                lap = Some(inPit#lapNumber)
+                elapsed = stop#elapsed,
+                eventType = EventType.Of(stop#carNumber, CarEvent.PitStop),
+                lap = Some(stop#lapNumber)
             })
 
     def flagsShown(flags: List[FlagShown]): List[Event] =
@@ -176,7 +175,7 @@ pub mod Motorsport.Timeline {
     pub def names(): List[String] =
         ("raceStart" :: List.map(Motorsport.Flag.toString, Motorsport.Flag.all())) ++ (
             "overtakeForLead" ::
-            "leaderInPit" ::
+            "pitStop" ::
             "fastestLap" ::
             "driverChange" ::
             "retired" ::
@@ -199,7 +198,7 @@ pub mod Motorsport.Timeline {
     def carParts(carEvent: CarEvent): Kind =
         match carEvent {
             case CarEvent.OvertakeForLead => named("overtakeForLead")
-            case CarEvent.LeaderInPit     => named("leaderInPit")
+            case CarEvent.PitStop         => named("pitStop")
             case CarEvent.FastestLap      => named("fastestLap")
             case CarEvent.DriverChange    => named("driverChange")
             case CarEvent.Retired         => named("retired")
@@ -221,7 +220,7 @@ pub mod Motorsport.Timeline {
     def carEventOf(event: String): Option[CarEvent] =
         match event {
             case "overtakeForLead" => Some(CarEvent.OvertakeForLead)
-            case "leaderInPit"     => Some(CarEvent.LeaderInPit)
+            case "pitStop"         => Some(CarEvent.PitStop)
             case "fastestLap"      => Some(CarEvent.FastestLap)
             case "driverChange"    => Some(CarEvent.DriverChange)
             case "retired"         => Some(CarEvent.Retired)
