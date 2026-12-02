@@ -1,11 +1,11 @@
 module Motorsport.Analysis.Duel exposing
-    ( Duel
+    ( Duel, between
     , Trend(..), trend, trendLaps
     )
 
 {-| Two class-mates fighting, one behind the other, and which way the gap between them has been going.
 
-@docs Duel
+@docs Duel, between
 @docs Trend, trend, trendLaps
 
 -}
@@ -16,7 +16,7 @@ import Motorsport.Instant as Instant
 import Motorsport.Lap as Lap
 import Motorsport.LapRange as LapRange exposing (LapRange)
 import Motorsport.Race.LapHistory as LapHistory exposing (LapHistory)
-import Motorsport.Race.Snapshot exposing (CarAt)
+import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 
 
 {-| Two class-mates running one behind the other, and the time between them on the road.
@@ -26,6 +26,23 @@ type alias Duel =
     , behind : CarAt
     , gap : Duration
     }
+
+
+{-| The two cars as a duel, whichever order they are handed in: the one running further up is `ahead`.
+`Nothing` where they have no time between them on the road, as [`Snapshot.gapBetween`](Motorsport-Race-Snapshot#gapBetween) reads it.
+-}
+between : CarAt -> CarAt -> Snapshot -> Maybe Duel
+between one other snapshot =
+    let
+        ( ahead, behind ) =
+            if one.standing.position <= other.standing.position then
+                ( one, other )
+
+            else
+                ( other, one )
+    in
+    Snapshot.gapBetween ahead behind snapshot
+        |> Maybe.map (\gap -> { ahead = ahead, behind = behind, gap = gap })
 
 
 

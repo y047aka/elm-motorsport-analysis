@@ -13,7 +13,7 @@ The gap and the lap times are counted back from the last lap the first car finis
 import Html exposing (Html, div, span, text)
 import Html.Attributes exposing (attribute, class)
 import List.Extra
-import Motorsport.Analysis.Duel exposing (Duel)
+import Motorsport.Analysis.Duel as Duel exposing (Duel)
 import Motorsport.Analysis.Energy as Energy
 import Motorsport.Analysis.Stint as AnalysisStint
 import Motorsport.Chart.Common as ChartCommon
@@ -107,13 +107,9 @@ now config snapshot cars =
         running =
             List.sortBy (.standing >> .position) cars
 
-        duelOf ahead behind =
-            Snapshot.gapBetween ahead behind snapshot
-                |> Maybe.map (\gap -> { ahead = ahead, behind = behind, gap = gap })
-
         chasing : List (Maybe Duel)
         chasing =
-            Nothing :: List.map2 duelOf running (List.drop 1 running)
+            Nothing :: List.map2 (\ahead behind -> Duel.between ahead behind snapshot) running (List.drop 1 running)
 
         picks =
             { onSelect = config.onSelect
