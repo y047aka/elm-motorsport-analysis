@@ -124,31 +124,23 @@ post compare carsByNumber bucket p =
             bucket * Feed.step
 
         body =
-            case ( p.by, p.body ) of
-                ( Catalog.ByCar chasing, Just ((Catalog.Chasing ahead _) as chase) ) ->
+            case ( p.car, p.body ) of
+                ( Just chasing, Just ((Catalog.Chasing ahead _) as chase) ) ->
                     [ battle compare carsByNumber clock chasing ahead chase ]
 
                 _ ->
                     Maybe.map (node carsByNumber clock >> List.singleton) p.body
                         |> Maybe.withDefault []
+
+        about =
+            Maybe.map (\carNumber -> subject carNumber (Dict.get carNumber carsByNumber)) p.car
+                |> Maybe.map List.singleton
+                |> Maybe.withDefault []
     in
     { key = p.key
     , headline = node carsByNumber clock p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
-    , author =
-        case p.by of
-            Catalog.ByCar _ ->
-                Nothing
-
-            Catalog.ByFrame { author } ->
-                Just (node carsByNumber clock author)
-    , body =
-        case p.by of
-            Catalog.ByCar carNumber ->
-                div [ Attributes.class "grid gap-y-1" ] (subject carNumber (Dict.get carNumber carsByNumber) :: body)
-
-            Catalog.ByFrame _ ->
-                div [] body
+    , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
     , stamp = p.stamp
     }
 
@@ -165,7 +157,7 @@ subject carNumber car =
         ]
 
 
-{-| A post's body, or its headline, or a `Post`'s author.
+{-| A post's body, or its headline.
 Cars are looked up in the field, so a body naming a second car is drawn with its class.
 -}
 node : Dict String Car -> Int -> Catalog.Node -> Html msg

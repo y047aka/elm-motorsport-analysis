@@ -13,7 +13,7 @@ import Test exposing (Test, describe, test)
 import TestHelpers.ServedFeed.Cota6h
 import TestHelpers.ServedFeed.LeMans24h
 import TimelineFeed
-import TimelineFeed.Catalog as Catalog exposing (By(..), Node(..), Segments(..))
+import TimelineFeed.Catalog as Catalog exposing (Node(..), Segments(..))
 
 
 suite : Test
@@ -35,7 +35,7 @@ cotaLines : String
 cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p3", "p40"] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline", "author": "p1.author", "body": "p1.body" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.author", "component": "Text", "text": "Race Control" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 226693, "stamp": "3:46 · Lap 1", "headline": "p2.headline", "carNumber": "77", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Chasing", "ahead": "88", "msPerLap": 1041 }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "headline": "p3.headline", "carNumber": "83", "body": "p3.body" }, { "id": "p3.headline", "component": "Text", "text": "Class Fastest Lap" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "headline": "p40.headline", "carNumber": "87", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitStop", "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] } }"""
@@ -49,13 +49,13 @@ backend =
         \_ ->
             Jsonl.decode A2ui.Decode.decoder cotaLines
                 |> Result.andThen TimelineFeed.fromMessages
-                |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), ( p.headline, p.by ), p.body )))
+                |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), ( p.headline, p.car ), p.body )))
                 |> Expect.equal
                     (Ok
-                        [ ( ( "p1", 199104, "3:19" ), ( Text "Field", ByFrame { author = Text "Race Control" } ), Just (Text "Safety Car") )
-                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ( Text "Battle", ByCar "77" ), Just (Chasing "88" 1041) )
+                        [ ( ( "p1", 199104, "3:19" ), ( Text "Safety Car", Nothing ), Nothing )
+                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ( Text "Battle", Just "77" ), Just (Chasing "88" 1041) )
                         , ( ( "p3", 387414, "6:27 · Lap 2" )
-                          , ( Text "Class Fastest Lap", ByCar "83" )
+                          , ( Text "Class Fastest Lap", Just "83" )
                           , Just
                                 (FastestLap
                                     { driver = "Philip HANSON"
@@ -70,7 +70,7 @@ backend =
                                 )
                           )
                         , ( ( "p40", 796461, "13:16 · Lap 4" )
-                          , ( Text "Pit Stop", ByCar "87" )
+                          , ( Text "Pit Stop", Just "87" )
                           , Just (PitStop { laneTime = Just 67461, seat = Just { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } })
                           )
                         ]
@@ -92,7 +92,7 @@ nothing, so the read alone would notice nothing.
 type alias Shapes =
     { posts : Int
     , carPosts : Int
-    , textBodies : Int
+    , headlinesAlone : Int
     , stops : Int
     , stopsLaneTime : Int
     , stopsDriver : Int
@@ -169,26 +169,8 @@ shapes f =
                     0
     in
     { posts = each (\_ -> 1)
-    , carPosts =
-        each
-            (\p ->
-                case p.by of
-                    ByCar _ ->
-                        1
-
-                    _ ->
-                        0
-            )
-    , textBodies =
-        each
-            (\p ->
-                case p.body of
-                    Just (Text _) ->
-                        1
-
-                    _ ->
-                        0
-            )
+    , carPosts = each (\p -> oneOr p.car)
+    , headlinesAlone = each (\p -> 1 - oneOr p.body)
     , stops =
         each
             (\p ->
@@ -260,7 +242,7 @@ leMans : Shapes
 leMans =
     { posts = 977
     , carPosts = 525
-    , textBodies = 25
+    , headlinesAlone = 48
     , stops = 404
     , stopsLaneTime = 404
     , stopsDriver = 404
@@ -282,7 +264,7 @@ cota : Shapes
 cota =
     { posts = 227
     , carPosts = 180
-    , textBodies = 17
+    , headlinesAlone = 28
     , stops = 40
     , stopsLaneTime = 40
     , stopsDriver = 40
@@ -338,12 +320,10 @@ handBuilt given posts extra =
                 "Post"
                 [ ( "elapsed", Encode.int elapsed )
                 , ( "headline", Encode.string (id ++ ".headline") )
-                , ( "author", Encode.string (id ++ ".author") )
                 , ( "body", Encode.string (id ++ ".body") )
                 , ( "stamp", Encode.string "" )
                 ]
-            , component (id ++ ".headline") "Text" [ ( "text", Encode.string "Field" ) ]
-            , component (id ++ ".author") "Text" [ ( "text", Encode.string "Race Control" ) ]
+            , component (id ++ ".headline") "Text" [ ( "text", Encode.string "Safety Car" ) ]
             , component (id ++ ".body")
                 "Text"
                 [ ( "text"

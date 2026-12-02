@@ -289,10 +289,9 @@ pub mod Round.TestTimelineCatalog {
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
 
-    /// One of every component the feed can write: race control with and without a flag, a car on the grid and one off it, a fastest lap timed to the sector and to the mini-sector, a battle naming the car ahead, a pit window whose stop changed driver standing beside a lone stop that changed driver too and one that kept its driver, and a stop the field made alone.
+    /// One of every component the feed can write: the start and a flag, each its name alone, a car on the grid and one off it, a fastest lap timed to the sector and to the mini-sector, a battle naming the car ahead, a pit window whose stop changed driver standing beside a lone stop that changed driver too and one that kept its driver, and a stop the field made alone.
     def everyKindOfPost(): List[TimelineFeed.Post] =
         let f = {
-            teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI",
                 Map.insert(("7", 2), "Mike CONWAY",
                     Map.insert(("7", 3), "Kamui KOBAYASHI",

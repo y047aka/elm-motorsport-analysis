@@ -1,6 +1,6 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, By(..), Node(..), Stop, Seat, Finisher, Segments(..), Rating
+    , Feed, Post, Node(..), Stop, Seat, Finisher, Segments(..), Rating
     , fromSurface
     )
 
@@ -12,7 +12,7 @@ The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their p
 A component whose properties are not what the catalog says is refused.
 
 @docs catalogId
-@docs Feed, Post, By, Node, Stop, Seat, Finisher, Segments, Rating
+@docs Feed, Post, Node, Stop, Seat, Finisher, Segments, Rating
 @docs fromSurface
 
 -}
@@ -56,24 +56,17 @@ type alias Feed =
     }
 
 
-{-| `key` is the post's component id. `body` is absent only from a `CarPost` whose
-headline says all there is.
+{-| `key` is the post's component id. `car` is the car a `CarPost` is about, and
+`body` is absent where the headline says all there is.
 -}
 type alias Post =
     { key : String
     , elapsed : Duration
     , headline : Node
-    , by : By
+    , car : Maybe CarNumber
     , body : Maybe Node
     , stamp : String
     }
-
-
-{-| A `CarPost`'s car, or a `Post`'s author.
--}
-type By
-    = ByCar CarNumber
-    | ByFrame { author : Node }
 
 
 type Node
@@ -154,36 +147,29 @@ feed s c =
 post : Surface -> Component -> Result String Post
 post s c =
     let
-        slot name =
-            string c name |> Result.andThen (A2ui.component s) |> Result.andThen node
+        child id =
+            A2ui.component s id |> Result.andThen node
 
-        optionalSlot name =
-            A2ui.optional Decode.string c name
-                |> Result.andThen
-                    (Maybe.map (A2ui.component s >> Result.andThen node >> Result.map Just)
-                        >> Maybe.withDefault (Ok Nothing)
-                    )
-
-        byAndBody =
+        car =
             case c.component of
                 "CarPost" ->
-                    Result.map2 Tuple.pair
-                        (Result.map ByCar (string c "carNumber"))
-                        (optionalSlot "body")
+                    Result.map Just (string c "carNumber")
 
                 "Post" ->
-                    Result.map2 Tuple.pair
-                        (Result.map (\author -> ByFrame { author = author }) (slot "author"))
-                        (Result.map Just (slot "body"))
+                    Ok Nothing
 
                 other ->
                     Err (c.id ++ " is a " ++ other ++ ", not a Post or a CarPost")
     in
-    Result.map4 (\elapsed headline ( by, body ) stamp -> Post c.id elapsed headline by body stamp)
-        (int_ c "elapsed")
-        (slot "headline")
-        byAndBody
-        (string c "stamp")
+    Ok (Post c.id)
+        |> andMap (int_ c "elapsed")
+        |> andMap (string c "headline" |> Result.andThen child)
+        |> andMap car
+        |> andMap
+            (A2ui.optional Decode.string c "body"
+                |> Result.andThen (Maybe.map (child >> Result.map Just) >> Maybe.withDefault (Ok Nothing))
+            )
+        |> andMap (string c "stamp")
 
 
 node : Component -> Result String Node

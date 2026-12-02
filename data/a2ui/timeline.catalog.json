@@ -4,7 +4,7 @@
   "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
   "protocolVersion": "1.0",
   "title": "Race timeline",
-  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, a car's under a headline that says what happened with the car drawn from its number at the head of its body, anyone else's a frame of three slots filled by the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
+  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each under a headline that names it, with a body of the components below that holds what the name leaves unsaid; a post about one car names it, and the car is drawn from its number at the head of the body. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
   "components": {
     "Feed": {
       "type": "object",
@@ -19,20 +19,19 @@
     },
     "Post": {
       "type": "object",
-      "description": "One thing that happened: when, and the three slots it is drawn in. Its id is unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it.",
+      "description": "One thing that happened that is no single car's: when, the headline that names it, and the body that holds what the name leaves unsaid. The body is absent where the headline says all there is. Its id is unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it.",
       "properties": {
         "component": { "const": "Post" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
         "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
-        "headline": { "$ref": "common_types.json#/$defs/Child" },
-        "author": { "$ref": "common_types.json#/$defs/Child", "description": "Who posted it." },
-        "body": { "$ref": "common_types.json#/$defs/Child" }
+        "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened." },
+        "body": { "$ref": "common_types.json#/$defs/Child", "description": "What the headline leaves unsaid." }
       },
-      "required": ["component", "elapsed", "stamp", "headline", "author", "body"]
+      "required": ["component", "elapsed", "stamp", "headline"]
     },
     "CarPost": {
       "type": "object",
-      "description": "A Post by a car on the grid: its headline says what happened, and the car -- its number beside its class's mark, and its team -- is read off the field by the car's number and drawn at the head of the body, so it is not sent. The body is absent where the headline says all there is. Its id is unchanged however far the race clock runs.",
+      "description": "A Post about one car: the car -- its number, and where the field has a row for it, its class's mark and its team -- is read off the field by the car's number and drawn at the head of the body, so it is not sent. Its id is unchanged however far the race clock runs.",
       "properties": {
         "component": { "const": "CarPost" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },

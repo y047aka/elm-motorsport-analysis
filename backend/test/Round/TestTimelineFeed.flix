@@ -6,17 +6,16 @@ pub mod Round.TestTimelineFeed {
     use Motorsport.Wec.RawLap
     use Round.Drivers
     use Round.TimelineFeed
-    use Round.TimelineFeed.{By, Node}
+    use Round.TimelineFeed.Node
     use Round.Index
     use Round.Laps
     use Round.Render
-    use Round.Summary
     use Round.TestSupport
     use Round.TestRows
     use Round.Timeline
     use Util.Duration.Duration
 
-    def noField(): TimelineFeed.Field = { teams = Map.empty(), drivers = Map.empty(), lanes = Map.empty() }
+    def noField(): TimelineFeed.Field = { drivers = Map.empty(), lanes = Map.empty() }
 
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Timeline.Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
@@ -43,22 +42,22 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(lineHolding("{ \"id\": \"p0\", \"component\": \"Post\"", lines));
         Assert.assertTrue(lineHolding("{ \"id\": \"p1\", \"component\": \"Post\"", lines))
 
-    /// Race control posts the field's own events, and the flag it shows is the post's body.
+    /// The field's own events are headed by their names, and the name is all there is: no car,
+    /// no body.
     @Test
-    def raceControlPostsTheFieldsOwnEvents(): Unit \ Assert =
+    def theFieldsOwnEventsAreTheirNamesAlone(): Unit \ Assert =
         let posts = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil);
-        Assert.assertTrue(List.map(p -> p#by, posts) ==
-            By.Frame(Node.Text("Field"), Node.Text("Race Control")) ::
-            By.Frame(Node.Text("Field"), Node.Text("Race Control")) :: Nil);
-        Assert.assertTrue(List.map(p -> p#body, posts) == Some(Node.Text("Race Start")) :: Some(Node.Text("Safety Car")) :: Nil)
+        Assert.assertTrue(List.map(p -> (p#headline, p#car, p#body), posts) ==
+            ("Race Start", None, None) :: ("Safety Car", None, None) :: Nil)
 
-    /// A car the grid has no row for is posted by race control, as the app would have drawn it with nothing to look it up by.
+    /// A car the grid has no row for is still the car its post is about: the app draws its number alone.
     @Test
-    def aCarOffTheGridIsPostedByRaceControl(): Unit \ Assert =
+    def aCarOffTheGridIsStillTheCarsPost(): Unit \ Assert =
         match TimelineFeed.posts(noField(), at(0, EventType.Of("99", CarEvent.Retired), Some(3)) :: Nil) {
             case p :: Nil =>
-                Assert.assertTrue(p#by == By.Frame(Node.Text("Field"), Node.Text("Race Control")));
-                Assert.assertTrue(p#body == Some(Node.Text("Retired")))
+                Assert.assertTrue(p#car == Some("99"));
+                Assert.assertTrue(p#headline == "Retired");
+                Assert.assertTrue(p#body == None)
             case _ => Assert.assertTrue(false)
         }
 
@@ -67,7 +66,6 @@ pub mod Round.TestTimelineFeed {
     @Test
     def aStopThatKeptItsDriverNamesTheDriverItKept(): Unit \ Assert =
         let f = {
-            teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty())),
             lanes   = Map.empty()
         };
@@ -101,14 +99,13 @@ pub mod Round.TestTimelineFeed {
     /// own post.
     @Test
     def aStopBeyondTheGapIsTheCarsOwnPost(): Unit \ Assert =
-        let f = { teams = Map.insert("8", "Porsche Penske Motorsport", Map.empty()), drivers = Map.empty(), lanes = Map.empty() };
+        let f = { drivers = Map.empty(), lanes = Map.empty() };
         let posts = TimelineFeed.posts(f,
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(List.map(p -> p#stamp, posts) == "10:00 · Lap 12" :: "11:20 · Lap 12" :: Nil);
         Assert.assertTrue(stopsOf(posts) == 2 :: 0 :: Nil);
-        Assert.assertTrue(List.map(p -> p#by, posts) ==
-            By.Frame(Node.Text("Pit window"), Node.Text("Pit lane")) ::
-            By.Car("8", Node.Text("Pit Stop")) :: Nil)
+        Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
+            ("Pit Window", None) :: ("Pit Stop", Some("8")) :: Nil)
 
     /// A window closes ninety seconds after it opened, however steadily the stops keep
     /// arriving: past that the reader is watching the next wave.
@@ -124,7 +121,6 @@ pub mod Round.TestTimelineFeed {
     @Test
     def aLoneStopCarriesTheLanesTime(): Unit \ Assert =
         let f = {
-            teams   = Map.empty(),
             drivers = Map.empty(),
             lanes   = Map.insert(("8", 13), Util.Duration.fromMillis(41121), Map.empty())
         };
@@ -136,7 +132,6 @@ pub mod Round.TestTimelineFeed {
     @Test
     def aStopWhoseEventNamesTheOutLapIsReadALapBack(): Unit \ Assert =
         let f = {
-            teams   = Map.empty(),
             drivers = Map.insert(("12", 1), "Will STEVENS",
                 Map.insert(("12", 2), "Robin FRIJNS", Map.empty())),
             lanes   = Map.insert(("12", 2), Util.Duration.fromMillis(63000), Map.empty())
@@ -151,7 +146,6 @@ pub mod Round.TestTimelineFeed {
     @Test
     def aWindowNamesTheDriversEveryStopRanBetween(): Unit \ Assert =
         let f = {
-            teams   = Map.empty(),
             drivers = Map.insert(("5", 12), "Tom VAN ROMPUY",
                 Map.insert(("5", 13), "Rui ANDRADE",
                     Map.insert(("6", 12), "Norman NATO", Map.insert(("6", 13), "Norman NATO", Map.empty())))),
@@ -180,9 +174,8 @@ pub mod Round.TestTimelineFeed {
             finishAt(21600500, "7", 380) :: at(21601000, EventType.Of("8", CarEvent.FastestLap), Some(379)) ::
             finishAt(21605000, "8", 380) :: finishAt(21900000, "99", 300) :: Nil);
         Assert.assertTrue(List.map(p -> p#stamp, posts) == "6:00:00 · Lap 380" :: "6:00:01 · Lap 379" :: Nil);
-        Assert.assertTrue(List.map(p -> p#by, posts) ==
-            By.Frame(Node.Text("Chequered flag"), Node.Text("Race Control")) ::
-            By.Frame(Node.Text("Field"), Node.Text("Race Control")) :: Nil);
+        Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
+            ("Chequered Flag", None) :: ("Class Fastest Lap", Some("8")) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) |> List.head == Some(Some(Node.Finish(
             ("7", Util.Duration.fromMillis(21600500)) ::
             ("8", Util.Duration.fromMillis(21605000)) ::
@@ -192,10 +185,10 @@ pub mod Round.TestTimelineFeed {
     /// under it says the rest, so it has no body.
     @Test
     def aLoneFinishIsTheCarsOwnPost(): Unit \ Assert =
-        let f = { teams = Map.insert("7", "Toyota Gazoo Racing", Map.empty()), drivers = Map.empty(), lanes = Map.empty() };
+        let f = { drivers = Map.empty(), lanes = Map.empty() };
         match TimelineFeed.posts(f, finishAt(21600500, "7", 380) :: Nil) {
             case p :: Nil =>
-                Assert.assertTrue(p#by == By.Car("7", Node.Text("Finished")));
+                Assert.assertTrue((p#headline, p#car) == ("Finished", Some("7")));
                 Assert.assertTrue(p#body == None)
             case _ => Assert.assertTrue(false)
         }
@@ -232,7 +225,7 @@ pub mod Round.TestTimelineFeed {
     def eventsOf(laps: List[RawLap]): List[String] \ IO =
         TestSupport.onRound(leMans(), laps, () ->
             let seats = Drivers.read(leMans());
-            let field = TimelineFeed.field(Summary.read(leMans(), seats), Laps.read(leMans(), seats));
+            let field = TimelineFeed.field(Laps.read(leMans(), seats));
             Render.renderTimelineJsonl(TimelineFeed.posts(field, Timeline.detailed(leMans(), seats, Index.read(leMans(), seats)))))
             |> String.splitOn({substr = "\n"})
             |> List.filter(l -> l != "")

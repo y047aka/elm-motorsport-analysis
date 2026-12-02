@@ -9,7 +9,6 @@ pub mod Round.TimelineFeed {
     use oj::OrderedJson.Json
     use oj::OrderedJson.Json.{JObject, JArray, JNumber, JString}
     use Motorsport.Flag.Flag
-    use Motorsport.Metadata.Metadata
     use Motorsport.Timeline.{CarEvent, EventType}
     use Round.Laps.Placed
     use Round.Timeline.{Detail, Detailed, Rated}
@@ -57,33 +56,26 @@ pub mod Round.TimelineFeed {
         case MiniSectors(List[(String, Option[(Duration, Rating)])])
     }
 
-    /// Who posted: a car on the grid, under a headline that says what happened -- the app draws the car itself from its number alone, at the head of the body -- or anyone else, drawn from the headline and the author given.
-    pub enum By with Eq {
-        case Car(String, Node)
-        case Frame(Node, Node)
-    }
-
-    /// A body is absent only from a car's post whose headline says all there is: the car
-    /// drawn under it is the rest.
+    /// A post is headed by the name of what happened. A post about one car names it, and the
+    /// app draws the car from its number alone at the head of the body. The body holds what
+    /// the headline leaves unsaid, and is absent where it says all there is.
     pub type alias Post = {
         elapsed  = Duration,
-        by       = By,
+        headline = String,
+        car      = Option[String],
         body     = Option[Node],
         stamp    = String
     }
 
-    /// What a post reads off the round beside its event: which cars are on the grid, who
-    /// drove each of a car's laps, and how long the lane took on each of a car's out-laps.
+    /// What a post reads off the round beside its event: who drove each of a car's laps,
+    /// and how long the lane took on each of a car's out-laps.
     pub type alias Field = {
-        teams   = Map[String, String],
         drivers = Map[(String, Int32), String],
         lanes   = Map[(String, Int32), Duration]
     }
 
-    pub def field(metadata: Metadata, laps: List[Placed]): Field =
+    pub def field(laps: List[Placed]): Field =
         {
-            teams = metadata#startingGrid#entries
-                |> List.foldLeft((acc, entry) -> Map.insert(entry#car#carNumber, entry#car#team, acc), Map.empty()),
             drivers = laps
                 |> List.foldLeft((acc, placed) ->
                     Map.insert((placed#lap#car#carNumber, placed#lap#lapNumber), placed#lap#driver#name, acc), Map.empty()),
@@ -144,7 +136,8 @@ pub mod Round.TimelineFeed {
                     place,
                     {
                         elapsed = first#event#elapsed,
-                        by = By.Frame(Node.Text("Chequered flag"), Node.Text("Race Control")),
+                        headline = "Chequered Flag",
+                        car = None,
                         body = Some(Node.Finish(finishers)),
                         stamp = stamp(first#event#elapsed, first#event#lap)
                     }
@@ -225,7 +218,8 @@ pub mod Round.TimelineFeed {
                     place,
                     {
                         elapsed = elapsed,
-                        by = By.Frame(Node.Text("Pit window"), Node.Text("Pit lane")),
+                        headline = "Pit Window",
+                        car = None,
                         body = Some(Node.PitWindow(stops)),
                         stamp = stamp(elapsed, lap)
                     }
@@ -255,32 +249,22 @@ pub mod Round.TimelineFeed {
             case (None, None)     => lap + 1
         }
 
-    /// A car on the grid posts under the name of what happened, and its body holds only what
-    /// that name leaves unsaid. Race control's post says what happened in its body.
     def post(f: Field, item: Detailed): Post =
         let event = item#event;
-        let onTheGrid = carOf(event#eventType) |> Option.flatMap(n -> Map.get(n, f#teams)) |> Option.nonEmpty;
-        let said = Node.Text(describe(event#eventType));
-        let (by, body) = match (event#eventType, onTheGrid) {
-            case (EventType.Of(carNumber, _), true) => (By.Car(carNumber, said), detail(f, item))
-            case _                                  => (raceControl(), Some(Option.getWithDefault(said, detail(f, item))))
-        };
         {
             elapsed  = event#elapsed,
-            by       = by,
-            body     = body,
+            headline = describe(event#eventType),
+            car      = carOf(event#eventType),
+            body     = detail(f, item),
             stamp    = stamp(event#elapsed, event#lap)
         }
 
-    /// Which car the event names. The field's own events -- a flag, the start -- name none, and are posted by race control, as is an event of a car the grid has no row for.
+    /// Which car the event names. The field's own events -- a flag, the start -- name none.
     def carOf(eventType: EventType): Option[String] =
         match eventType {
             case EventType.Of(carNumber, _) => Some(carNumber)
             case _                          => None
         }
-
-    def raceControl(): By =
-        By.Frame(Node.Text("Field"), Node.Text("Race Control"))
 
     /// What the event holds beyond its name. An event that is its name alone holds nothing.
     def detail(f: Field, item: Detailed): Option[Node] =
@@ -383,19 +367,14 @@ pub mod Round.TimelineFeed {
         let moment = ("elapsed", ms(p#elapsed)) :: ("stamp", JString(p#stamp)) :: Nil;
         let body = p#body |> Option.map(_ -> ("body", JString("${id}.body"))) |> Option.toList;
         let bodyComponent = p#body |> Option.map(nodeComponent("${id}.body")) |> Option.toList;
-        match p#by {
-            case By.Car(carNumber, headline) =>
-                component(id, "CarPost", moment ::: (
-                    ("headline", JString("${id}.headline")) ::
-                    ("carNumber", JString(carNumber)) :: body)) ::
-                nodeComponent("${id}.headline", headline) :: bodyComponent
-            case By.Frame(headline, author) =>
-                component(id, "Post", moment ::: (
-                    ("headline", JString("${id}.headline")) ::
-                    ("author", JString("${id}.author")) :: body)) ::
-                nodeComponent("${id}.headline", headline) ::
-                nodeComponent("${id}.author", author) :: bodyComponent
-        }
+        let headline = ("headline", JString("${id}.headline"));
+        let post = match p#car {
+            case Some(carNumber) =>
+                component(id, "CarPost", moment ::: (headline :: ("carNumber", JString(carNumber)) :: body))
+            case None =>
+                component(id, "Post", moment ::: (headline :: body))
+        };
+        post :: nodeComponent("${id}.headline", Node.Text(p#headline)) :: bodyComponent
 
     def nodeComponent(id: String, node: Node): Component =
         match node {
