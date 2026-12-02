@@ -123,38 +123,49 @@ post compare carsByNumber bucket p =
         clock =
             bucket * Feed.step
 
-        frame =
-            case p.by of
-                Catalog.ByCar carNumber ->
-                    let
-                        car =
-                            Dict.get carNumber carsByNumber
-                    in
-                    { headline = carLabel carNumber car
-                    , author = text (car |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "")
-                    }
+        body =
+            case ( p.by, p.body ) of
+                ( Catalog.ByCar chasing, Just ((Catalog.Chasing ahead _) as chase) ) ->
+                    [ battle compare carsByNumber clock chasing ahead chase ]
 
-                Catalog.ByFrame slots ->
-                    { headline = node carsByNumber clock slots.headline
-                    , author = node carsByNumber clock slots.author
-                    }
+                _ ->
+                    Maybe.map (node carsByNumber clock >> List.singleton) p.body
+                        |> Maybe.withDefault []
     in
     { key = p.key
-    , headline = frame.headline
+    , headline = node carsByNumber clock p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
-    , author = frame.author
-    , body =
-        case ( p.by, p.body ) of
-            ( Catalog.ByCar chasing, Catalog.Chasing ahead _ ) ->
-                battle compare carsByNumber clock chasing ahead p.body
+    , author =
+        case p.by of
+            Catalog.ByCar _ ->
+                Nothing
 
-            _ ->
-                node carsByNumber clock p.body
+            Catalog.ByFrame { author } ->
+                Just (node carsByNumber clock author)
+    , body =
+        case p.by of
+            Catalog.ByCar carNumber ->
+                div [ Attributes.class "grid gap-y-1" ] (subject carNumber (Dict.get carNumber carsByNumber) :: body)
+
+            Catalog.ByFrame _ ->
+                div [] body
     , stamp = p.stamp
     }
 
 
-{-| A post's body, or one of a `Post`'s three slots.
+{-| The car a car's post is about, at the head of its body: its number beside its class's
+mark, and its team.
+-}
+subject : String -> Maybe Car -> Html msg
+subject carNumber car =
+    div [ Attributes.class "flex min-w-0 items-center gap-x-1.5" ]
+        [ carLabel carNumber car
+        , span [ Attributes.class "truncate text-muted-foreground" ]
+            [ text (car |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "") ]
+        ]
+
+
+{-| A post's body, or its headline, or a `Post`'s author.
 Cars are looked up in the field, so a body naming a second car is drawn with its class.
 -}
 node : Dict String Car -> Int -> Catalog.Node -> Html msg
@@ -194,18 +205,17 @@ node carsByNumber clock n =
                 [ text "Chasing", carLabel ahead (Dict.get ahead carsByNumber), text (closingRate ms) ]
 
         Catalog.PitStop { laneTime, seat } ->
-            let
-                names =
-                    Maybe.map (\one -> [ text (seatText one) ]) seat
-                        |> Maybe.withDefault []
-            in
-            div [ Attributes.class "grid gap-y-0.5" ]
-                (span [ Attributes.class "tabular-nums" ] [ text (pitStop laneTime) ] :: names)
+            [ Maybe.map (\t -> span [ Attributes.class "tabular-nums" ] [ text (Duration.toString t) ]) laneTime
+            , Maybe.map (seatText >> text) seat
+            ]
+                |> List.filterMap identity
+                |> List.intersperse (text " · ")
+                |> span []
 
         Catalog.FastestLap { driver, time, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
                 [ span []
-                    (List.intersperse (text " · ") [ text "Class Fastest Lap", driverName driver, fastestTime time ])
+                    (List.intersperse (text " · ") [ driverName driver, fastestTime time ])
                 , case segments of
                     Catalog.ByMiniSectors miniSectors ->
                         SegmentStrip.miniSectorsRated miniSectors
@@ -213,19 +223,6 @@ node carsByNumber clock n =
                     Catalog.BySectors sectors ->
                         SegmentStrip.sectorsRated sectors
                 ]
-
-
-{-| What a lone stop's post says: what happened, and how long the lane took where the round
-timed it.
--}
-pitStop : Maybe Duration -> String
-pitStop laneTime =
-    let
-        lane =
-            Maybe.map (\t -> " · " ++ Duration.toString t) laneTime
-                |> Maybe.withDefault ""
-    in
-    "Pit Stop" ++ lane
 
 
 {-| The stop of a wave that changed driver, beside its car's number. A wave whose stops kept

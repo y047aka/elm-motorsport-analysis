@@ -48,13 +48,14 @@ init { perPage } =
 
 
 {-| The parts a post is built from.
-`time` is how long ago it happened; `stamp` is the moment itself.
+`time` is how long ago it happened; `stamp` is the moment itself. A post with no
+`author` says who it is about in its body.
 -}
 type alias Post msg =
     { key : String
     , headline : Html msg
     , time : String
-    , author : Html msg
+    , author : Maybe (Html msg)
     , body : Html msg
     , stamp : String
     }
@@ -131,8 +132,9 @@ postText post_ =
             , span [ Attributes.class "ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground" ]
                 [ text post_.time ]
             ]
-        , div [ Attributes.class "truncate text-xs font-semibold" ]
-            [ post_.author ]
+        , post_.author
+            |> Maybe.map (\author -> div [ Attributes.class "truncate text-xs font-semibold" ] [ author ])
+            |> Maybe.withDefault (text "")
         , div [ Attributes.class "pt-1 text-xs leading-snug" ]
             [ post_.body ]
         , div [ Attributes.class "pt-1 text-[11px] tabular-nums text-muted-foreground" ]

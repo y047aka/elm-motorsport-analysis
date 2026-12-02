@@ -57,16 +57,18 @@ pub mod Round.TimelineFeed {
         case MiniSectors(List[(String, Option[(Duration, Rating)])])
     }
 
-    /// Who posted: a car on the grid, which the app draws from its number alone, or anyone else, drawn from the headline and the author given.
+    /// Who posted: a car on the grid, under a headline that says what happened -- the app draws the car itself from its number alone, at the head of the body -- or anyone else, drawn from the headline and the author given.
     pub enum By with Eq {
-        case Car(String)
+        case Car(String, Node)
         case Frame(Node, Node)
     }
 
+    /// A body is absent only from a car's post whose headline says all there is: the car
+    /// drawn under it is the rest.
     pub type alias Post = {
         elapsed  = Duration,
         by       = By,
-        body     = Node,
+        body     = Option[Node],
         stamp    = String
     }
 
@@ -143,7 +145,7 @@ pub mod Round.TimelineFeed {
                     {
                         elapsed = first#event#elapsed,
                         by = By.Frame(Node.Text("Chequered flag"), Node.Text("Race Control")),
-                        body = Node.Finish(finishers),
+                        body = Some(Node.Finish(finishers)),
                         stamp = stamp(first#event#elapsed, first#event#lap)
                     }
                 ))
@@ -224,7 +226,7 @@ pub mod Round.TimelineFeed {
                     {
                         elapsed = elapsed,
                         by = By.Frame(Node.Text("Pit window"), Node.Text("Pit lane")),
-                        body = Node.PitWindow(stops),
+                        body = Some(Node.PitWindow(stops)),
                         stamp = stamp(elapsed, lap)
                     }
                 )
@@ -253,13 +255,20 @@ pub mod Round.TimelineFeed {
             case (None, None)     => lap + 1
         }
 
+    /// A car on the grid posts under the name of what happened, and its body holds only what
+    /// that name leaves unsaid. Race control's post says what happened in its body.
     def post(f: Field, item: Detailed): Post =
         let event = item#event;
         let onTheGrid = carOf(event#eventType) |> Option.flatMap(n -> Map.get(n, f#teams)) |> Option.nonEmpty;
+        let said = Node.Text(describe(event#eventType));
+        let (by, body) = match (event#eventType, onTheGrid) {
+            case (EventType.Of(carNumber, _), true) => (By.Car(carNumber, said), detail(f, item))
+            case _                                  => (raceControl(), Some(Option.getWithDefault(said, detail(f, item))))
+        };
         {
             elapsed  = event#elapsed,
-            by       = by(event#eventType, onTheGrid),
-            body     = body(f, item),
+            by       = by,
+            body     = body,
             stamp    = stamp(event#elapsed, event#lap)
         }
 
@@ -270,22 +279,17 @@ pub mod Round.TimelineFeed {
             case _                          => None
         }
 
-    def by(eventType: EventType, onTheGrid: Bool): By =
-        match (eventType, onTheGrid) {
-            case (EventType.Of(carNumber, _), true) => By.Car(carNumber)
-            case _                                  => raceControl()
-        }
-
     def raceControl(): By =
         By.Frame(Node.Text("Field"), Node.Text("Race Control"))
 
-    def body(f: Field, item: Detailed): Node =
+    /// What the event holds beyond its name. An event that is its name alone holds nothing.
+    def detail(f: Field, item: Detailed): Option[Node] =
         match (item#event#eventType, item#detail) {
-            case (EventType.Of(_, CarEvent.FastestLap), Some(d)) => fastestLap(d)
+            case (EventType.Of(_, CarEvent.FastestLap), Some(d)) => Some(fastestLap(d))
             case (EventType.Of(carNumber, CarEvent.PitStop), _) =>
-                Node.PitStop(stopBetween(f, carNumber, item#event#lap))
-            case (EventType.Of(_, CarEvent.Battle(ahead, ms)), _) => Node.Chasing(ahead, ms)
-            case (other, _) => Node.Text(describe(other))
+                Some(Node.PitStop(stopBetween(f, carNumber, item#event#lap)))
+            case (EventType.Of(_, CarEvent.Battle(ahead, ms)), _) => Some(Node.Chasing(ahead, ms))
+            case _ => None
         }
 
     /// Who drove the lap. A lap the feed left no name on names nobody, and no pair is read
@@ -332,7 +336,7 @@ pub mod Round.TimelineFeed {
             case EventType.Of(_, CarEvent.OvertakeForLead)    => "Overtake for Lead"
             case EventType.Of(_, CarEvent.PitStop)            => "Pit Stop"
             case EventType.Of(_, CarEvent.Battle(_, _))       => "Battle"
-            case EventType.Of(_, CarEvent.FastestLap)         => "Fastest Lap"
+            case EventType.Of(_, CarEvent.FastestLap)         => "Class Fastest Lap"
             case EventType.Of(_, CarEvent.Retired)            => "Retired"
             case EventType.Of(_, CarEvent.Finished)           => "Finished"
         }
@@ -377,18 +381,20 @@ pub mod Round.TimelineFeed {
 
     def postComponents(id: String, p: Post): List[Component] =
         let moment = ("elapsed", ms(p#elapsed)) :: ("stamp", JString(p#stamp)) :: Nil;
-        let body = ("body", JString("${id}.body")) :: Nil;
+        let body = p#body |> Option.map(_ -> ("body", JString("${id}.body"))) |> Option.toList;
+        let bodyComponent = p#body |> Option.map(nodeComponent("${id}.body")) |> Option.toList;
         match p#by {
-            case By.Car(carNumber) =>
-                component(id, "CarPost", List.append(moment, ("carNumber", JString(carNumber)) :: body)) ::
-                nodeComponent("${id}.body", p#body) :: Nil
+            case By.Car(carNumber, headline) =>
+                component(id, "CarPost", moment ::: (
+                    ("headline", JString("${id}.headline")) ::
+                    ("carNumber", JString(carNumber)) :: body)) ::
+                nodeComponent("${id}.headline", headline) :: bodyComponent
             case By.Frame(headline, author) =>
                 component(id, "Post", moment ::: (
                     ("headline", JString("${id}.headline")) ::
                     ("author", JString("${id}.author")) :: body)) ::
                 nodeComponent("${id}.headline", headline) ::
-                nodeComponent("${id}.author", author) ::
-                nodeComponent("${id}.body", p#body) :: Nil
+                nodeComponent("${id}.author", author) :: bodyComponent
         }
 
     def nodeComponent(id: String, node: Node): Component =

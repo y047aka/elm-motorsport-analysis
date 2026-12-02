@@ -56,22 +56,24 @@ type alias Feed =
     }
 
 
-{-| `key` is the post's component id.
+{-| `key` is the post's component id. `body` is absent only from a `CarPost` whose
+headline says all there is.
 -}
 type alias Post =
     { key : String
     , elapsed : Duration
+    , headline : Node
     , by : By
-    , body : Node
+    , body : Maybe Node
     , stamp : String
     }
 
 
-{-| A `CarPost`'s car, or a `Post`'s two slots.
+{-| A `CarPost`'s car, or a `Post`'s author.
 -}
 type By
     = ByCar CarNumber
-    | ByFrame { headline : Node, author : Node }
+    | ByFrame { author : Node }
 
 
 type Node
@@ -155,23 +157,32 @@ post s c =
         slot name =
             string c name |> Result.andThen (A2ui.component s) |> Result.andThen node
 
-        by =
+        optionalSlot name =
+            A2ui.optional Decode.string c name
+                |> Result.andThen
+                    (Maybe.map (A2ui.component s >> Result.andThen node >> Result.map Just)
+                        >> Maybe.withDefault (Ok Nothing)
+                    )
+
+        byAndBody =
             case c.component of
                 "CarPost" ->
-                    Result.map ByCar (string c "carNumber")
+                    Result.map2 Tuple.pair
+                        (Result.map ByCar (string c "carNumber"))
+                        (optionalSlot "body")
 
                 "Post" ->
-                    Result.map2 (\headline author -> ByFrame { headline = headline, author = author })
-                        (slot "headline")
-                        (slot "author")
+                    Result.map2 Tuple.pair
+                        (Result.map (\author -> ByFrame { author = author }) (slot "author"))
+                        (Result.map Just (slot "body"))
 
                 other ->
                     Err (c.id ++ " is a " ++ other ++ ", not a Post or a CarPost")
     in
-    Result.map4 (Post c.id)
+    Result.map4 (\elapsed headline ( by, body ) stamp -> Post c.id elapsed headline by body stamp)
         (int_ c "elapsed")
-        by
-        (slot "body")
+        (slot "headline")
+        byAndBody
         (string c "stamp")
 
 
