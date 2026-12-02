@@ -31,10 +31,10 @@ import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 import Svg
 import Svg.Attributes as SvgAttr
 import UI.Shadcn.Card as Card
-import View.BattleRow as BattleRow
 import View.CarDetail.Header as Header
 import View.CarNumberBadge as CarNumberBadge
 import View.EnergyBar as EnergyBar
+import View.MatchupColumn.Row as Row
 
 
 {-| What the column is given: the messages are held as they are handed over, so pass message constructors.
@@ -127,7 +127,7 @@ now config snapshot cars =
             }
     in
     div [ class "grid gap-y-px" ]
-        (List.map2 (BattleRow.view picks (Snapshot.lapHistory snapshot)) running chasing)
+        (List.map2 (Row.view picks (Snapshot.lapHistory snapshot)) running chasing)
 
 
 
