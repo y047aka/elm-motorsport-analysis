@@ -20,6 +20,16 @@ test.describe('Le Mans 2025 Visual Tests', () => {
     });
   });
 
+  // A matchup opened from the newest battle the timeline has posted by lap 159, #15 chasing #4: the two cars as they run, their gaps and lap times lap by lap, and where on the lap each is quicker.
+  // The column draws its newest posts a page at a time, so the shot is taken where the battle is the newest of them.
+  test('should render a matchup opened from a battle in the timeline', async ({ page }) => {
+    await setLapCount(page, LE_MANS, 159);
+    await page.locator('[data-timeline-column]').getByRole('button', { name: /^Compare cars/ }).first().click();
+    const matchup = page.locator('[data-matchup-column]');
+    await expect(matchup.locator('svg').first()).toBeVisible();
+    await expect(matchup).toHaveScreenshot('matchup-column.png');
+  });
+
   // The tracker drew the surveyed lap and not the ring it falls back to --
   // asserted without a baseline, as the circuit's own drawing is held to its
   // bytes by the geometry project's fences rather than by pixels.

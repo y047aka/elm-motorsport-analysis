@@ -27,9 +27,9 @@ served, who is driving away, and who climbed into the car.
 
 -}
 
-import Html exposing (Html, button, div, img, text)
-import Html.Attributes exposing (alt, attribute, class, selected, src, style, title, value)
-import Html.Events exposing (on, onClick)
+import Html exposing (Html, button, div, text)
+import Html.Attributes exposing (attribute, class, selected, style, title, value)
+import Html.Events exposing (on)
 import Html.Keyed as Keyed
 import Json.Decode as Decode
 import Motorsport.Analysis.Rivals as Rivals
@@ -51,6 +51,7 @@ import Motorsport.Status as Status exposing (Status)
 import UI.Shadcn.Card as Card
 import View.CarDetail.Header as Header
 import View.CarNumberBadge as CarNumberBadge
+import View.CarRow as CarRow
 import View.ClassMark as ClassMark
 import View.PitLane as PitLane
 
@@ -361,7 +362,7 @@ row config snapshot paceBounds deltaBounds pitCycle lead ( ahead, item ) =
     in
     ( metadata.carNumber
     , button
-        (rowButton config item picked ++ [ class rowClass ])
+        (CarRow.press config picked item ++ [ class rowClass ])
         [ ordinal item
         , div [ class "col-start-2 row-span-2 self-center" ] [ CarNumberBadge.viewCompact metadata ]
         , div [ class "col-start-3 min-w-0 truncate ps-1.5 text-[11px] font-semibold leading-[18px] tracking-tight", attribute "data-gives-way" "" ]
@@ -370,7 +371,7 @@ row config snapshot paceBounds deltaBounds pitCycle lead ( ahead, item ) =
         , now item
         , div [ class "col-start-3 row-start-2 min-w-0 self-center truncate ps-1.5 text-[11px] leading-[18px] text-muted-foreground", attribute "data-gives-way" "" ]
             [ text metadata.team ]
-        , portrait item
+        , CarRow.portrait item
         , rowTrace config.trace paceBounds deltaBounds pitCycle lead snapshot item
         ]
     )
@@ -456,56 +457,6 @@ traceName trace =
 recentLapCount : Int
 recentLapCount =
     20
-
-
-{-| The car side on, as the car's own panel draws it, as tall
-as the two lines together and against the right edge -- and nothing where the
-round has no photograph for it, which is a missing row of `car-images.json`,
-not a car off the field.
--}
-portrait : CarAt -> Html msg
-portrait item =
-    case item.metadata.imageUrl of
-        Just url ->
-            img
-                [ src url
-                , alt (item.metadata.carNumber ++ " " ++ item.metadata.team)
-                , class "col-start-5 row-span-2 self-center justify-self-end h-7 w-[5.25rem] object-contain"
-                ]
-                []
-
-        Nothing ->
-            text ""
-
-
-{-| What every row of the class answers a press with and carries for the
-reader who cannot see it: its name, its pressed state, and where the press
-goes -- a car with a column already is revealed, not opened twice.
--}
-rowButton : Config msg -> CarAt -> Bool -> List (Html.Attribute msg)
-rowButton config item picked =
-    [ attribute "aria-label" ("Car #" ++ item.metadata.carNumber ++ " in " ++ Class.toString item.metadata.class)
-    , attribute "aria-pressed"
-        (if picked then
-            "true"
-
-         else
-            "false"
-        )
-    , title (item.metadata.team ++ " · " ++ Driver.initialsAndSurname item.currentDriver)
-    ]
-        ++ (if picked then
-                -- The same mark a row of the standings wears once its car is up.
-                [ style "background-color"
-                    ("color-mix(in oklch, " ++ item.metadata.manufacturer.color ++ " 25%, transparent)")
-                , onClick (config.onReveal item.metadata.carNumber)
-                ]
-
-            else
-                [ onClick (config.onSelect item.metadata.carNumber)
-                , class "hover:bg-accent/40"
-                ]
-           )
 
 
 {-| The class down the column, a rule wherever the classification moves to another

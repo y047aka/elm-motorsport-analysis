@@ -30,15 +30,16 @@ suite =
 -- THE BACKEND'S FILE
 
 
-{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the three posts kept: race control's safety car, a fastest lap, and a stop that changed driver.
+{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car, a car chasing another, a fastest lap, and a stop that changed driver.
 -}
 cotaLines : String
 cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p39"] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p3", "p40"] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "avatar": "p1.avatar", "headline": "p1.headline", "author": "p1.author", "body": "p1.body" }, { "id": "p1.avatar", "component": "RaceControlAvatar", "flag": "safetyCar" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.author", "component": "Text", "text": "Race Control" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "carNumber": "83", "body": "p2.body" }, { "id": "p2.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p39", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "carNumber": "87", "body": "p39.body" }, { "id": "p39.body", "component": "PitStop", "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 226693, "stamp": "3:46 · Lap 1", "carNumber": "77", "body": "p2.body" }, { "id": "p2.body", "component": "Chasing", "ahead": "88", "msPerLap": 1041 }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "carNumber": "83", "body": "p3.body" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "carNumber": "87", "body": "p40.body" }, { "id": "p40.body", "component": "PitStop", "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] } }"""
     ]
         |> String.join "\n"
 
@@ -53,7 +54,8 @@ backend =
                 |> Expect.equal
                     (Ok
                         [ ( ( "p1", 199104, "3:19" ), ByFrame { avatar = RaceControlAvatar (Just SafetyCar), headline = Text "Field", author = Text "Race Control" }, Text "Safety Car" )
-                        , ( ( "p2", 387414, "6:27 · Lap 2" )
+                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ByCar "77", Chasing "88" 1041 )
+                        , ( ( "p3", 387414, "6:27 · Lap 2" )
                           , ByCar "83"
                           , FastestLap
                                 { driver = "Philip HANSON"
@@ -66,7 +68,7 @@ backend =
                                         }
                                 }
                           )
-                        , ( ( "p39", 796461, "13:16 · Lap 4" )
+                        , ( ( "p40", 796461, "13:16 · Lap 4" )
                           , ByCar "87"
                           , PitStop { laneTime = Just 67461, seat = Just { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } }
                           )
@@ -250,8 +252,8 @@ shapes f =
 
 leMans : Shapes
 leMans =
-    { posts = 957
-    , carPosts = 506
+    { posts = 1025
+    , carPosts = 574
     , flaggedAvatars = 24
     , textBodies = 97
     , stops = 404
@@ -271,8 +273,8 @@ leMans =
 
 cota : Shapes
 cota =
-    { posts = 246
-    , carPosts = 200
+    { posts = 255
+    , carPosts = 209
     , flaggedAvatars = 16
     , textBodies = 57
     , stops = 40

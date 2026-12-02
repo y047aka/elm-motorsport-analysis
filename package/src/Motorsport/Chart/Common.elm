@@ -1,5 +1,6 @@
 module Motorsport.Chart.Common exposing
     ( Emphasis(..), chooseByEmphasis, emphasisRank, sortForDrawing
+    , Pattern(..), patterns, dashes
     , Dimensions, Scales, axisPadding, consolidated, xContinuousScale
     , svg, renderLine, strokeStyleOf
     , axisStyle, lapGridLines, lapAxis, yAxis
@@ -10,6 +11,7 @@ charts: the types they draw against, the polyline renderer, the axis and grid
 drawing.
 
 @docs Emphasis, chooseByEmphasis, emphasisRank, sortForDrawing
+@docs Pattern, patterns, dashes
 @docs Dimensions, Scales, axisPadding, consolidated, xContinuousScale
 @docs svg, renderLine, strokeStyleOf
 @docs axisStyle, lapGridLines, lapAxis, yAxis
@@ -27,6 +29,61 @@ import Svg.Attributes as SvgAttr
 import TypedSvg.Attributes exposing (transform, viewBox)
 import TypedSvg.Attributes.InPx as InPx
 import TypedSvg.Types exposing (Transform(..))
+
+
+
+-- Pattern
+
+
+{-| How a line, or a stretch of the lap, is laid: whole, or broken, so that two cars of one colour can be told apart.
+-}
+type Pattern
+    = Solid
+    | Dashed
+    | Dotted
+
+
+{-| A pattern for each of a list of colours, in order: a colour's first line is whole, its second dashed and its third dotted, as two cars of one team are told apart.
+
+    patterns [ "red", "blue", "red", "red", "red" ]
+    --> [ Solid, Solid, Dashed, Dotted, Solid ]
+
+-}
+patterns : List String -> List Pattern
+patterns colors =
+    List.indexedMap
+        (\index color ->
+            case modBy 3 (List.length (List.filter ((==) color) (List.take index colors))) of
+                0 ->
+                    Solid
+
+                1 ->
+                    Dashed
+
+                _ ->
+                    Dotted
+        )
+        colors
+
+
+{-| How a pattern breaks a stroke `width` wide, in the stroke's own units: a dash three widths long, or a dot as long as it is wide.
+`Solid` adds nothing.
+-}
+dashes : Float -> Pattern -> List (Svg.Attribute msg)
+dashes width pattern =
+    let
+        dasharray on off =
+            [ SvgAttr.strokeDasharray (String.fromFloat (width * on) ++ " " ++ String.fromFloat (width * off)) ]
+    in
+    case pattern of
+        Solid ->
+            []
+
+        Dashed ->
+            dasharray 3 1.5
+
+        Dotted ->
+            dasharray 1 1
 
 
 

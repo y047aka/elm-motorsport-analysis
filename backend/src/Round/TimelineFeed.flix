@@ -34,6 +34,7 @@ pub mod Round.TimelineFeed {
         case RaceControlAvatar(Option[Flag])
         case PitWindowAvatar
         case PitStop(Option[StopLaps])
+        case Chasing(String, Int32)
         case FastestLap(String, Duration, Segments)
         case PitWindow(List[Stop])
     }
@@ -245,6 +246,7 @@ pub mod Round.TimelineFeed {
             case (EventType.Of(_, CarEvent.FastestLap), Some(d)) => fastestLap(d)
             case (EventType.Of(carNumber, CarEvent.PitStop), _) =>
                 Node.PitStop(stopBetween(f, carNumber, item#event#lap))
+            case (EventType.Of(_, CarEvent.Battle(ahead, ms)), _) => Node.Chasing(ahead, ms)
             case (other, _) => Node.Text(describe(other))
         }
 
@@ -291,6 +293,7 @@ pub mod Round.TimelineFeed {
             case EventType.Flag(Flag.GreenFlag)               => "Green Flag"
             case EventType.Of(_, CarEvent.OvertakeForLead)    => "Overtake for Lead"
             case EventType.Of(_, CarEvent.PitStop)            => "Pit Stop"
+            case EventType.Of(_, CarEvent.Battle(_, _))       => "Battle"
             case EventType.Of(_, CarEvent.FastestLap)         => "Fastest Lap"
             case EventType.Of(_, CarEvent.Retired)            => "Retired"
             case EventType.Of(_, CarEvent.Finished)           => "Finished"
@@ -364,6 +367,9 @@ pub mod Round.TimelineFeed {
                 })
             case Node.PitStop(laps) =>
                 component(id, "PitStop", stopJson(laps))
+            case Node.Chasing(ahead, ms) =>
+                component(id, "Chasing", ("ahead", JString(ahead)) ::
+                    ("msPerLap", JNumber(Int32.toBigDecimal(ms))) :: Nil)
             case Node.FastestLap(driver, time, segments) =>
                 component(id, "FastestLap", ("driver", JString(driver)) :: ("time", ms(time)) :: segmentsJson(segments))
         }

@@ -11,8 +11,9 @@ The visual tests locate the column by `data-timeline-column`.
 
 import Array
 import Dict exposing (Dict)
-import Html exposing (Html, div, span, text)
+import Html exposing (Html, button, div, span, text)
 import Html.Attributes as Attributes exposing (attribute)
+import Html.Events exposing (onClick)
 import Html.Lazy
 import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
@@ -43,12 +44,13 @@ init =
 The corner belongs to the strip rather than to the column: the same controls close
 and carry every other column, and they answer to the page's own message.
 
-`earlier` is a thunk's argument, which `Html.Lazy` compares by reference: hand over one value held across renders, not a constructor applied in the view, or the posts are drawn again on every render.
+`earlier` and `compare` are a thunk's arguments, which `Html.Lazy` compares by reference: hand over values held across renders, not a constructor applied in the view, or the posts are drawn again on every render. `compare` is what a battle's post opens: the two cars, the one ahead first.
 
 -}
 view :
     { corner : List (Html msg)
     , earlier : msg
+    , compare : List String -> msg
     }
     -> Model
     -> List Car
@@ -68,8 +70,9 @@ view controls model cars surface clock =
     case surface of
         TimelineFeed.Read feed ->
             frame
-                (Html.Lazy.lazy6 posts
+                (Html.Lazy.lazy7 posts
                     controls.earlier
+                    controls.compare
                     model
                     cars
                     feed
@@ -101,8 +104,8 @@ clockStep clock =
     Instant.toDuration clock // Feed.step
 
 
-posts : msg -> Model -> List Car -> Catalog.Feed -> Int -> Int -> Html msg
-posts earlier model cars feed occurred bucket =
+posts : msg -> (List String -> msg) -> Model -> List Car -> Catalog.Feed -> Int -> Int -> Html msg
+posts earlier compare model cars feed occurred bucket =
     let
         carsByNumber =
             List.foldr (\car -> Dict.insert car.metadata.carNumber car) Dict.empty cars
@@ -112,12 +115,12 @@ posts earlier model cars feed occurred bucket =
         (Array.slice 0 occurred feed.posts
             |> Array.toList
             |> List.reverse
-            |> List.map (post carsByNumber bucket)
+            |> List.map (post compare carsByNumber bucket)
         )
 
 
-post : Dict String Car -> Int -> Catalog.Post -> Feed.Post msg
-post carsByNumber bucket p =
+post : (List String -> msg) -> Dict String Car -> Int -> Catalog.Post -> Feed.Post msg
+post compare carsByNumber bucket p =
     let
         clock =
             bucket * Feed.step
@@ -154,7 +157,13 @@ post carsByNumber bucket p =
     , headline = frame.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , author = frame.author
-    , body = node carsByNumber clock p.body
+    , body =
+        case ( p.by, p.body ) of
+            ( Catalog.ByCar chasing, Catalog.Chasing ahead _ ) ->
+                battle compare carsByNumber clock chasing ahead p.body
+
+            _ ->
+                node carsByNumber clock p.body
     , stamp = p.stamp
     }
 
@@ -184,6 +193,9 @@ pitAvatar count =
         }
 
 
+{-| A post's body, or one of a `Post`'s four slots.
+Cars are looked up in the field, so a body naming a second car is drawn with its class.
+-}
 node : Dict String Car -> Int -> Catalog.Node -> Html msg
 node carsByNumber clock n =
     case n of
@@ -210,6 +222,10 @@ node carsByNumber clock n =
                         [ text (widthOf reached) ]
                     :: seatLines changed
                 )
+
+        Catalog.Chasing ahead ms ->
+            div [ Attributes.class "flex items-center gap-x-1.5" ]
+                [ text "Chasing", carLabel ahead (Dict.get ahead carsByNumber), text (closingRate ms) ]
 
         Catalog.PitStop { laneTime, seat } ->
             let
@@ -318,6 +334,21 @@ carStop carsByNumber s =
         ]
 
 
+{-| A battle's post: the car ahead, and the press that opens the two in a column of their own.
+-}
+battle : (List String -> msg) -> Dict String Car -> Int -> String -> String -> Catalog.Node -> Html msg
+battle compare cars clock chasing ahead body =
+    div [ Attributes.class "flex flex-wrap items-center gap-x-1.5 gap-y-1" ]
+        [ node cars clock body
+        , button
+            [ Attributes.class "ms-auto shrink-0 rounded border border-border px-1.5 text-[10px] leading-4 text-muted-foreground cursor-pointer transition-colors hover:bg-accent/40"
+            , attribute "aria-label" ("Compare cars #" ++ ahead ++ ", #" ++ chasing)
+            , onClick (compare [ ahead, chasing ])
+            ]
+            [ text "Compare" ]
+        ]
+
+
 {-| A car the field has no row for wears race control's plain avatar and no class mark: the agent names cars, and the field is what says how one looks.
 -}
 carAvatar : Maybe Car -> Html msg
@@ -346,6 +377,20 @@ fastestTime time =
 shortName : String -> String
 shortName name =
     Maybe.withDefault name (Maybe.map Driver.initialsAndSurname (driverNamed name))
+
+
+{-| How fast the gap is going, in seconds per lap: 174 is `0.17s/lap`.
+-}
+closingRate : Int -> String
+closingRate ms =
+    let
+        hundredths =
+            (ms + 5) // 10
+    in
+    String.fromInt (hundredths // 100)
+        ++ "."
+        ++ String.padLeft 2 '0' (String.fromInt (modBy 100 hundredths))
+        ++ "s/lap"
 
 
 driverName : String -> Html msg

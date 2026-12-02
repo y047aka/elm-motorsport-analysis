@@ -21,22 +21,23 @@ pub mod Db.TestTimelineEvents {
         at(900, EventType.Flag(Flag.GreenFlag)) ::
         at(1000, EventType.Of("7", CarEvent.OvertakeForLead)) ::
         at(1200, EventType.Of("8", CarEvent.PitStop)) ::
+        at(1300, EventType.Of("7", CarEvent.Battle("8", 150))) ::
         at(1200, EventType.Of("8", CarEvent.FastestLap)) ::
         at(4000, EventType.Of("8", CarEvent.Retired)) ::
         at(5000, EventType.Of("7", CarEvent.Finished)) ::
         Nil
 
     /// What an event is written as, comparable where the record is not.
-    def line(event: Event): (Int32, String, Option[String], Option[Int32]) =
+    def line(event: Event): (Int32, String, Option[String], Option[String], Option[Int32], Option[Int32]) =
         let p = Timeline.parts(event);
-        (Util.Duration.millis(event#elapsed), p#event, p#carNumber, p#lap)
+        (Util.Duration.millis(event#elapsed), p#event, p#carNumber, p#otherCar, p#closingMs, p#lap)
 
     // ------------------------------------------------------------ the rows
 
     @Test
     def theEventsAreNumberedFromNoughtInOrder(): Unit \ Assert =
         let rows = TimelineEvents.fromEvents(3, oneOfEach());
-        Assert.assertTrue(rows |> List.map(r -> r#seq) == List.range(0, 10));
+        Assert.assertTrue(rows |> List.map(r -> r#seq) == List.range(0, 11));
         Assert.assertTrue(rows |> List.forAll(r -> r#roundId == 3))
 
     /// Compared as the parts the event is written out as.
@@ -64,7 +65,7 @@ pub mod Db.TestTimelineEvents {
     def aNameNoEventAnswersToSpellsNone(): Unit \ Assert =
         let row = {
             roundId = 1, seq = 0, elapsedMs = 0, event = "slowZone",
-            carNumber = Some("7"), lapNumber = None
+            carNumber = Some("7"), otherCar = None, closingMs = None, lapNumber = None
         };
         Assert.assertTrue(Option.isEmpty(TimelineEvents.toEvent(row)));
         Assert.assertTrue(not List.memberOf("slowZone", Timeline.names()))
@@ -80,7 +81,7 @@ pub mod Db.TestTimelineEvents {
         };
         let rows = TimelineEvents.fromEvents(1, event :: Nil);
         Assert.assertTrue(List.map(r -> r#lapNumber, rows) == Some(37) :: Nil);
-        Assert.assertTrue(line(event) == (1200, "fastestLap", Some("8"), Some(37)));
+        Assert.assertTrue(line(event) == (1200, "fastestLap", Some("8"), None, None, Some(37)));
         match List.head(rows) |> Option.flatMap(TimelineEvents.toEvent) {
             case Some(readBack) =>
                 Assert.assertTrue(readBack#lap == Some(37));
@@ -91,9 +92,23 @@ pub mod Db.TestTimelineEvents {
     /// An event that fell on no lap carries no `lap` at all.
     @Test
     def anEventOnNoLapCarriesNoLap(): Unit \ Assert =
-        Assert.assertTrue(line(at(600, EventType.Flag(Flag.FullCourseYellow))) == (600, "fullCourseYellow", None, None));
+        Assert.assertTrue(line(at(600, EventType.Flag(Flag.FullCourseYellow))) == (600, "fullCourseYellow", None, None, None, None));
         Assert.assertTrue(List.forAll(r -> Option.isEmpty(r#lapNumber),
             TimelineEvents.fromEvents(1, oneOfEach())))
+
+    /// The car a battle names and the rate it is closing at are the row's fifth and
+    /// sixth fields, and come back: a row that lost them would spell no event at all.
+    @Test
+    def theCarABattleNamesSurvivesTheRow(): Unit \ Assert =
+        let battle = at(1300, EventType.Of("7", CarEvent.Battle("8", 150)));
+        let rows = TimelineEvents.fromEvents(1, battle :: Nil);
+        Assert.assertTrue(List.map(r -> r#otherCar, rows) == Some("8") :: Nil);
+        Assert.assertTrue(List.map(r -> r#closingMs, rows) == Some(150) :: Nil);
+        Assert.assertTrue(line(battle) == (1300, "battle", Some("7"), Some("8"), Some(150), None));
+        match List.head(rows) |> Option.flatMap(TimelineEvents.toEvent) {
+            case Some(readBack) => Assert.assertTrue(line(readBack) == line(battle))
+            case None           => Assert.assertTrue(false)
+        }
 
     // --------------------------------------------------------------- schema
 

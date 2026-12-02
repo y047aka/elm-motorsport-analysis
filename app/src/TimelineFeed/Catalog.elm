@@ -80,6 +80,7 @@ type Node
     | RaceControlAvatar (Maybe Flag)
     | PitWindowAvatar
     | PitStop { laneTime : Maybe Duration, seat : Maybe Seat }
+    | Chasing CarNumber Int
     | FastestLap { driver : String, time : Duration, segments : Segments }
     | PitWindow (List Stop)
 
@@ -189,6 +190,11 @@ node c =
             Result.map2 (\lane seat -> PitStop { laneTime = lane, seat = seat })
                 (A2ui.optional Decode.int c "laneTime")
                 (seatFrom c)
+
+        "Chasing" ->
+            Result.map2 Chasing
+                (string c "ahead")
+                (int_ c "msPerLap")
 
         "FastestLap" ->
             Result.map3 (\driver time segments_ -> FastestLap { driver = driver, time = time, segments = segments_ })

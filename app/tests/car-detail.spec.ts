@@ -51,12 +51,13 @@ function readColumnThresholds(): number[] {
   return found;
 }
 
-/** How `rowButton` opens every class row's label. The head's curve picker
+/** How `CarRow.press` opens every class row's label. The head's curve picker
  * carries `aria-pressed` too, so the rows are the pressed buttons whose label
  * begins this way -- and this is the label that says so, not a copy. */
+const carRowSource = readFileSync(new URL('../src/View/CarRow.elm', import.meta.url), 'utf8');
 const ROW_LABEL = readString(
-  'rowButton aria-label',
-  classColumnSource,
+  'CarRow.press aria-label',
+  carRowSource,
   /attribute "aria-label" \("([^"]+)" \+\+/,
 );
 
