@@ -15,6 +15,8 @@ import Html exposing (Html, button, div, span, text)
 import Html.Attributes as Attributes exposing (attribute)
 import Html.Events exposing (onClick)
 import Html.Lazy
+import List.Extra
+import Motorsport.Class as Class exposing (Class)
 import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Instant as Instant exposing (Instant)
@@ -177,7 +179,7 @@ node carsByNumber clock n =
                     List.filter (\f -> f.crossedAt <= clock) finishers
             in
             div [ Attributes.class "grid gap-y-1" ]
-                [ div [ Attributes.class "flex flex-wrap gap-x-2 gap-y-1" ] (List.map (carFinish carsByNumber) crossed)
+                [ byClass carsByNumber .carNumber carFinish crossed
                 , div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
                     [ text (finishedCount crossed) ]
                 ]
@@ -191,7 +193,7 @@ node carsByNumber clock n =
                     List.filterMap changedSeat reached
             in
             div [ Attributes.class "grid gap-y-1" ]
-                (div [ Attributes.class "flex flex-wrap gap-x-2 gap-y-1" ] (List.map (carStop carsByNumber) reached)
+                (byClass carsByNumber .carNumber carStop reached
                     :: div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
                         [ text (widthOf reached) ]
                     :: seatLines changed
@@ -290,28 +292,52 @@ finishedCount crossed =
             String.fromInt n ++ " cars finished"
 
 
-{-| A car that took the flag: its class's bar and its number.
+{-| The cars of a post about the field, a line per class in the order the grid lists them, each
+class named once at the head of its line. Within a class the cars keep the order the post
+lists them in, which is the order the clock reached them. A car the field has no row for
+stands on the last line, under no name.
 -}
-carFinish : Dict String Car -> Catalog.Finisher -> Html msg
-carFinish carsByNumber f =
-    span [ Attributes.class "inline-flex items-center gap-x-1 tabular-nums" ]
-        [ Dict.get f.carNumber carsByNumber
-            |> Maybe.map (.metadata >> ClassMark.view)
-            |> Maybe.withDefault (text "")
-        , text ("#" ++ f.carNumber)
-        ]
+byClass : Dict String Car -> (a -> String) -> (a -> Html msg) -> List a -> Html msg
+byClass carsByNumber carNumberOf draw items =
+    let
+        classOf item =
+            Dict.get (carNumberOf item) carsByNumber
+                |> Maybe.map (.metadata >> .class)
+                |> Maybe.withDefault Class.none
+
+        line class_ =
+            [ if class_ == Class.none then
+                div [] []
+
+              else
+                div [ Attributes.class "flex h-[1.125rem] items-center" ] [ ClassMark.name class_ ]
+            , div [ Attributes.class "flex flex-wrap gap-x-2.5 gap-y-0.5" ]
+                (items |> List.filter (\item -> classOf item == class_) |> List.map draw)
+            ]
+    in
+    div [ Attributes.class "grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1" ]
+        (items
+            |> List.map classOf
+            |> List.Extra.unique
+            |> List.sortWith Class.compare
+            |> List.concatMap line
+        )
 
 
-{-| A car of the window: its class's bar, its number, and how long the lane took where the
-round timed it.
+{-| A car that took the flag: its number. Its class is the line it stands on.
 -}
-carStop : Dict String Car -> Catalog.Stop -> Html msg
-carStop carsByNumber s =
-    span [ Attributes.class "inline-flex items-center gap-x-1 tabular-nums" ]
-        [ Dict.get s.carNumber carsByNumber
-            |> Maybe.map (.metadata >> ClassMark.view)
-            |> Maybe.withDefault (text "")
-        , text ("#" ++ s.carNumber)
+carFinish : Catalog.Finisher -> Html msg
+carFinish f =
+    span [ Attributes.class "tabular-nums leading-[1.125rem]" ] [ text ("#" ++ f.carNumber) ]
+
+
+{-| A car of the window: its number, and how long the lane took where the round timed it. Its
+class is the line it stands on.
+-}
+carStop : Catalog.Stop -> Html msg
+carStop s =
+    span [ Attributes.class "inline-flex items-baseline gap-x-1 tabular-nums leading-[1.125rem]" ]
+        [ text ("#" ++ s.carNumber)
         , s.laneTime
             |> Maybe.map (\t -> span [ Attributes.class "text-muted-foreground" ] [ text (Duration.toStringToSeconds t) ])
             |> Maybe.withDefault (text "")
