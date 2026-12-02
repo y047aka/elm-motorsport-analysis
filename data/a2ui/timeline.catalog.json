@@ -4,7 +4,7 @@
   "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
   "protocolVersion": "1.0",
   "title": "Race timeline",
-  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, a car's drawn from its number, anyone else's a frame of four slots filled by the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
+  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, a car's drawn from its number, anyone else's a frame of three slots filled by the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
   "components": {
     "Feed": {
       "type": "object",
@@ -19,21 +19,20 @@
     },
     "Post": {
       "type": "object",
-      "description": "One thing that happened: when, and the four slots it is drawn in. Its id is unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it.",
+      "description": "One thing that happened: when, and the three slots it is drawn in. Its id is unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it.",
       "properties": {
         "component": { "const": "Post" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
         "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
-        "avatar": { "$ref": "common_types.json#/$defs/Child" },
         "headline": { "$ref": "common_types.json#/$defs/Child" },
         "author": { "$ref": "common_types.json#/$defs/Child", "description": "Who posted it." },
         "body": { "$ref": "common_types.json#/$defs/Child" }
       },
-      "required": ["component", "elapsed", "stamp", "avatar", "headline", "author", "body"]
+      "required": ["component", "elapsed", "stamp", "headline", "author", "body"]
     },
     "CarPost": {
       "type": "object",
-      "description": "A Post by a car on the grid: its avatar, its number beside its class's mark, and its team are all read off the field by the car's number, so they are not sent. Its id is unchanged however far the race clock runs.",
+      "description": "A Post by a car on the grid: its number beside its class's mark and its team are both read off the field by the car's number, so they are not sent. Its id is unchanged however far the race clock runs.",
       "properties": {
         "component": { "const": "CarPost" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
@@ -50,15 +49,6 @@
         "text": { "type": "string" }
       },
       "required": ["component", "text"]
-    },
-    "RaceControlAvatar": {
-      "type": "object",
-      "description": "Race control's avatar, in the colour of the flag it shows, or plain where it shows none.",
-      "properties": {
-        "component": { "const": "RaceControlAvatar" },
-        "flag": { "$ref": "#/$defs/Flag" }
-      },
-      "required": ["component"]
     },
     "FastestLap": {
       "type": "object",
@@ -85,14 +75,6 @@
       "dependentRequired": { "handedOver": ["driver"] },
       "additionalProperties": false
     },
-    "PitWindowAvatar": {
-      "type": "object",
-      "description": "A pit window's avatar, drawn with how many stops the post shows -- which the race clock decides, since a stop the clock has not reached is not shown.",
-      "properties": {
-        "component": { "const": "PitWindowAvatar" }
-      },
-      "required": ["component"]
-    },
     "PitWindow": {
       "type": "object",
       "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time. A stop names the driver its car goes back out under, and the driver it came in under where that was someone else, since a wave is one post.",
@@ -116,14 +98,6 @@
         }
       },
       "required": ["component", "stops"]
-    },
-    "FinishAvatar": {
-      "type": "object",
-      "description": "The chequered flag's avatar, drawn with how many cars the post shows -- which the race clock decides, since a car that has not crossed the line is not shown.",
-      "properties": {
-        "component": { "const": "FinishAvatar" }
-      },
-      "required": ["component"]
     },
     "Finish": {
       "type": "object",
@@ -165,10 +139,6 @@
         { "type": "array" }
       ]
     },
-    "Flag": {
-      "type": "string",
-      "enum": ["fullCourseYellow", "safetyCar", "redFlag", "greenFlag"]
-    },
     "Rating": {
       "type": "string",
       "enum": ["fastest", "personalBest", "standard"],
@@ -200,12 +170,9 @@
         { "$ref": "#/components/Post" },
         { "$ref": "#/components/CarPost" },
         { "$ref": "#/components/Text" },
-        { "$ref": "#/components/RaceControlAvatar" },
-        { "$ref": "#/components/PitWindowAvatar" },
         { "$ref": "#/components/FastestLap" },
         { "$ref": "#/components/PitStop" },
         { "$ref": "#/components/PitWindow" },
-        { "$ref": "#/components/FinishAvatar" },
         { "$ref": "#/components/Finish" },
         { "$ref": "#/components/Chasing" }
       ]

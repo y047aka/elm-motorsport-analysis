@@ -31,13 +31,10 @@ pub mod Round.TimelineFeed {
     /// The components a post's slots hold, as this side builds them.
     pub enum Node with Eq {
         case Text(String)
-        case RaceControlAvatar(Option[Flag])
-        case PitWindowAvatar
         case PitStop(Option[StopLaps])
         case Chasing(String, Int32)
         case FastestLap(String, Duration, Segments)
         case PitWindow(List[Stop])
-        case FinishAvatar
         case Finish(List[Finisher])
     }
 
@@ -60,10 +57,10 @@ pub mod Round.TimelineFeed {
         case MiniSectors(List[(String, Option[(Duration, Rating)])])
     }
 
-    /// Who posted: a car on the grid, which the app draws from its number alone, or anyone else, drawn from the avatar, the headline and the author given.
+    /// Who posted: a car on the grid, which the app draws from its number alone, or anyone else, drawn from the headline and the author given.
     pub enum By with Eq {
         case Car(String)
-        case Frame(Node, Node, Node)
+        case Frame(Node, Node)
     }
 
     pub type alias Post = {
@@ -145,7 +142,7 @@ pub mod Round.TimelineFeed {
                     place,
                     {
                         elapsed = first#event#elapsed,
-                        by = By.Frame(Node.FinishAvatar, Node.Text("Chequered flag"), Node.Text("Race Control")),
+                        by = By.Frame(Node.Text("Chequered flag"), Node.Text("Race Control")),
                         body = Node.Finish(finishers),
                         stamp = stamp(first#event#elapsed, first#event#lap)
                     }
@@ -226,7 +223,7 @@ pub mod Round.TimelineFeed {
                     place,
                     {
                         elapsed = elapsed,
-                        by = By.Frame(Node.PitWindowAvatar, Node.Text("Pit window"), Node.Text("Pit lane")),
+                        by = By.Frame(Node.Text("Pit window"), Node.Text("Pit lane")),
                         body = Node.PitWindow(stops),
                         stamp = stamp(elapsed, lap)
                     }
@@ -276,12 +273,11 @@ pub mod Round.TimelineFeed {
     def by(eventType: EventType, onTheGrid: Bool): By =
         match (eventType, onTheGrid) {
             case (EventType.Of(carNumber, _), true) => By.Car(carNumber)
-            case (EventType.Flag(flag), _)          => raceControl(Some(flag))
-            case _                                  => raceControl(None)
+            case _                                  => raceControl()
         }
 
-    def raceControl(flag: Option[Flag]): By =
-        By.Frame(Node.RaceControlAvatar(flag), Node.Text("Field"), Node.Text("Race Control"))
+    def raceControl(): By =
+        By.Frame(Node.Text("Field"), Node.Text("Race Control"))
 
     def body(f: Field, item: Detailed): Node =
         match (item#event#eventType, item#detail) {
@@ -386,12 +382,10 @@ pub mod Round.TimelineFeed {
             case By.Car(carNumber) =>
                 component(id, "CarPost", List.append(moment, ("carNumber", JString(carNumber)) :: body)) ::
                 nodeComponent("${id}.body", p#body) :: Nil
-            case By.Frame(avatar, headline, author) =>
+            case By.Frame(headline, author) =>
                 component(id, "Post", moment ::: (
-                    ("avatar", JString("${id}.avatar")) ::
                     ("headline", JString("${id}.headline")) ::
                     ("author", JString("${id}.author")) :: body)) ::
-                nodeComponent("${id}.avatar", avatar) ::
                 nodeComponent("${id}.headline", headline) ::
                 nodeComponent("${id}.author", author) ::
                 nodeComponent("${id}.body", p#body) :: Nil
@@ -400,15 +394,8 @@ pub mod Round.TimelineFeed {
     def nodeComponent(id: String, node: Node): Component =
         match node {
             case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil)
-            case Node.PitWindowAvatar       => component(id, "PitWindowAvatar", Nil)
             case Node.PitWindow(stops)      => component(id, "PitWindow", ("stops", stopsJson(stops)) :: Nil)
-            case Node.FinishAvatar          => component(id, "FinishAvatar", Nil)
             case Node.Finish(finishers)     => component(id, "Finish", ("finishers", finishersJson(finishers)) :: Nil)
-            case Node.RaceControlAvatar(f)  =>
-                component(id, "RaceControlAvatar", match f {
-                    case Some(flag) => ("flag", JString(Motorsport.Flag.toString(flag))) :: Nil
-                    case None       => Nil
-                })
             case Node.PitStop(laps) =>
                 component(id, "PitStop", stopJson(laps))
             case Node.Chasing(ahead, ms) =>

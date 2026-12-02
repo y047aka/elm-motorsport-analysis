@@ -52,7 +52,6 @@ init { perPage } =
 -}
 type alias Post msg =
     { key : String
-    , avatar : Html msg
     , headline : Html msg
     , time : String
     , author : Html msg
@@ -121,16 +120,12 @@ row post_ =
         [ Attributes.class "grid border-t border-border/70 first:border-t-0"
         , Attributes.attribute "data-timeline-row" ""
         ]
-        [ div [ Attributes.class "grid grid-cols-[auto_1fr] gap-x-2.5 py-2" ]
-            [ post_.avatar
-            , postText post_
-            ]
-        ]
+        [ postText post_ ]
 
 
 postText : Post msg -> Html msg
 postText post_ =
-    div [ Attributes.class "min-w-0" ]
+    div [ Attributes.class "min-w-0 py-2" ]
         [ div [ Attributes.class "flex items-baseline gap-x-1.5" ]
             [ post_.headline
             , span [ Attributes.class "ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground" ]

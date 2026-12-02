@@ -23,7 +23,6 @@ import Dict
 import Json.Decode as Decode exposing (Decoder)
 import Json.Decode.Extra exposing (optionalNullableField)
 import Motorsport.Duration exposing (Duration)
-import Motorsport.Flag as Flag exposing (Flag)
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector exposing (MiniSectors)
 import Motorsport.Race.Car exposing (CarNumber)
@@ -68,22 +67,19 @@ type alias Post =
     }
 
 
-{-| A `CarPost`'s car, or a `Post`'s three slots.
+{-| A `CarPost`'s car, or a `Post`'s two slots.
 -}
 type By
     = ByCar CarNumber
-    | ByFrame { avatar : Node, headline : Node, author : Node }
+    | ByFrame { headline : Node, author : Node }
 
 
 type Node
     = Text String
-    | RaceControlAvatar (Maybe Flag)
-    | PitWindowAvatar
     | PitStop { laneTime : Maybe Duration, seat : Maybe Seat }
     | Chasing CarNumber Int
     | FastestLap { driver : String, time : Duration, segments : Segments }
     | PitWindow (List Stop)
-    | FinishAvatar
     | Finish (List Finisher)
 
 
@@ -165,8 +161,7 @@ post s c =
                     Result.map ByCar (string c "carNumber")
 
                 "Post" ->
-                    Result.map3 (\avatar headline author -> ByFrame { avatar = avatar, headline = headline, author = author })
-                        (slot "avatar")
+                    Result.map2 (\headline author -> ByFrame { headline = headline, author = author })
                         (slot "headline")
                         (slot "author")
 
@@ -186,19 +181,9 @@ node c =
         "Text" ->
             Result.map Text (string c "text")
 
-        "RaceControlAvatar" ->
-            A2ui.optional flagDecoder c "flag"
-                |> Result.map RaceControlAvatar
-
-        "PitWindowAvatar" ->
-            Ok PitWindowAvatar
-
         "PitWindow" ->
             A2ui.required (Decode.list stopDecoder) c "stops"
                 |> Result.map PitWindow
-
-        "FinishAvatar" ->
-            Ok FinishAvatar
 
         "Finish" ->
             A2ui.required (Decode.list finisherDecoder) c "finishers"
@@ -301,17 +286,6 @@ bySector list =
             Dict.fromList (List.map (\cell -> ( cell.name, cell.value )) list)
     in
     Sector.initialize (\sector -> Dict.get (Sector.toString sector) byName |> Maybe.andThen identity)
-
-
-flagDecoder : Decoder Flag
-flagDecoder =
-    Decode.string
-        |> Decode.andThen
-            (\name ->
-                Flag.fromString name
-                    |> Maybe.map Decode.succeed
-                    |> Maybe.withDefault (Decode.fail ("no flag " ++ name))
-            )
 
 
 ratingDecoder : Decoder PerformanceLevel

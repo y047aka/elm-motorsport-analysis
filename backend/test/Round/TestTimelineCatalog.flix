@@ -343,7 +343,7 @@ pub mod Round.TestTimelineCatalog {
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Feed\", \"empty\": \"e\", \"end\": \"n\", \"children\": { \"componentId\": \"b\", \"path\": \"/p\" } }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"FastestLap\", \"driver\": \"d\", \"grain\": \"laps\", \"cells\": [] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"FastestLap\", \"driver\": \"d\", \"grain\": \"sectors\", \"cells\": [{ \"name\": \"S1\", \"time\": 1 }] }"));
-        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"RaceControlAvatar\", \"flag\": \"chequered\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"RaceControlAvatar\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": \"t\", \"colour\": \"red\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"handedOver\": \"A\" }] }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"driver\": \"B\" }] }"));

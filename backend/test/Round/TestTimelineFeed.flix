@@ -43,20 +43,21 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(lineHolding("{ \"id\": \"p0\", \"component\": \"Post\"", lines));
         Assert.assertTrue(lineHolding("{ \"id\": \"p1\", \"component\": \"Post\"", lines))
 
-    /// Race control posts the field's own events, and wears the flag it shows.
+    /// Race control posts the field's own events, and the flag it shows is the post's body.
     @Test
-    def raceControlWearsTheFlagItShows(): Unit \ Assert =
+    def raceControlPostsTheFieldsOwnEvents(): Unit \ Assert =
         let posts = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil);
         Assert.assertTrue(List.map(p -> p#by, posts) ==
-            By.Frame(Node.RaceControlAvatar(None), Node.Text("Field"), Node.Text("Race Control")) ::
-            By.Frame(Node.RaceControlAvatar(Some(Flag.SafetyCar)), Node.Text("Field"), Node.Text("Race Control")) :: Nil)
+            By.Frame(Node.Text("Field"), Node.Text("Race Control")) ::
+            By.Frame(Node.Text("Field"), Node.Text("Race Control")) :: Nil);
+        Assert.assertTrue(List.map(p -> p#body, posts) == Node.Text("Race Start") :: Node.Text("Safety Car") :: Nil)
 
     /// A car the grid has no row for is posted by race control, as the app would have drawn it with nothing to look it up by.
     @Test
     def aCarOffTheGridIsPostedByRaceControl(): Unit \ Assert =
         match TimelineFeed.posts(noField(), at(0, EventType.Of("99", CarEvent.Retired), Some(3)) :: Nil) {
             case p :: Nil =>
-                Assert.assertTrue(p#by == By.Frame(Node.RaceControlAvatar(None), Node.Text("Field"), Node.Text("Race Control")));
+                Assert.assertTrue(p#by == By.Frame(Node.Text("Field"), Node.Text("Race Control")));
                 Assert.assertTrue(p#body == Node.Text("Retired"))
             case _ => Assert.assertTrue(false)
         }
@@ -106,7 +107,7 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(List.map(p -> p#stamp, posts) == "10:00 · Lap 12" :: "11:20 · Lap 12" :: Nil);
         Assert.assertTrue(stopsOf(posts) == 2 :: 0 :: Nil);
         Assert.assertTrue(List.map(p -> p#by, posts) ==
-            By.Frame(Node.PitWindowAvatar, Node.Text("Pit window"), Node.Text("Pit lane")) ::
+            By.Frame(Node.Text("Pit window"), Node.Text("Pit lane")) ::
             By.Car("8") :: Nil)
 
     /// A window closes ninety seconds after it opened, however steadily the stops keep
@@ -180,8 +181,8 @@ pub mod Round.TestTimelineFeed {
             finishAt(21605000, "8", 380) :: finishAt(21900000, "99", 300) :: Nil);
         Assert.assertTrue(List.map(p -> p#stamp, posts) == "6:00:00 · Lap 380" :: "6:00:01 · Lap 379" :: Nil);
         Assert.assertTrue(List.map(p -> p#by, posts) ==
-            By.Frame(Node.FinishAvatar, Node.Text("Chequered flag"), Node.Text("Race Control")) ::
-            By.Frame(Node.RaceControlAvatar(None), Node.Text("Field"), Node.Text("Race Control")) :: Nil);
+            By.Frame(Node.Text("Chequered flag"), Node.Text("Race Control")) ::
+            By.Frame(Node.Text("Field"), Node.Text("Race Control")) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) |> List.head == Some(Node.Finish(
             ("7", Util.Duration.fromMillis(21600500)) ::
             ("8", Util.Duration.fromMillis(21605000)) ::

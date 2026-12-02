@@ -7,7 +7,6 @@ import Dict
 import Expect
 import Internal.Jsonl as Jsonl
 import Json.Encode as Encode
-import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector as MiniSector
 import Test exposing (Test, describe, test)
@@ -36,7 +35,7 @@ cotaLines : String
 cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p3", "p40"] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "avatar": "p1.avatar", "headline": "p1.headline", "author": "p1.author", "body": "p1.body" }, { "id": "p1.avatar", "component": "RaceControlAvatar", "flag": "safetyCar" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.author", "component": "Text", "text": "Race Control" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline", "author": "p1.author", "body": "p1.body" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.author", "component": "Text", "text": "Race Control" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 226693, "stamp": "3:46 · Lap 1", "carNumber": "77", "body": "p2.body" }, { "id": "p2.body", "component": "Chasing", "ahead": "88", "msPerLap": 1041 }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "carNumber": "83", "body": "p3.body" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "carNumber": "87", "body": "p40.body" }, { "id": "p40.body", "component": "PitStop", "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] } }"""
@@ -53,7 +52,7 @@ backend =
                 |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), p.by, p.body )))
                 |> Expect.equal
                     (Ok
-                        [ ( ( "p1", 199104, "3:19" ), ByFrame { avatar = RaceControlAvatar (Just SafetyCar), headline = Text "Field", author = Text "Race Control" }, Text "Safety Car" )
+                        [ ( ( "p1", 199104, "3:19" ), ByFrame { headline = Text "Field", author = Text "Race Control" }, Text "Safety Car" )
                         , ( ( "p2", 226693, "3:46 · Lap 1" ), ByCar "77", Chasing "88" 1041 )
                         , ( ( "p3", 387414, "6:27 · Lap 2" )
                           , ByCar "83"
@@ -91,7 +90,6 @@ nothing, so the read alone would notice nothing.
 type alias Shapes =
     { posts : Int
     , carPosts : Int
-    , flaggedAvatars : Int
     , textBodies : Int
     , stops : Int
     , stopsLaneTime : Int
@@ -179,21 +177,6 @@ shapes f =
                     _ ->
                         0
             )
-    , flaggedAvatars =
-        each
-            (\p ->
-                case p.by of
-                    ByFrame { avatar } ->
-                        case avatar of
-                            RaceControlAvatar (Just _) ->
-                                1
-
-                            _ ->
-                                0
-
-                    _ ->
-                        0
-            )
     , textBodies =
         each
             (\p ->
@@ -275,7 +258,6 @@ leMans : Shapes
 leMans =
     { posts = 977
     , carPosts = 525
-    , flaggedAvatars = 24
     , textBodies = 48
     , stops = 404
     , stopsLaneTime = 404
@@ -298,7 +280,6 @@ cota : Shapes
 cota =
     { posts = 227
     , carPosts = 180
-    , flaggedAvatars = 16
     , textBodies = 28
     , stops = 40
     , stopsLaneTime = 40
@@ -354,13 +335,11 @@ handBuilt given posts extra =
             [ component id
                 "Post"
                 [ ( "elapsed", Encode.int elapsed )
-                , ( "avatar", Encode.string (id ++ ".avatar") )
                 , ( "headline", Encode.string (id ++ ".headline") )
                 , ( "author", Encode.string (id ++ ".author") )
                 , ( "body", Encode.string (id ++ ".body") )
                 , ( "stamp", Encode.string "" )
                 ]
-            , component (id ++ ".avatar") "RaceControlAvatar" []
             , component (id ++ ".headline") "Text" [ ( "text", Encode.string "Field" ) ]
             , component (id ++ ".author") "Text" [ ( "text", Encode.string "Race Control" ) ]
             , component (id ++ ".body")

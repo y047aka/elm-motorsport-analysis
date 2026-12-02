@@ -17,7 +17,6 @@ import Html.Events exposing (onClick)
 import Html.Lazy
 import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
-import Motorsport.Flag exposing (Flag(..))
 import Motorsport.Instant as Instant exposing (Instant)
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Lap.SegmentStrip as SegmentStrip
@@ -25,7 +24,6 @@ import Motorsport.Race.Car exposing (Car)
 import PersonName.Parse exposing (fromUppercasedSurname)
 import TimelineFeed exposing (Surface)
 import TimelineFeed.Catalog as Catalog
-import View.CarNumberBadge as CarNumberBadge
 import View.ClassMark as ClassMark
 import View.Feed as Feed
 
@@ -125,9 +123,6 @@ post compare carsByNumber bucket p =
         clock =
             bucket * Feed.step
 
-        reached =
-            reachedCount clock p.body
-
         frame =
             case p.by of
                 Catalog.ByCar carNumber ->
@@ -135,28 +130,16 @@ post compare carsByNumber bucket p =
                         car =
                             Dict.get carNumber carsByNumber
                     in
-                    { avatar = carAvatar car
-                    , headline = carLabel carNumber car
+                    { headline = carLabel carNumber car
                     , author = text (car |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "")
                     }
 
                 Catalog.ByFrame slots ->
-                    { avatar =
-                        case slots.avatar of
-                            Catalog.PitWindowAvatar ->
-                                pitAvatar reached
-
-                            Catalog.FinishAvatar ->
-                                finishAvatar reached
-
-                            _ ->
-                                node carsByNumber clock slots.avatar
-                    , headline = node carsByNumber clock slots.headline
+                    { headline = node carsByNumber clock slots.headline
                     , author = node carsByNumber clock slots.author
                     }
     in
     { key = p.key
-    , avatar = frame.avatar
     , headline = frame.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , author = frame.author
@@ -171,35 +154,7 @@ post compare carsByNumber bucket p =
     }
 
 
-{-| How many of a window's stops, or of the cars taking the flag, the race clock has
-reached: a post shows no car the clock has not seen, so it arrives one car at a time.
--}
-reachedCount : Int -> Catalog.Node -> Int
-reachedCount clock body =
-    case body of
-        Catalog.PitWindow stops ->
-            List.length (List.filter (\s -> s.enteredAt <= clock) stops)
-
-        Catalog.Finish finishers ->
-            List.length (List.filter (\f -> f.crossedAt <= clock) finishers)
-
-        _ ->
-            0
-
-
-{-| The window's avatar: how many of its stops the clock has reached.
--}
-pitAvatar : Int -> Html msg
-pitAvatar count =
-    CarNumberBadge.circle
-        { ground = "bg-blue-600 text-blue-50 text-[10px] font-bold tabular-nums"
-        , colour = Nothing
-        , label = String.fromInt count
-        , mark = Nothing
-        }
-
-
-{-| A post's body, or one of a `Post`'s four slots.
+{-| A post's body, or one of a `Post`'s three slots.
 Cars are looked up in the field, so a body naming a second car is drawn with its class.
 -}
 node : Dict String Car -> Int -> Catalog.Node -> Html msg
@@ -207,15 +162,6 @@ node carsByNumber clock n =
     case n of
         Catalog.Text string ->
             text string
-
-        Catalog.RaceControlAvatar flag ->
-            raceControl flag
-
-        Catalog.PitWindowAvatar ->
-            pitAvatar 0
-
-        Catalog.FinishAvatar ->
-            finishAvatar 0
 
         Catalog.Finish finishers ->
             let
@@ -338,18 +284,6 @@ widthOf reached =
             ""
 
 
-{-| The chequered flag's avatar: how many cars the clock has seen take it.
--}
-finishAvatar : Int -> Html msg
-finishAvatar count =
-    CarNumberBadge.circle
-        { ground = "bg-neutral-900 text-neutral-50 ring-1 ring-neutral-400 text-[10px] font-bold tabular-nums"
-        , colour = Nothing
-        , label = String.fromInt count
-        , mark = Nothing
-        }
-
-
 {-| How many cars have taken the flag so far.
 -}
 finishedCount : List Catalog.Finisher -> String
@@ -405,15 +339,6 @@ battle compare cars clock chasing ahead body =
         ]
 
 
-{-| A car the field has no row for wears race control's plain avatar and no class mark: the agent names cars, and the field is what says how one looks.
--}
-carAvatar : Maybe Car -> Html msg
-carAvatar car =
-    car
-        |> Maybe.map (.metadata >> CarNumberBadge.viewAvatar)
-        |> Maybe.withDefault (raceControl Nothing)
-
-
 carLabel : String -> Maybe Car -> Html msg
 carLabel carNumber car =
     div [ Attributes.class "flex items-center gap-x-1.5" ]
@@ -457,34 +382,3 @@ driverName name =
 driverNamed : String -> Maybe Driver
 driverNamed =
     fromUppercasedSurname >> Maybe.map Driver.fromName
-
-
-raceControl : Maybe Flag -> Html msg
-raceControl flag =
-    CarNumberBadge.circle
-        { ground = "text-[9px] font-bold " ++ flagColor flag
-        , colour = Nothing
-        , label = "RC"
-        , mark = Nothing
-        }
-
-
-{-| The colours the app already wears the flags in: `PlaybackControls`'s chips, except green, whose chip is a translucent one.
--}
-flagColor : Maybe Flag -> String
-flagColor flag =
-    case flag of
-        Just FullCourseYellow ->
-            "bg-yellow-400 text-yellow-950"
-
-        Just SafetyCar ->
-            "bg-orange-500 text-orange-950"
-
-        Just RedFlag ->
-            "bg-red-600 text-white"
-
-        Just GreenFlag ->
-            "bg-green-500 text-green-950"
-
-        Nothing ->
-            "bg-muted text-muted-foreground"
