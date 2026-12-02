@@ -187,7 +187,7 @@ node carsByNumber clock n =
                     List.filter (\f -> f.crossedAt <= clock) finishers
             in
             div [ Attributes.class "grid gap-y-1" ]
-                [ byClass carsByNumber .carNumber carFinish crossed
+                [ byClass carsByNumber .carNumber finishRows carFinish crossed
                 , div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
                     [ text (finishedCount crossed) ]
                 ]
@@ -196,16 +196,12 @@ node carsByNumber clock n =
             let
                 reached =
                     List.filter (\s -> s.enteredAt <= clock) stops
-
-                changed =
-                    List.filterMap changedSeat reached
             in
             div [ Attributes.class "grid gap-y-1" ]
-                (byClass carsByNumber .carNumber carStop reached
-                    :: div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
-                        [ text (widthOf reached) ]
-                    :: seatLines changed
-                )
+                [ byClass carsByNumber .carNumber stopRows carStop reached
+                , div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
+                    [ text (widthOf reached) ]
+                ]
 
         Catalog.Chasing ahead ms ->
             div [ Attributes.class "flex items-center gap-x-1.5" ]
@@ -230,30 +226,6 @@ node carsByNumber clock n =
                     Catalog.BySectors sectors ->
                         SegmentStrip.sectorsRated sectors
                 ]
-
-
-{-| The stop of a wave that changed driver, beside its car's number. A wave whose stops kept
-their drivers makes no line: it stands under the field, and names the drivers it changed.
--}
-changedSeat : Catalog.Stop -> Maybe ( String, Catalog.Seat )
-changedSeat stop =
-    stop.seat
-        |> Maybe.andThen (\seat -> Maybe.map (\_ -> ( stop.carNumber, seat )) seat.handedOver)
-
-
-{-| The handovers a wave made, one line each. A wave whose stops kept their drivers makes no
-line.
--}
-seatLines : List ( String, Catalog.Seat ) -> List (Html msg)
-seatLines changed =
-    case changed of
-        [] ->
-            []
-
-        _ ->
-            [ div [ Attributes.class "grid gap-y-0.5 text-[11px] leading-tight text-muted-foreground" ]
-                (List.map (\( carNumber, seat ) -> div [] [ text ("#" ++ carNumber ++ "  " ++ seatText seat) ]) changed)
-            ]
 
 
 {-| The driver the stop's post stands under, and the one it came in under where that was
@@ -301,12 +273,12 @@ finishedCount crossed =
 
 
 {-| The cars of a post about the field, grouped by class in the order the grid lists them,
-each class named once above its cars, which take the body's whole width. Within a class the
-cars keep the order the post lists them in, which is the order the clock reached them. A car
-the field has no row for stands in the last group, under no name.
+each class named once above its cars, which `arrange` lays out. Within a class the cars keep
+the order the post lists them in, which is the order the clock reached them. A car the field
+has no row for stands in the last group, under no name.
 -}
-byClass : Dict String Car -> (a -> String) -> (Maybe Car -> a -> Html msg) -> List a -> Html msg
-byClass carsByNumber carNumberOf draw items =
+byClass : Dict String Car -> (a -> String) -> String -> (Maybe Car -> a -> Html msg) -> List a -> Html msg
+byClass carsByNumber carNumberOf arrange draw items =
     let
         carOf item =
             Dict.get (carNumberOf item) carsByNumber
@@ -323,7 +295,7 @@ byClass carsByNumber carNumberOf draw items =
 
                   else
                     ClassMark.name class_
-                , div [ Attributes.class "flex flex-wrap gap-x-2.5 gap-y-0.5" ]
+                , div [ Attributes.class arrange ]
                     (items |> List.filter (\item -> classOf item == class_) |> List.map (\item -> draw (carOf item) item))
                 ]
     in
@@ -336,6 +308,21 @@ byClass carsByNumber carNumberOf draw items =
         )
 
 
+{-| The flag's cars stand side by side, as many to a row as the body is wide.
+-}
+finishRows : String
+finishRows =
+    "flex flex-wrap gap-x-2.5 gap-y-0.5"
+
+
+{-| A window's stops stand one to a row, in three columns every row of the class shares: the
+car, the lane's time, and the handover where the stop made one.
+-}
+stopRows : String
+stopRows =
+    "grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5"
+
+
 {-| A car that took the flag: its maker's badge beside its number. Its class is the group it
 stands in.
 -}
@@ -344,17 +331,31 @@ carFinish car f =
     badge car f.carNumber
 
 
-{-| A car of the window: its maker's badge beside its number, and how long the lane took where
-the round timed it. Its class is the group it stands in.
+{-| A stop of the window, a row of `stopRows`: its car's badge, how long the lane took where
+the round timed it, and to its right the handover where the stop changed driver. A stop that
+kept its driver names nobody. Its class is the group it stands in.
 -}
 carStop : Maybe Car -> Catalog.Stop -> Html msg
 carStop car s =
-    span [ Attributes.class "inline-flex items-center gap-x-0.5 tabular-nums" ]
+    div [ Attributes.class "col-span-3 grid grid-cols-subgrid items-center" ]
         [ badge car s.carNumber
-        , s.laneTime
-            |> Maybe.map (\t -> span [ Attributes.class "text-muted-foreground" ] [ text (Duration.toStringToSeconds t) ])
-            |> Maybe.withDefault (text "")
+        , span [ Attributes.class "tabular-nums text-muted-foreground" ]
+            [ text (Maybe.map Duration.toStringToSeconds s.laneTime |> Maybe.withDefault "") ]
+        , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
+            [ text (handover s.seat) ]
         ]
+
+
+{-| The stop's handover, spelled as a lone stop's is. A stop that kept its driver made none.
+-}
+handover : Maybe Catalog.Seat -> String
+handover seat =
+    case seat of
+        Just one ->
+            Maybe.map (\_ -> seatText one) one.handedOver |> Maybe.withDefault ""
+
+        Nothing ->
+            ""
 
 
 {-| The badge the rest of the app rows a car with. A car the field has no row for has no
