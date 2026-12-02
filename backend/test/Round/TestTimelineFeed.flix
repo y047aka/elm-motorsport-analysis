@@ -63,16 +63,16 @@ pub mod Round.TestTimelineFeed {
             case _ => Assert.assertTrue(false)
         }
 
-    /// A handover is named only where the two laps either side were driven by two people.
+    /// A stop the two laps either side name one driver for hands the car to nobody.
     @Test
-    def aDriverChangeOneDriverDroveBothSidesOfIsTheGenericLine(): Unit \ Assert =
+    def aStopThatKeptItsDriverNamesNobody(): Unit \ Assert =
         let f = {
             teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty())),
             lanes   = Map.empty()
         };
-        match TimelineFeed.posts(f, at(0, EventType.Of("7", CarEvent.DriverChange), Some(1)) :: Nil) {
-            case p :: Nil => Assert.assertTrue(p#body == Node.Text("Driver Change"))
+        match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
+            case p :: Nil => Assert.assertTrue(p#body == Node.PitStop(None, None))
             case _        => Assert.assertTrue(false)
         }
 
@@ -129,7 +129,7 @@ pub mod Round.TestTimelineFeed {
             lanes   = Map.insert(("8", 13), Util.Duration.fromMillis(41121), Map.empty())
         };
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
-        Assert.assertTrue(List.map(p -> p#body, posts) == Node.Text("Pit Stop · 41.121") :: Nil)
+        Assert.assertTrue(List.map(p -> p#body, posts) == Node.PitStop(Some(Util.Duration.fromMillis(41121)), None) :: Nil)
 
     /// A stop that changed driver names both drivers on the window: the wave is drawn as one
     /// post, and the handover has nowhere else to be said.
@@ -163,13 +163,13 @@ pub mod Round.TestTimelineFeed {
     def header(): String =
         "NUMBER;DRIVER_NUMBER;LAP_NUMBER;LAP_TIME;LAP_IMPROVEMENT;CROSSING_FINISH_LINE_IN_PIT;S1;S1_IMPROVEMENT;S2;S2_IMPROVEMENT;S3;S3_IMPROVEMENT;KPH;ELAPSED;HOUR;S1_LARGE;S2_LARGE;S3_LARGE;TOP_SPEED;DRIVER_NAME;PIT_TIME;CLASS;GROUP;TEAM;MANUFACTURER;FLAG_AT_FL;S1_SECONDS;S2_SECONDS;S3_SECONDS"
 
-    /// `Round.TestRender`'s three rows: car 12 changes from Will STEVENS to Robin FRIJNS and sets the class's fastest lap on the lap it changed onto.
+    /// `Round.TestRender`'s three rows: car 12 boxes at the end of its first lap and is handed from Will STEVENS to Robin FRIJNS, who sets the class's fastest lap on the lap out.
     def sampleRawLaps(): List[RawLap] =
         let csv =
             header() + "\n" +
-            "12;1;1;1:35.365;0;;23.155;0;29.928;0;42.282;0;160.7;1:35.365;11:02:00.000;;;;310.5;Will STEVENS;;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;\n" +
+            "12;1;1;1:35.365;0;B;23.155;0;29.928;0;42.282;0;160.7;1:35.365;11:02:00.000;;;;310.5;Will STEVENS;;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;\n" +
             "7;1;1;1:33.291;0;;23.119;0;29.188;0;40.984;0;175.0;1:33.291;11:02:00.000;;;;298.6;Kamui KOBAYASHI;;HYPERCAR;H;Toyota Gazoo Racing;Toyota;GF;;;\n" +
-            "12;2;2;1:32.245;1;;22.500;1;29.100;1;40.645;1;165.2;3:07.610;11:03:32.000;;;;312.0;Robin FRIJNS;;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;";
+            "12;2;2;1:32.245;1;;22.500;1;29.100;1;40.645;1;165.2;3:07.610;11:03:32.000;;;;312.0;Robin FRIJNS;1:03.000;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;";
         match Decode.decodeCustom(
             {fieldSeparator = ';'},
             FieldNames.FieldNamesFromFirstRow,
@@ -210,12 +210,14 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(lineHolding("\"carNumber\": \"12\", \"body\"", lines));
         Assert.assertTrue(not lineHolding("Hertz Team JOTA", lines))
 
-    /// The two names travel as the feed spells them: how a name is shortened is the app's.
+    /// The two names travel as the feed spells them, on the stop that made the change: how a
+    /// name is shortened is the app's.
     @Test
-    def aDriverChangeNamesTheDriversOfTheLapsEitherSide(): Unit \ {Assert, IO} =
+    def aStopNamesTheDriversItHandedTheCarBetween(): Unit \ {Assert, IO} =
+        let lines = eventsOf(sampleRawLaps());
+        Assert.assertTrue(lineHolding("\"component\": \"PitStop\"", lines));
         Assert.assertTrue(lineHolding(
-            "\"component\": \"Handover\", \"handedOver\": \"Will STEVENS\", \"tookOver\": \"Robin FRIJNS\"",
-            eventsOf(sampleRawLaps())))
+            "\"handedOver\": \"Will STEVENS\", \"tookOver\": \"Robin FRIJNS\"", lines))
 
     @Test
     def theFastestLapIsTheDriverTheTimeAndTheSegmentsRated(): Unit \ {Assert, IO} =

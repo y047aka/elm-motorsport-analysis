@@ -33,14 +33,6 @@ type alias Model =
     Feed.Model
 
 
-{-| A car handed from one driver to another, both spelled as the timing feed spells them.
--}
-type alias Handover =
-    { handedOver : String
-    , tookOver : String
-    }
-
-
 init : Model
 init =
     Feed.init { perPage = 30 }
@@ -219,8 +211,13 @@ node carsByNumber clock n =
                     :: handoverLines changed
                 )
 
-        Catalog.Handover handover ->
-            text (handoverText handover)
+        Catalog.PitStop { laneTime, handover } ->
+            let
+                names =
+                    Maybe.map (\h -> [ text (handoverText h) ]) handover
+                        |> Maybe.withDefault []
+            in
+            div [ Attributes.class "grid gap-y-0.5" ] (text (pitStop laneTime) :: names)
 
         Catalog.FastestLap { driver, time, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
@@ -235,9 +232,22 @@ node carsByNumber clock n =
                 ]
 
 
+{-| What a lone stop's post says: what happened, and how long the lane took where the round
+timed it.
+-}
+pitStop : Maybe Duration -> String
+pitStop laneTime =
+    let
+        lane =
+            Maybe.map (\t -> " · " ++ Duration.toString t) laneTime
+                |> Maybe.withDefault ""
+    in
+    "Pit Stop" ++ lane
+
+
 {-| The stops of a wave that changed driver, each beside its car's number.
 -}
-handoverOf : Catalog.Stop -> Maybe ( String, Handover )
+handoverOf : Catalog.Stop -> Maybe ( String, Catalog.Handover )
 handoverOf stop =
     Maybe.map (\handover -> ( stop.carNumber, handover )) stop.handover
 
@@ -245,7 +255,7 @@ handoverOf stop =
 {-| The handovers a wave made, one line each. A wave whose stops kept their drivers makes no
 line.
 -}
-handoverLines : List ( String, Handover ) -> List (Html msg)
+handoverLines : List ( String, Catalog.Handover ) -> List (Html msg)
 handoverLines changed =
     case changed of
         [] ->
@@ -260,7 +270,7 @@ handoverLines changed =
 {-| The pair, shortened the way the app spells a driver; a name it cannot parse arrives as
 the timing feed spelled it.
 -}
-handoverText : Handover -> String
+handoverText : Catalog.Handover -> String
 handoverText { handedOver, tookOver } =
     Maybe.map2 Driver.handover (driverNamed handedOver) (driverNamed tookOver)
         |> Maybe.withDefault (handedOver ++ " → " ++ tookOver)

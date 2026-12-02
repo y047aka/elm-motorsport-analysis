@@ -72,15 +72,18 @@
       },
       "required": ["component", "driver", "time", "grain", "cells"]
     },
-    "Handover": {
+    "PitStop": {
       "type": "object",
-      "description": "A car handed from one driver to another, shortened by the renderer.",
+      "description": "One car's turn down the lane: how long the lane took where the round timed it, and the pair it handed the car to where the stop changed driver. The renderer spells the time and shortens the names.",
       "properties": {
-        "component": { "const": "Handover" },
-        "handedOver": { "type": "string", "description": "As the timing feed spells it." },
+        "component": { "const": "PitStop" },
+        "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
+        "handedOver": { "type": "string", "description": "As the timing feed spells it. Present with `tookOver` where the stop changed driver." },
         "tookOver": { "type": "string", "description": "As the timing feed spells it." }
       },
-      "required": ["component", "handedOver", "tookOver"]
+      "required": ["component"],
+      "dependentRequired": { "handedOver": ["tookOver"], "tookOver": ["handedOver"] },
+      "additionalProperties": false
     },
     "PitWindowAvatar": {
       "type": "object",
@@ -162,7 +165,7 @@
         { "$ref": "#/components/RaceControlAvatar" },
         { "$ref": "#/components/PitWindowAvatar" },
         { "$ref": "#/components/FastestLap" },
-        { "$ref": "#/components/Handover" },
+        { "$ref": "#/components/PitStop" },
         { "$ref": "#/components/PitWindow" }
       ]
     },

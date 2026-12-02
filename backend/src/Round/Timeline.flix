@@ -79,8 +79,7 @@ pub mod Round.Timeline {
             flags         = Round.Index.flags(entry),
             overtakes     = overtakes(entry),
             pitStops      = pitStops(entry),
-            fastestLaps   = fastestLaps(entry),
-            driverChanges = driverChanges(entry)
+            fastestLaps   = fastestLaps(entry)
         })
 
     // ------------------------------------------------------------------ cars
@@ -121,37 +120,6 @@ pub mod Round.Timeline {
             "ORDER BY elapsed_ms" :: Nil,
             Map#{ "scope" => Laps.scope(entry, Nil) },
             (c#carNumber, c#elapsedMs, c#lapNumber))
-            |> Sql.reading(match (carNumber, elapsed, lapNumber) ->
-                {
-                    carNumber = carNumber,
-                    elapsed = Util.Duration.fromMillis(elapsed),
-                    lapNumber = lapNumber
-                })
-            |> Sql.selectAll
-
-    // --------------------------------------------------------- driver changes
-
-    /// Every lap whose driver is not the one of the car's lap before it, timed at
-    /// that lap before's crossing: the lap in progress from there on is the new
-    /// driver's, which is when the app reads the car as theirs. Not only out-laps,
-    /// though every change in the rounds loaded falls on one.
-    def driverChanges(entry: Entry): List[Timeline.DriverChange] \ DbRead + RawSql =
-        let c = Laps.columns();
-        let handed = {
-            at  = Schema.derived("handed_at", "int", Sql.int),
-            lap = Schema.derived("handed_lap", "int", Sql.int)
-        };
-        Sql.statement(
-            "WITH seated AS (SELECT car_number, driver_number," ::
-            "LAG(driver_number) OVER (PARTITION BY car_number ORDER BY lap_number) AS prior," ::
-            "LAG(elapsed_ms) OVER (PARTITION BY car_number ORDER BY lap_number) AS handed_at," ::
-            "LAG(lap_number) OVER (PARTITION BY car_number ORDER BY lap_number) AS handed_lap" ::
-            "FROM ${Laps.table()} WHERE {{scope}})" ::
-            "SELECT %% FROM seated" ::
-            "WHERE prior IS NOT NULL AND prior <> driver_number" ::
-            "ORDER BY handed_at" :: Nil,
-            Map#{ "scope" => Laps.scope(entry, Nil) },
-            (c#carNumber, handed#at, handed#lap))
             |> Sql.reading(match (carNumber, elapsed, lapNumber) ->
                 {
                     carNumber = carNumber,

@@ -22,7 +22,7 @@ pub mod Round.TestReadersResolve {
             case _            => unreachable!()
         }
 
-    /// The feed's `DRIVER_NUMBER` column, which is what `Round.Timeline.driverChanges` compares -- the name is read by the app, the number by the pipeline.
+    /// The feed's `DRIVER_NUMBER` column, which is what the pipeline reads the seat by -- the name is read by the app, the number by the pipeline.
     def driverNumberOf(name: String): String = match name {
         case "Driver B" => "2"
         case "Driver C" => "3"
@@ -33,12 +33,12 @@ pub mod Round.TestReadersResolve {
         decodeOne(header() + "\n"
             + "${num};${driverNumberOf(driver)};${lapNumber};${lapTime};0;${crossing};20.000;0;20.000;0;20.000;0;100;${elapsed};11:00:00.000;0:20.000;0:20.000;0:20.000;200;${driver};${pit};HYPERCAR;H;Team;Maker;${flag};20.000;20.000;20.000;")
 
-    /// Two cars, three laps each, and one event of every kind the timeline counts: a car that boxes, a fastest lap, a driver change, and a lead that changes hands on the track.
+    /// Two cars, three laps each, and one event of every kind the timeline counts: a car that boxes, a fastest lap, and a lead that changes hands on the track.
     /// The car that loses the lead crosses that lap on track, which is what makes the overtake one rather than a car that simply stopped.
     def laps(): List[RawLap] =
         lap("7", "Driver A", 1, "60.000", "1:00.000", "GF", "", "") ::
         lap("8", "Driver B", 1, "62.000", "1:02.000", "GF", "", "") ::
-        lap("7", "Driver A", 2, "61.000", "2:01.000", "GF", "B", "10.000") ::
+        lap("7", "Driver C", 2, "61.000", "2:01.000", "GF", "B", "10.000") ::
         lap("8", "Driver B", 2, "63.000", "2:03.000", "GF", "", "") ::
         lap("7", "Driver C", 3, "64.000", "3:05.000", "FCY", "", "") ::
         lap("8", "Driver B", 3, "60.500", "3:03.500", "FCY", "", "") ::
@@ -46,7 +46,7 @@ pub mod Round.TestReadersResolve {
 
     /// How many events of one kind the round made.
     ///
-    /// A reader that answers with no rows never runs the projection it reads with, so the fixture has to make one event of every kind the timeline counts: the count is what says each of those four readers was sent, answered, and read.
+    /// A reader that answers with no rows never runs the projection it reads with, so the fixture has to make one event of every kind the timeline counts: the count is what says each of those three readers was sent, answered, and read.
     def countOf(kind: Timeline.CarEvent, events: List[Timeline.Event]): Int32 =
         List.filter(event -> match event#eventType {
             case Timeline.EventType.Of(_, one) => one == kind
@@ -74,11 +74,10 @@ pub mod Round.TestReadersResolve {
         });
         let events = seen#events;
         Assert.assertTrue(seen#cars == 2 and seen#laps == 6);
-        Assert.assertTrue(seen#flags == 1 and List.length(events) == 9);
+        Assert.assertTrue(seen#flags == 1 and List.length(events) == 8);
         Assert.assertTrue(
             countOf(Timeline.CarEvent.OvertakeForLead, events) >= 1
                 and countOf(Timeline.CarEvent.PitStop, events) >= 1
-                and countOf(Timeline.CarEvent.FastestLap, events) >= 1
-                and countOf(Timeline.CarEvent.DriverChange, events) >= 1)
+                and countOf(Timeline.CarEvent.FastestLap, events) >= 1)
 
 }

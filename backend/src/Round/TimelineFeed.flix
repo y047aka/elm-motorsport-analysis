@@ -33,7 +33,7 @@ pub mod Round.TimelineFeed {
         case Text(String)
         case RaceControlAvatar(Option[Flag])
         case PitWindowAvatar
-        case Handover(String, String)
+        case PitStop(Option[Duration], Option[(String, String)])
         case FastestLap(String, Duration, Segments)
         case PitWindow(List[Stop])
     }
@@ -204,7 +204,7 @@ pub mod Round.TimelineFeed {
         {
             elapsed  = event#elapsed,
             by       = by(event#eventType, onTheGrid),
-            body     = body(f, item, onTheGrid),
+            body     = body(f, item),
             stamp    = stamp(event#elapsed, event#lap)
         }
 
@@ -225,38 +225,31 @@ pub mod Round.TimelineFeed {
     def raceControl(flag: Option[Flag]): By =
         By.Frame(Node.RaceControlAvatar(flag), Node.Text("Field"), Node.Text("Race Control"))
 
-    def body(f: Field, item: Detailed, onTheGrid: Bool): Node =
+    def body(f: Field, item: Detailed): Node =
         match (item#event#eventType, item#detail) {
-            case (EventType.Of(carNumber, CarEvent.DriverChange), _) if onTheGrid =>
-                handover(f, carNumber, item#event#lap)
-                    |> Option.getWithDefault(Node.Text(describe(item#event#eventType)))
             case (EventType.Of(_, CarEvent.FastestLap), Some(d)) => fastestLap(d)
             case (EventType.Of(carNumber, CarEvent.PitStop), _) =>
-                Node.Text("${describe(item#event#eventType)}${laneSuffix(f, carNumber, item#event#lap)}")
+                Node.PitStop(
+                    laneTimeOf(f, carNumber, item#event#lap),
+                    handoverOf(f, carNumber, item#event#lap))
             case (other, _) => Node.Text(describe(other))
         }
 
-    /// A stop the round wrote no lane time for says only what it is: a stop the car never came
-    /// out of has no out-lap to read the time off.
-    def laneSuffix(f: Field, carNumber: String, lap: Option[Int32]): String =
-        Option.map(t -> " · ${Util.Duration.format(t)}", laneTimeOf(f, carNumber, lap))
-            |> Option.getWithDefault("")
-
-    /// The driver of the lap the change fell on, and of the car's next: the change is stamped on the last crossing the driver before made.
-    /// Two laps one name drove are no handover, and the post says the generic line.
-    def handover(f: Field, carNumber: String, lap: Option[Int32]): Option[Node] =
-        Option.map(match (before, after) -> Node.Handover(before, after), handoverOf(f, carNumber, lap))
-
-    /// The pair a handover is, read off the two laps either side of the crossing the event
-    /// stands at. A stop and a driver change name the same lap, which is how a window knows
-    /// which of its stops handed the car over.
+    /// The pair a handover is, read off the two laps either side of the crossing the stop
+    /// stands at: a timing feed writes the driver down as the car goes back out, so the name
+    /// of the in-lap is the one who brought the car in and the name of the out-lap the next.
     def handoverOf(f: Field, carNumber: String, lap: Option[Int32]): Option[(String, String)] =
         forM(
             n       <- lap;
-            before  <- Map.get((carNumber, n), f#drivers);
-            after   <- Map.get((carNumber, n + 1), f#drivers);
+            before  <- drivenBy(f, carNumber, n);
+            after   <- drivenBy(f, carNumber, n + 1);
             changed <- if (before != after) Some((before, after)) else None
         ) yield changed
+
+    /// Who drove the lap. A lap the feed left no name on names nobody, and no pair is read
+    /// across it.
+    def drivenBy(f: Field, carNumber: String, lap: Int32): Option[String] =
+        Map.get((carNumber, lap), f#drivers) |> Option.filter(name -> not String.isEmpty(name))
 
     /// The segments are rated against the records as they stood when the lap was set, not as they stand at the app's clock: a post two hours old would otherwise be recoloured by a sector beaten since.
     def fastestLap(d: Detail): Node =
@@ -297,7 +290,6 @@ pub mod Round.TimelineFeed {
             case EventType.Of(_, CarEvent.OvertakeForLead)    => "Overtake for Lead"
             case EventType.Of(_, CarEvent.PitStop)            => "Pit Stop"
             case EventType.Of(_, CarEvent.FastestLap)         => "Fastest Lap"
-            case EventType.Of(_, CarEvent.DriverChange)       => "Driver Change"
             case EventType.Of(_, CarEvent.Retired)            => "Retired"
             case EventType.Of(_, CarEvent.Finished)           => "Finished"
         }
@@ -368,8 +360,8 @@ pub mod Round.TimelineFeed {
                     case Some(flag) => ("flag", JString(Motorsport.Flag.toString(flag))) :: Nil
                     case None       => Nil
                 })
-            case Node.Handover(before, after) =>
-                component(id, "Handover", ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil)
+            case Node.PitStop(lane, handover) =>
+                component(id, "PitStop", List.append(laneJson(lane), handoverJson(handover)))
             case Node.FastestLap(driver, time, segments) =>
                 component(id, "FastestLap", ("driver", JString(driver)) :: ("time", ms(time)) :: segmentsJson(segments))
         }
@@ -381,18 +373,24 @@ pub mod Round.TimelineFeed {
     def stopsJson(stops: List[Stop]): Json =
         JArray(stops |> List.map(s -> {
             let (car, at, lane, handover) = s;
-            let crossed = ("carNumber", JString(car)) :: ("enteredAt", ms(at)) ::
-                (match lane {
-                    case None    => Nil
-                    case Some(t) => ("laneTime", ms(t)) :: Nil
-                });
-            let handed = match handover {
-                case None                  => Nil
-                case Some((before, after)) =>
-                    ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil
-            };
-            JObject(List.append(crossed, handed))
+            JObject(("carNumber", JString(car)) :: ("enteredAt", ms(at)) ::
+                List.append(laneJson(lane), handoverJson(handover)))
         }) |> List.toVector)
+
+    /// The lane's time, absent where the round wrote none: a stop the car never came out of
+    /// has no out-lap to read it off.
+    def laneJson(lane: Option[Duration]): List[(String, Json)] =
+        match lane {
+            case None    => Nil
+            case Some(t) => ("laneTime", ms(t)) :: Nil
+        }
+
+    def handoverJson(handover: Option[(String, String)]): List[(String, Json)] =
+        match handover {
+            case None                  => Nil
+            case Some((before, after)) =>
+                ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil
+        }
 
     def segmentsJson(segments: Segments): List[(String, Json)] =
         match segments {

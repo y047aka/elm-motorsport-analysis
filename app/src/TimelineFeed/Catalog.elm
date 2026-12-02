@@ -1,6 +1,6 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, By(..), Node(..), Stop, Segments(..), Rating
+    , Feed, Post, By(..), Node(..), Stop, Handover, Segments(..), Rating
     , fromSurface
     )
 
@@ -12,7 +12,7 @@ Nothing holds this reading to it but the lines of a backend file `TimelineFeedTe
 A component whose properties are not what the catalog says is refused.
 
 @docs catalogId
-@docs Feed, Post, By, Node, Stop, Segments, Rating
+@docs Feed, Post, By, Node, Stop, Handover, Segments, Rating
 @docs fromSurface
 
 -}
@@ -79,9 +79,17 @@ type Node
     = Text String
     | RaceControlAvatar (Maybe Flag)
     | PitWindowAvatar
-    | Handover { handedOver : String, tookOver : String }
+    | PitStop { laneTime : Maybe Duration, handover : Maybe Handover }
     | FastestLap { driver : String, time : Duration, segments : Segments }
     | PitWindow (List Stop)
+
+
+{-| A car handed from one driver to another, both spelled as the timing feed spells them.
+-}
+type alias Handover =
+    { handedOver : String
+    , tookOver : String
+    }
 
 
 {-| One car's turn down the lane, and when: the app shows the stops of a window its own
@@ -92,7 +100,7 @@ type alias Stop =
     { carNumber : CarNumber
     , enteredAt : Duration
     , laneTime : Maybe Duration
-    , handover : Maybe { handedOver : String, tookOver : String }
+    , handover : Maybe Handover
     }
 
 
@@ -175,10 +183,10 @@ node c =
             A2ui.required (Decode.list stopDecoder) c "stops"
                 |> Result.map PitWindow
 
-        "Handover" ->
-            Result.map2 (\handedOver tookOver -> Handover { handedOver = handedOver, tookOver = tookOver })
-                (string c "handedOver")
-                (string c "tookOver")
+        "PitStop" ->
+            Result.map2 (\lane handover -> PitStop { laneTime = lane, handover = handover })
+                (A2ui.optional Decode.int c "laneTime")
+                (pair c)
 
         "FastestLap" ->
             Result.map3 (\driver time segments_ -> FastestLap { driver = driver, time = time, segments = segments_ })
@@ -202,13 +210,25 @@ stopDecoder =
 {-| The pair a stop's handover names. A stop that kept its driver names nobody, and half a
 pair is read as no pair.
 -}
-handoverDecoder : Decoder (Maybe { handedOver : String, tookOver : String })
+handoverDecoder : Decoder (Maybe Handover)
 handoverDecoder =
     Decode.maybe
         (Decode.map2 (\handedOver tookOver -> { handedOver = handedOver, tookOver = tookOver })
             (Decode.field "handedOver" Decode.string)
             (Decode.field "tookOver" Decode.string)
         )
+
+
+{-| The same pair read off the properties of a component rather than out of a JSON object.
+-}
+pair : Component -> Result String (Maybe Handover)
+pair c =
+    A2ui.optional Decode.string c "handedOver"
+        |> Result.andThen
+            (\before ->
+                A2ui.optional Decode.string c "tookOver"
+                    |> Result.map (\after -> Maybe.map2 (\b a -> { handedOver = b, tookOver = a }) before after)
+            )
 
 
 segments : Component -> Result String Segments

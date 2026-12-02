@@ -12,13 +12,12 @@ pub mod Motorsport.Timeline {
 
     /// What one car did. The lead is the car's class's. `OvertakeForLead` is about
     /// the car that came in front of its class. `PitStop` is one car turning down the
-    /// pit lane, whichever place it held. `DriverChange` says the car's driver changed
-    /// and not to whom: that is the car's own laps' to say.
+    /// pit lane, whichever place it held -- the driver a stop handed the car to is the
+    /// car's own laps' to say, and is said on the stop's post.
     pub enum CarEvent with Eq {
         case OvertakeForLead
         case PitStop
         case FastestLap
-        case DriverChange
         case Retired
         case Finished
     }
@@ -53,14 +52,6 @@ pub mod Motorsport.Timeline {
         lapNumber = Int32
     }
 
-    /// A car handed to another driver, and the crossing that did it: the last one
-    /// the driver before made, which is one of the car's own laps.
-    pub type alias DriverChange = {
-        carNumber = String,
-        elapsed   = Duration,
-        lapNumber = Int32
-    }
-
     /// A lap faster than any its class had run before it, the crossing that
     /// completed it, and which lap that was.
     pub type alias FastestLap = {
@@ -79,8 +70,7 @@ pub mod Motorsport.Timeline {
         flags         = List[FlagShown],
         overtakes     = List[Overtake],
         pitStops      = List[PitStop],
-        fastestLaps   = List[FastestLap],
-        driverChanges = List[DriverChange]
+        fastestLaps   = List[FastestLap]
     }
 
     /// Every event the readings make, in time order.
@@ -96,7 +86,6 @@ pub mod Motorsport.Timeline {
             overtakesForLead(readings#overtakes) ::
             pitStops(readings#pitStops) ::
             fastestLaps(readings#fastestLaps) ::
-            driverChanges(readings#driverChanges) ::
             terminals(readings#timeLimit, readings#cars) ::
             Nil
         )
@@ -135,14 +124,6 @@ pub mod Motorsport.Timeline {
                 lap = Some(lap#lapNumber)
             })
 
-    def driverChanges(changes: List[DriverChange]): List[Event] =
-        changes |> List.map(change ->
-            {
-                elapsed = change#elapsed,
-                eventType = EventType.Of(change#carNumber, CarEvent.DriverChange),
-                lap = Some(change#lapNumber)
-            })
-
     /// A car still running when the race was scheduled to end took the flag;
     /// one whose last lap fell short of it retired. The rows say when each car
     /// stopped and not why, and the time limit is `Metadata`'s estimate rather
@@ -177,7 +158,6 @@ pub mod Motorsport.Timeline {
             "overtakeForLead" ::
             "pitStop" ::
             "fastestLap" ::
-            "driverChange" ::
             "retired" ::
             "finished" ::
             Nil
@@ -200,7 +180,6 @@ pub mod Motorsport.Timeline {
             case CarEvent.OvertakeForLead => named("overtakeForLead")
             case CarEvent.PitStop         => named("pitStop")
             case CarEvent.FastestLap      => named("fastestLap")
-            case CarEvent.DriverChange    => named("driverChange")
             case CarEvent.Retired         => named("retired")
             case CarEvent.Finished        => named("finished")
         }
@@ -222,7 +201,6 @@ pub mod Motorsport.Timeline {
             case "overtakeForLead" => Some(CarEvent.OvertakeForLead)
             case "pitStop"         => Some(CarEvent.PitStop)
             case "fastestLap"      => Some(CarEvent.FastestLap)
-            case "driverChange"    => Some(CarEvent.DriverChange)
             case "retired"         => Some(CarEvent.Retired)
             case "finished"        => Some(CarEvent.Finished)
             case _                 => None
