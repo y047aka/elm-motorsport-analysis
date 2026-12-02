@@ -1,6 +1,6 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, By(..), Node(..), Stop, Seat, Segments(..), Rating
+    , Feed, Post, By(..), Node(..), Stop, Seat, Finisher, Segments(..), Rating
     , fromSurface
     )
 
@@ -12,7 +12,7 @@ The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their p
 A component whose properties are not what the catalog says is refused.
 
 @docs catalogId
-@docs Feed, Post, By, Node, Stop, Seat, Segments, Rating
+@docs Feed, Post, By, Node, Stop, Seat, Finisher, Segments, Rating
 @docs fromSurface
 
 -}
@@ -83,6 +83,8 @@ type Node
     | Chasing CarNumber Int
     | FastestLap { driver : String, time : Duration, segments : Segments }
     | PitWindow (List Stop)
+    | FinishAvatar
+    | Finish (List Finisher)
 
 
 {-| Whom a stop's post stands under: the driver the car goes back out under, and the
@@ -104,6 +106,15 @@ type alias Stop =
     , enteredAt : Duration
     , laneTime : Maybe Duration
     , seat : Maybe Seat
+    }
+
+
+{-| A car taking the chequered flag, and when: the app shows the cars its own clock has
+reached, in the order they crossed the line.
+-}
+type alias Finisher =
+    { carNumber : CarNumber
+    , crossedAt : Duration
     }
 
 
@@ -186,6 +197,13 @@ node c =
             A2ui.required (Decode.list stopDecoder) c "stops"
                 |> Result.map PitWindow
 
+        "FinishAvatar" ->
+            Ok FinishAvatar
+
+        "Finish" ->
+            A2ui.required (Decode.list finisherDecoder) c "finishers"
+                |> Result.map Finish
+
         "PitStop" ->
             Result.map2 (\lane seat -> PitStop { laneTime = lane, seat = seat })
                 (A2ui.optional Decode.int c "laneTime")
@@ -213,6 +231,13 @@ stopDecoder =
         (Decode.field "enteredAt" Decode.int)
         (optionalNullableField "laneTime" Decode.int)
         seatDecoder
+
+
+finisherDecoder : Decoder Finisher
+finisherDecoder =
+    Decode.map2 Finisher
+        (Decode.field "carNumber" Decode.string)
+        (Decode.field "crossedAt" Decode.int)
 
 
 {-| Whom a stop's post stands under. A stop whose laps name nobody names nobody, and a

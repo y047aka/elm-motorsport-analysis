@@ -117,6 +117,34 @@
       },
       "required": ["component", "stops"]
     },
+    "FinishAvatar": {
+      "type": "object",
+      "description": "The chequered flag's avatar, drawn with how many cars the post shows -- which the race clock decides, since a car that has not crossed the line is not shown.",
+      "properties": {
+        "component": { "const": "FinishAvatar" }
+      },
+      "required": ["component"]
+    },
+    "Finish": {
+      "type": "object",
+      "description": "The cars that took the chequered flag, in the order they crossed the line, each at its own crossing. The renderer shows only the cars its race clock has reached, so the finish arrives one car at a time. The order is the line's, not the classification: a car laps down takes the flag wherever it crosses.",
+      "properties": {
+        "component": { "const": "Finish" },
+        "finishers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "carNumber": { "type": "string" },
+              "crossedAt": { "type": "integer", "minimum": 0, "description": "The crossing that took the flag, in race milliseconds." }
+            },
+            "required": ["carNumber", "crossedAt"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["component", "finishers"]
+    },
     "Chasing": {
       "type": "object",
       "description": "The post's car is closing on this one: the car ahead, named by its number, which the renderer draws as it draws any other car, and the rate the gap is going at.",
@@ -177,6 +205,8 @@
         { "$ref": "#/components/FastestLap" },
         { "$ref": "#/components/PitStop" },
         { "$ref": "#/components/PitWindow" },
+        { "$ref": "#/components/FinishAvatar" },
+        { "$ref": "#/components/Finish" },
         { "$ref": "#/components/Chasing" }
       ]
     },

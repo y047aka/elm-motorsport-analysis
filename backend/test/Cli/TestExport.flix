@@ -50,8 +50,8 @@ pub mod Cli.TestExport {
                 Assert.assertTrue(rendered#lapCount == 3);
                 Assert.assertTrue(String.contains({substr = "\"6 Hours of Fuji\""}, rendered#metadataJson));
                 Assert.assertTrue(List.length(lines(rendered#lapsJsonl)) == 3);
-                // The surface and its feed, then a post for each of seven events: the race's own start, the stop car 12's lap 2 timed, two finishes, the class's first fastest lap car 12 set on lap 2, and the safety car car 12's lap 1 crossed under with the green its lap 2 did.
-                Assert.assertTrue(List.length(lines(rendered#timelineJsonl)) == 2 + 7)
+                // The surface and its feed, then six posts for seven events: the race's own start, the stop car 12's lap 2 timed, the chequered flag the two finishes are, the class's first fastest lap car 12 set on lap 2, and the safety car car 12's lap 1 crossed under with the green its lap 2 did.
+                Assert.assertTrue(List.length(lines(rendered#timelineJsonl)) == 2 + 6)
             case Err(_) => Assert.assertTrue(false)
         }
 

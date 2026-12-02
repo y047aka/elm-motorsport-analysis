@@ -126,7 +126,7 @@ post compare carsByNumber bucket p =
             bucket * Feed.step
 
         reached =
-            reachedStops clock p.body
+            reachedCount clock p.body
 
         frame =
             case p.by of
@@ -144,7 +144,10 @@ post compare carsByNumber bucket p =
                     { avatar =
                         case slots.avatar of
                             Catalog.PitWindowAvatar ->
-                                pitAvatar (List.length reached)
+                                pitAvatar reached
+
+                            Catalog.FinishAvatar ->
+                                finishAvatar reached
 
                             _ ->
                                 node carsByNumber clock slots.avatar
@@ -168,17 +171,20 @@ post compare carsByNumber bucket p =
     }
 
 
-{-| The stops of a window the race clock has reached: a post shows no stop the clock has
-not seen, so a window arrives one car at a time.
+{-| How many of a window's stops, or of the cars taking the flag, the race clock has
+reached: a post shows no car the clock has not seen, so it arrives one car at a time.
 -}
-reachedStops : Int -> Catalog.Node -> List Catalog.Stop
-reachedStops clock body =
+reachedCount : Int -> Catalog.Node -> Int
+reachedCount clock body =
     case body of
         Catalog.PitWindow stops ->
-            List.filter (\s -> s.enteredAt <= clock) stops
+            List.length (List.filter (\s -> s.enteredAt <= clock) stops)
+
+        Catalog.Finish finishers ->
+            List.length (List.filter (\f -> f.crossedAt <= clock) finishers)
 
         _ ->
-            []
+            0
 
 
 {-| The window's avatar: how many of its stops the clock has reached.
@@ -207,6 +213,20 @@ node carsByNumber clock n =
 
         Catalog.PitWindowAvatar ->
             pitAvatar 0
+
+        Catalog.FinishAvatar ->
+            finishAvatar 0
+
+        Catalog.Finish finishers ->
+            let
+                crossed =
+                    List.filter (\f -> f.crossedAt <= clock) finishers
+            in
+            div [ Attributes.class "grid gap-y-1" ]
+                [ div [ Attributes.class "flex flex-wrap gap-x-2 gap-y-1" ] (List.map (carFinish carsByNumber) crossed)
+                , div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
+                    [ text (finishedCount crossed) ]
+                ]
 
         Catalog.PitWindow stops ->
             let
@@ -316,6 +336,42 @@ widthOf reached =
 
         _ ->
             ""
+
+
+{-| The chequered flag's avatar: how many cars the clock has seen take it.
+-}
+finishAvatar : Int -> Html msg
+finishAvatar count =
+    CarNumberBadge.circle
+        { ground = "bg-neutral-900 text-neutral-50 ring-1 ring-neutral-400 text-[10px] font-bold tabular-nums"
+        , colour = Nothing
+        , label = String.fromInt count
+        , mark = Nothing
+        }
+
+
+{-| How many cars have taken the flag so far.
+-}
+finishedCount : List Catalog.Finisher -> String
+finishedCount crossed =
+    case List.length crossed of
+        1 ->
+            "1 car finished"
+
+        n ->
+            String.fromInt n ++ " cars finished"
+
+
+{-| A car that took the flag: its class's bar and its number.
+-}
+carFinish : Dict String Car -> Catalog.Finisher -> Html msg
+carFinish carsByNumber f =
+    span [ Attributes.class "inline-flex items-center gap-x-1 tabular-nums" ]
+        [ Dict.get f.carNumber carsByNumber
+            |> Maybe.map (.metadata >> ClassMark.view)
+            |> Maybe.withDefault (text "")
+        , text ("#" ++ f.carNumber)
+        ]
 
 
 {-| A car of the window: its class's bar, its number, and how long the lane took where the

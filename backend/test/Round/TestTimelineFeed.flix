@@ -165,6 +165,39 @@ pub mod Round.TestTimelineFeed {
             Some((None, Some("Tom VAN ROMPUY"), Some("Rui ANDRADE"))) ::
             Some((None, Some("Norman NATO"), Some("Norman NATO"))) :: Nil)
 
+    // -------------------------------------------------------- chequered flag
+
+    def finishAt(ms: Int32, car: String, lap: Int32): Timeline.Detailed =
+        at(ms, EventType.Of(car, CarEvent.Finished), Some(lap))
+
+    /// The field's finishes are one post, standing at the first car's crossing and holding
+    /// every car in the order it crossed, however far apart they cross: a car on a slow last
+    /// lap still took the same flag.
+    @Test
+    def theFinishesAreOnePostAtTheFirstCrossing(): Unit \ Assert =
+        let posts = TimelineFeed.posts(noField(),
+            finishAt(21600500, "7", 380) :: at(21601000, EventType.Of("8", CarEvent.FastestLap), Some(379)) ::
+            finishAt(21605000, "8", 380) :: finishAt(21900000, "99", 300) :: Nil);
+        Assert.assertTrue(List.map(p -> p#stamp, posts) == "6:00:00 · Lap 380" :: "6:00:01 · Lap 379" :: Nil);
+        Assert.assertTrue(List.map(p -> p#by, posts) ==
+            By.Frame(Node.FinishAvatar, Node.Text("Chequered flag"), Node.Text("Race Control")) ::
+            By.Frame(Node.RaceControlAvatar(None), Node.Text("Field"), Node.Text("Race Control")) :: Nil);
+        Assert.assertTrue(List.map(p -> p#body, posts) |> List.head == Some(Node.Finish(
+            ("7", Util.Duration.fromMillis(21600500)) ::
+            ("8", Util.Duration.fromMillis(21605000)) ::
+            ("99", Util.Duration.fromMillis(21900000)) :: Nil)))
+
+    /// A lone finish is its car's own post.
+    @Test
+    def aLoneFinishIsTheCarsOwnPost(): Unit \ Assert =
+        let f = { teams = Map.insert("7", "Toyota Gazoo Racing", Map.empty()), drivers = Map.empty(), lanes = Map.empty() };
+        match TimelineFeed.posts(f, finishAt(21600500, "7", 380) :: Nil) {
+            case p :: Nil =>
+                Assert.assertTrue(p#by == By.Car("7"));
+                Assert.assertTrue(p#body == Node.Text("Finished"))
+            case _ => Assert.assertTrue(false)
+        }
+
     /// A battle is between two cars and the post says which, and how fast the one
     /// behind is closing: its own car is the one chasing, and the body names the one
     /// ahead of it and the rate.
@@ -205,11 +238,13 @@ pub mod Round.TestTimelineFeed {
     def lineHolding(fragment: String, lines: List[String]): Bool =
         List.exists(l -> String.contains({substr = fragment}, l), lines)
 
-    /// The surface, its feed, and a line per event: five events.
+    /// The surface, its feed, and a line per post: five events, two of them the finishes the
+    /// chequered flag's one post holds.
     @Test
     def theSurfaceComesFirstThenTheFeedThenAPostALine(): Unit \ {Assert, IO} =
         let lines = eventsOf(sampleRawLaps());
-        Assert.assertTrue(List.length(lines) == 7);
+        Assert.assertTrue(List.length(lines) == 6);
+        Assert.assertTrue(lineHolding("\"component\": \"Finish\"", lines));
         Assert.assertTrue(List.head(lines) == Some(
             "{ \"version\": \"1.0\", \"createSurface\": { \"surfaceId\": \"timeline\", \"catalogId\": \"urn:elm-motorsport-analysis:a2ui:catalog:timeline:1\" } }"));
         Assert.assertTrue(lines |> List.drop(1) |> List.forAll(l ->

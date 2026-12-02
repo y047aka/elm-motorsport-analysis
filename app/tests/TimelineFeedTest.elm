@@ -102,6 +102,8 @@ type alias Shapes =
     , windowStopsLaneTime : Int
     , windowStopsDriver : Int
     , windowStopsHandedOver : Int
+    , finishes : Int
+    , finishers : Int
     , fastestLaps : Int
     , fastestLapsMiniSectors : Int
     , ratedCells : Int
@@ -141,6 +143,14 @@ shapes f =
             case p.body of
                 PitWindow stops ->
                     stops
+
+                _ ->
+                    []
+
+        finishersOf p =
+            case p.body of
+                Finish finishers ->
+                    finishers
 
                 _ ->
                     []
@@ -221,6 +231,17 @@ shapes f =
     , windowStopsLaneTime = each (\p -> List.length (List.filter (\s -> s.laneTime /= Nothing) (stopsOf p)))
     , windowStopsDriver = each (\p -> List.length (List.filter (\s -> s.seat /= Nothing) (stopsOf p)))
     , windowStopsHandedOver = each (\p -> List.length (List.filter (\s -> Maybe.andThen .handedOver s.seat /= Nothing) (stopsOf p)))
+    , finishes =
+        each
+            (\p ->
+                case p.body of
+                    Finish _ ->
+                        1
+
+                    _ ->
+                        0
+            )
+    , finishers = each (\p -> List.length (finishersOf p))
     , fastestLaps =
         each
             (\p ->
@@ -252,10 +273,10 @@ shapes f =
 
 leMans : Shapes
 leMans =
-    { posts = 1025
-    , carPosts = 574
+    { posts = 977
+    , carPosts = 525
     , flaggedAvatars = 24
-    , textBodies = 97
+    , textBodies = 48
     , stops = 404
     , stopsLaneTime = 404
     , stopsDriver = 404
@@ -265,6 +286,8 @@ leMans =
     , windowStopsLaneTime = 1492
     , windowStopsDriver = 1492
     , windowStopsHandedOver = 482
+    , finishes = 1
+    , finishers = 49
     , fastestLaps = 30
     , fastestLapsMiniSectors = 30
     , ratedCells = 448
@@ -273,10 +296,10 @@ leMans =
 
 cota : Shapes
 cota =
-    { posts = 255
-    , carPosts = 209
+    { posts = 227
+    , carPosts = 180
     , flaggedAvatars = 16
-    , textBodies = 57
+    , textBodies = 28
     , stops = 40
     , stopsLaneTime = 40
     , stopsDriver = 40
@@ -286,6 +309,8 @@ cota =
     , windowStopsLaneTime = 139
     , windowStopsDriver = 139
     , windowStopsHandedOver = 62
+    , finishes = 1
+    , finishers = 29
     , fastestLaps = 120
     , fastestLapsMiniSectors = 0
     , ratedCells = 360

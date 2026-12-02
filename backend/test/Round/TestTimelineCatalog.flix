@@ -311,6 +311,8 @@ pub mod Round.TestTimelineCatalog {
             at(6000, EventType.Of("7", CarEvent.PitStop), Some(3)) ::
             at(14000, EventType.Of("8", CarEvent.PitStop), Some(3)) ::
             at(60000, EventType.Of("7", CarEvent.PitStop), Some(20)) ::
+            at(90000, EventType.Of("7", CarEvent.Finished), Some(30)) ::
+            at(92000, EventType.Of("8", CarEvent.Finished), Some(30)) ::
             Nil)
 
     @Test
@@ -349,6 +351,8 @@ pub mod Round.TestTimelineCatalog {
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"handedOver\": \"A\" }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"laneTime\": 39401, \"handedOver\": \"A\", \"driver\": \"B\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"tookOver\": \"B\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Finish\", \"finishers\": [{ \"carNumber\": \"7\" }] }"));
+        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"Finish\", \"finishers\": [{ \"carNumber\": \"7\", \"crossedAt\": 1 }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Marquee\" }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": \"t\" }"))
 

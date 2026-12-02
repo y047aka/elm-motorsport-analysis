@@ -1,4 +1,4 @@
-/// The round's events said as an A2UI surface for the app's timeline column: one post per thing that happened -- the field's stops a window at a time -- each arranged out of the components of the timeline catalog.
+/// The round's events said as an A2UI surface for the app's timeline column: one post per thing that happened -- the field's stops a window at a time, its finishes as the one chequered flag -- each arranged out of the components of the timeline catalog.
 ///
 /// Which events are posted, what each is called and how each post is arranged are decided here; how a component looks is the app's.
 /// A car is named by its number and a driver by the name the feed spells, and the app looks up the one and formats the other.
@@ -37,7 +37,12 @@ pub mod Round.TimelineFeed {
         case Chasing(String, Int32)
         case FastestLap(String, Duration, Segments)
         case PitWindow(List[Stop])
+        case FinishAvatar
+        case Finish(List[Finisher])
     }
+
+    /// A car taking the chequered flag: which car, and the crossing that did it.
+    pub type alias Finisher = (String, Duration)
 
     /// What the two laps a stop ran between say: the lane's time, written on the lap the car
     /// came back out on, then who drove the lap before that one and who drove that lap. A
@@ -101,16 +106,51 @@ pub mod Round.TimelineFeed {
 
     /// One post per thing that happened, in the timeline's order.
     ///
-    /// The field's stops are the exception: they are posted a window at a time. A window's
-    /// post stands at its first stop's crossing and holds every stop of the wave; which of
-    /// them the app shows, its race clock decides.
+    /// The field's stops and its finishes are the exceptions. The stops are posted a window at
+    /// a time: a window's post stands at its first stop's crossing and holds every stop of the
+    /// wave. The finishes are one post, the chequered flag's, standing at the first car's
+    /// crossing and holding every car that took the flag. Which of them the app shows, its
+    /// race clock decides.
     pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
         let items = List.zipWithIndex(timeline);
         let windows = groupStops(List.filterMap(stopOf, items));
+        let finishes = List.filterMap(finishOf, items);
+        let flag = if (List.length(finishes) > 1) chequeredFlag(finishes) else None;
+        let solo = List.filterMap(one, windows) ::: (if (Option.isEmpty(flag)) List.map(fst, finishes) else Nil);
         let posted =
             List.map(windowPost(f), List.filter(several, windows)) :::
-            List.filterMap(eventPost(f, List.filterMap(one, windows)), items);
+            Option.toList(flag) :::
+            List.filterMap(eventPost(f, solo), items);
         List.map(snd, List.sortBy(fst, posted))
+
+    /// A finish, beside the place its event holds in the timeline.
+    def finishOf(item: (Int32, Detailed)): Option[(Int32, Detailed)] =
+        match snd(item)#event#eventType {
+            case EventType.Of(_, CarEvent.Finished) => Some(item)
+            case _                                  => None
+        }
+
+    /// The post the field's finishes are: the first car's crossing, and every car that took
+    /// the flag in the order it crossed. The order is not the classification: a car laps
+    /// down takes the flag wherever it crosses.
+    def chequeredFlag(finishes: List[(Int32, Detailed)]): Option[(Int32, Post)] =
+        match finishes {
+            case Nil                => None
+            case (place, first) :: _ =>
+                let finishers = finishes |> List.flatMap(match (_, item) -> match item#event#eventType {
+                    case EventType.Of(carNumber, _) => (carNumber, item#event#elapsed) :: Nil
+                    case _                          => Nil
+                });
+                Some((
+                    place,
+                    {
+                        elapsed = first#event#elapsed,
+                        by = By.Frame(Node.FinishAvatar, Node.Text("Chequered flag"), Node.Text("Race Control")),
+                        body = Node.Finish(finishers),
+                        stamp = stamp(first#event#elapsed, first#event#lap)
+                    }
+                ))
+        }
 
     /// Whether the wave is one post. A lone stop is that car's own post.
     def several(window: List[StopEvent]): Bool =
@@ -132,12 +172,14 @@ pub mod Round.TimelineFeed {
         }
 
     /// An event posted as its own car's, beside its place in the timeline. A stop the
-    /// window took is no post of its own, and `solo` names the stops no window took.
+    /// window took, or a finish the chequered flag's post took, is no post of its own, and
+    /// `solo` names the stops and finishes no other post took.
     def eventPost(f: Field, solo: List[Int32], item: (Int32, Detailed)): Option[(Int32, Post)] =
+        let own = Some((fst(item), post(f, snd(item))));
         match snd(item)#event#eventType {
-            case EventType.Of(_, CarEvent.PitStop) =>
-                if (List.exists(place -> place == fst(item), solo)) Some((fst(item), post(f, snd(item)))) else None
-            case _                                 => Some((fst(item), post(f, snd(item))))
+            case EventType.Of(_, CarEvent.PitStop)  => if (List.exists(place -> place == fst(item), solo)) own else None
+            case EventType.Of(_, CarEvent.Finished) => if (List.exists(place -> place == fst(item), solo)) own else None
+            case _                                  => own
         }
 
     /// The stops gathered into windows, oldest window first.
@@ -360,6 +402,8 @@ pub mod Round.TimelineFeed {
             case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil)
             case Node.PitWindowAvatar       => component(id, "PitWindowAvatar", Nil)
             case Node.PitWindow(stops)      => component(id, "PitWindow", ("stops", stopsJson(stops)) :: Nil)
+            case Node.FinishAvatar          => component(id, "FinishAvatar", Nil)
+            case Node.Finish(finishers)     => component(id, "Finish", ("finishers", finishersJson(finishers)) :: Nil)
             case Node.RaceControlAvatar(f)  =>
                 component(id, "RaceControlAvatar", match f {
                     case Some(flag) => ("flag", JString(Motorsport.Flag.toString(flag))) :: Nil
@@ -383,6 +427,12 @@ pub mod Round.TimelineFeed {
             let (car, at, laps) = s;
             JObject(("carNumber", JString(car)) :: ("enteredAt", ms(at)) :: stopJson(laps))
         }) |> List.toVector)
+
+    /// The cars that took the flag, each with the crossing that did it, which the app reads
+    /// its clock against.
+    def finishersJson(finishers: List[Finisher]): Json =
+        JArray(finishers |> List.map(match (car, at) ->
+            JObject(("carNumber", JString(car)) :: ("crossedAt", ms(at)) :: Nil)) |> List.toVector)
 
     /// What a stop says beside its car: how long the lane took, and whom the post stands
     /// under -- the driver the car goes back out under, and the driver it came in under where
