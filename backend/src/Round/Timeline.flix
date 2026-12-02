@@ -212,17 +212,12 @@ pub mod Round.Timeline {
 
     // --------------------------------------------------------------- battles
 
-    /// Where a place is being fought for now: the car behind the one ahead of it by no
-    /// more than `pressure()`, both of them on the road and under green, taking between
-    /// `closing()` and `sprint()` out of the gap per lap over `over()` laps -- at which
-    /// rate it is within `reach()` of the car ahead inside `horizon()` laps. Down to the
-    /// car running `places()`th.
+    /// Where a place is being fought for now: the car behind the one ahead of it by no more than `pressure()`, both of them on the road and under green, taking between `closing()` and `sprint()` out of the gap per lap over `over()` laps -- at which rate it is within `reach()` of the car ahead inside `horizon()` laps.
+    /// Down to the car running `places()`th.
     ///
-    /// The event is the chasing car's, at its own crossing of the lap, and it is one
-    /// post per bout: the pair had no closing lap in the `calm()` laps before it.
+    /// The event is the chasing car's, at its own crossing of the lap, and it is one post per bout: the pair had no closing lap in the `calm()` laps before it.
     ///
-    /// The gap is two crossings of one lap apart, the way `Motorsport.Gap` measures
-    /// one, so a car a lap back is never in a battle with the car ahead of it.
+    /// The gap is two crossings of one lap apart, the way `Motorsport.Gap` measures one, so a car a lap back is never in a battle with the car ahead of it.
     def battles(entry: Entry): List[Timeline.Battle] \ DbRead + RawSql =
         let x = crossings();
         let l = seen("l", x);
@@ -238,9 +233,6 @@ pub mod Round.Timeline {
         let rate = "(${q#gap} - ${p#gap}) / ${over()}";
         Sql.statement(
             ("WITH ${crossed(x)}," ::
-                // The laps an adjacent pair crossed, both cars on the road and under
-                // green, kept under the chasing car's own name: the event is its
-                // crossing that is posted.
             "${pairs} AS (" ::
             "SELECT ${ahead#carClass}, ${ahead#lapNumber}," ::
             "${behind#carNumber}, ${behind#elapsedMs}," ::
@@ -254,7 +246,6 @@ pub mod Round.Timeline {
             "AND ${behind#place} = ${ahead#place} + 1" ::
             "AND NOT ${ahead#pitted} AND NOT ${behind#pitted}" ::
             "AND ${ahead#flag} = '${green}' AND ${behind#flag} = '${green}')," ::
-                // The laps the car behind was closing on.
             "${closingLaps} AS (" ::
             "SELECT ${p#carClass}, ${p#lapNumber}, ${p#carNumber}, ${p#elapsedMs}," ::
             "${p#aheadCar}, ${rate} AS ${Schema.name(closingRate())}" ::
@@ -286,8 +277,7 @@ pub mod Round.Timeline {
                 })
             |> Sql.selectAll
 
-    /// The car ahead on a closing lap, under the name the bout's first lap is read out
-    /// of.
+    /// The car ahead of the chasing one on a lap both crossed.
     def aheadCar(): Column[LapRow, String] =
         Schema.derived("ahead_car", "text", Sql.text)
 
@@ -299,8 +289,7 @@ pub mod Round.Timeline {
     def closingRate(): Column[LapRow, Int32] =
         Schema.derived("closing_ms", "int not null", Sql.int)
 
-    /// The laps an adjacent pair crossed, under the name one side of the join over the
-    /// laps gives them.
+    /// The columns of `pairName()`'s table, under the alias one side of a join reads it by.
     pub type alias Pair = {
         table     = String,
         carClass  = Column[EntryRow, String],
@@ -323,19 +312,17 @@ pub mod Round.Timeline {
             gap       = Schema.qualified(source, gap())
         }
 
-    /// How far down a class a place is fought for: the car ahead runs `places()`th or
-    /// nearer.
+    /// How far down a class a place is fought for: the car ahead runs `places()`th or nearer.
     def places(): Int32 =
         5
 
-    /// How far behind the car ahead of it a car may be to be in a battle with it. Past
-    /// that the projection below runs over strategy and pit stops rather than over a
-    /// fight.
+    /// How far behind the car ahead of it a car may be to be in a battle with it.
+    /// From further back, the `horizon()` laps the rate is carried over run across pit stops and strategy rather than a fight.
     def pressure(): Int32 =
         4000
 
-    /// How many laps the rate is measured over. One lap answers for a mistake as
-    /// easily as for a fight.
+    /// How many laps the rate is measured over.
+    /// One lap answers for a mistake as easily as for a fight.
     def over(): Int32 =
         2
 
@@ -343,8 +330,8 @@ pub mod Round.Timeline {
     def closing(): Int32 =
         100
 
-    /// The most. A car gaining more than this per lap is being handed the place, not
-    /// taking it.
+    /// The most.
+    /// A car gaining more than this per lap is being handed the place, not taking it.
     def sprint(): Int32 =
         1500
 
@@ -356,12 +343,11 @@ pub mod Round.Timeline {
     def horizon(): Int32 =
         10
 
-    /// How many laps a pair goes without a closing lap before the next one is a new
-    /// bout and posts again.
+    /// How many laps a pair goes without a closing lap before the next one is a new bout and posts again.
     def calm(): Int32 =
         6
 
-    /// The names the two halves of the counting are gathered under.
+    /// The names of `battles`'s two `WITH` tables.
     def pairName(): String =
         "pairs"
 

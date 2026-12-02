@@ -94,10 +94,8 @@ pub mod Db.TimelineEvents {
     }
 
     /// `car_number` is nullable because the race's own start is nobody's, and
-    /// `lap_number` because a flag is nobody's lap either. `other_car` holds the
-    /// second car of the two a battle is between, and `closing_ms` how many
-    /// milliseconds per lap the first is taking out of the gap; both are on
-    /// nobody's row beside a battle's.
+    /// `lap_number` because a flag is nobody's lap either.
+    /// `other_car` and `closing_ms` are a battle's alone: `Motorsport.Timeline.CarEvent`'s `Battle`.
     pub def columns(): Columns = {
         roundId = Schema.integer("round_id", r -> r#roundId),
         seq = Schema.integer("seq", r -> r#seq),

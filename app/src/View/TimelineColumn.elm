@@ -156,8 +156,8 @@ post compare carsByNumber bucket p =
     }
 
 
-{-| A post's body, or one of a `Post`'s four slots. Cars are looked up in the field, so a
-body naming a second car is drawn with its class.
+{-| A post's body, or one of a `Post`'s four slots.
+Cars are looked up in the field, so a body naming a second car is drawn with its class.
 -}
 node : Dict String Car -> Catalog.Node -> Html msg
 node cars n =
