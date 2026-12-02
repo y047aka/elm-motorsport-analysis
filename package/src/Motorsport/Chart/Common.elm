@@ -35,7 +35,7 @@ import TypedSvg.Types exposing (Transform(..))
 -- Pattern
 
 
-{-| How a line, or a stretch of the lap, is laid: whole, or broken, so that two cars of one colour can be told apart where colour is what tells cars apart.
+{-| How a line, or a stretch of the lap, is laid: whole, or broken, so that two cars of one colour can be told apart.
 -}
 type Pattern
     = Solid

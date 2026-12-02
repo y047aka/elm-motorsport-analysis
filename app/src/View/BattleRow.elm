@@ -2,8 +2,6 @@ module View.BattleRow exposing (Picks, view)
 
 {-| A car of a battle as a row: its class place, its badge, the driver over the team, the gap to the car it chases with which way it has been going, and, where it has been closing, how soon it would be on that car were it to keep closing so.
 
-A matchup's column draws its cars this way.
-
 @docs Picks, view
 
 -}
@@ -23,7 +21,7 @@ import Motorsport.Simulation.Pace.Catch as Catch
 import View.CarNumberBadge as CarNumberBadge
 
 
-{-| What a press on a row does, as a row of a class's column answers it: `onSelect` and `onReveal` are held as they are handed over, so pass message constructors.
+{-| What a press on a row does. `onSelect` and `onReveal` are held as they are handed over, so pass message constructors: a lambda built afresh per render rewrites every row's handler on every frame.
 -}
 type alias Picks msg =
     { onSelect : CarNumber -> msg

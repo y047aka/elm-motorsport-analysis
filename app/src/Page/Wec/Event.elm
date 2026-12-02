@@ -576,7 +576,7 @@ classColumn several standing held trace snapshot pitCycle class_ =
         class_
 
 
-{-| A matchup of the cars a battle held, opened from the battle's post in the timeline.
+{-| A matchup of the cars a battle held.
 
 `Html.Lazy` compares what it is handed by reference, the function included, so it is handed this function unapplied and the strip's order rather than the keys `columnStrip` resolves: both of those are new on every render, and the order stays the same one through a carry's pointer moves. Its cars come with its key, so they are as stable a reference as the order.
 

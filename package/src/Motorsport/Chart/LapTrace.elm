@@ -1,8 +1,6 @@
 module Motorsport.Chart.LapTrace exposing (view)
 
-{-| A few cars' lap times lap by lap, as [`NamedLines`](Motorsport-Chart-NamedLines), quicker up.
-
-Every lap with a time is drawn and joined to the next, a stop's and a procedure's included. The axis is read off the laps at pace alone ([`Lap.atRacePace`](Motorsport-Lap#atRacePace)): a stop's time is no reading of pace, and an axis long enough to hold one would leave the laps that are a line.
+{-| A few cars' lap times lap by lap, as [`NamedLines`](Motorsport-Chart-NamedLines), quicker up, every lap with a time joined to the next, a stop's and a procedure's included.
 
 @docs view
 
@@ -20,7 +18,8 @@ import Motorsport.Race.Snapshot exposing (CarAt)
 
 {-| The cars' lap times over the range.
 
-The axis runs only as slow as the cars' laps at pace together allow (the upper IQR fence of them all), so one lap held up in traffic does not flatten every other lap into a line at the top. A lap slower than that -- held up, through the lane, under a procedure -- runs off the bottom of the drawing and is clipped there.
+The axis runs only as slow as the cars' laps at pace ([`Lap.atRacePace`](Motorsport-Lap#atRacePace)) together allow (the upper IQR fence of them all), so one lap held up in traffic does not flatten every other lap into a line at the top.
+A lap slower than that -- held up, through the lane, under a procedure -- runs off the bottom of the drawing and is clipped there.
 
 `Nothing` where none of the cars has a lap at pace in the range, which leaves nothing to set the axis by.
 

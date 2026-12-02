@@ -1,8 +1,6 @@
 module Motorsport.Chart.NamedLines exposing (Line, view)
 
-{-| A few cars' lines, lap by lap, at the width a class's column draws its curves, so the lines are as heavy as there: every line drawn whole, in the pattern it is given, and named in the margin at the right.
-
-The names are written at the height each line ends at, held apart where lines end close together -- the cars of one battle end close together by being in one -- and joined to the line's end by a hairline.
+{-| A few cars' lines, lap by lap, each drawn whole in the pattern it is given and named in the margin at the right: at the height the line ends at, held apart where lines end close together, and joined to the line's end by a hairline.
 
 @docs Line, view
 
@@ -49,6 +47,8 @@ view { laps, top, bottom, reference } lines =
         )
 
 
+{-| `GapChart`'s rival strip's width, so the lines are as heavy as that strip's.
+-}
 width : Float
 width =
     200

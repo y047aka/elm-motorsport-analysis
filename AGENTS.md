@@ -128,7 +128,7 @@ A line the map gives no distance for is placed by the time between the lines eit
 A circuit whose feed is never timed finer than three sectors is drawn less finely too: between two of its lines a COTA car is placed by the time it has run between them, where a Le Mans car is placed by a mini-sector.
 
 `Motorsport.MiniSector`'s `MiniSectors` joins by name in five places: `Lap.miniSegments` (which carries the list position, keeping `Lap.compare` O(1)), `Data.Wec.Laps` (which reads a lap's keys into a `Dict` and lays them in the order the shares name them), `Tracker.LapScale.lapScale`, `Analysis.SegmentPace` (one lap's mini-sectors with another's) and `Tracker.Dominance.segments` (a car's reading with the circuit's shares).
-The join never fails, so a name present on one side only drops its entry, silently.
+The join never fails, so a name present on one side only is lost, silently.
 `LapScaleTest` names the two combinations the `lapScale` catch-all holds; do not "simplify" it into reading one side.
 
 `Circuit/Layout`'s Le Mans `Lengths` are frozen by a test: every Le Mans snapshot was rendered with them. Any length moved on any circuit goes through `.#update-snapshots-ci`.

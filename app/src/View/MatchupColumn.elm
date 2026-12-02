@@ -4,8 +4,7 @@ module View.MatchupColumn exposing (view)
 
 A car's column measures one car against whoever runs beside it at the moment; this keeps to the cars it was given, so a fight can be followed past the lap it broke up on.
 
-Below the cars as they run now: the gap between them lap by lap, their lap times lap by lap, where on the lap each is quicker on its latest run, and where each stands on its stint and its energy.
-The gap and the lap times are counted back from the last lap the first car finished, which is the car the gaps are measured to.
+The gap and the lap times are counted back from the last lap the first car finished.
 
 @docs view
 
@@ -178,7 +177,7 @@ gapSection snapshot cars =
         )
 
 
-{-| The class-mates from two ahead of the matchup's leading car to two behind its last, the cars between them included: the group its gaps are measured against, as a car's own column measures its fight against a ring wider than it.
+{-| The class-mates from two ahead of the matchup's leading car to two behind its last, the cars between them included: the group its gaps are measured against.
 -}
 around : Snapshot -> List CarAt -> List CarAt
 around snapshot cars =

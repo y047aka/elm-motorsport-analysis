@@ -20,9 +20,7 @@ test.describe('Le Mans 2025 Visual Tests', () => {
     });
   });
 
-  // A matchup opened from the newest battle the timeline has posted by lap 180, #50
-  // chasing #8 on lap 177: the two cars as they run, their gaps and lap times lap
-  // by lap, and where on the lap each is quicker.
+  // A matchup opened from the newest battle the timeline has posted by lap 180, #50 chasing #8 on lap 177: the two cars as they run, their gaps and lap times lap by lap, and where on the lap each is quicker.
   test('should render a matchup opened from a battle in the timeline', async ({ page }) => {
     await setLapCount(page, LE_MANS, 180);
     await page.locator('[data-timeline-column]').getByRole('button', { name: /^Compare cars/ }).first().click();

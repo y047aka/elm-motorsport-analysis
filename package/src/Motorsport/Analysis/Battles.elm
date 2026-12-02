@@ -5,8 +5,6 @@ module Motorsport.Analysis.Battles exposing
 
 {-| Two class-mates fighting, one behind the other, and which way the gap between them has been going.
 
-Which pairs are fighting is the timeline's to say; what is here is read off a pair the reader has opened.
-
 @docs Duel
 @docs Trend, trend, trendLaps
 

@@ -43,8 +43,7 @@ import Task
 {-| A column of the strip: a class's, a car's, the tracker's, the timeline
 table's or a matchup's.
 
-A matchup is the cars it was opened with, in the order they were running then,
-and stays those cars however the race moves them.
+A matchup is the cars it was opened with, in the order they were running then, and stays those cars however the race moves them.
 
 -}
 type StripKey
