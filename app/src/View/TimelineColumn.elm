@@ -57,6 +57,9 @@ view :
     -> Html msg
 view controls model cars surface clock =
     let
+        bucket =
+            clockStep clock
+
         frame body =
             Feed.view
                 { attributes = [ attribute "data-timeline-column" "" ]
@@ -74,8 +77,8 @@ view controls model cars surface clock =
                     model
                     cars
                     feed
-                    (TimelineFeed.countUpTo clock feed)
-                    (clockStep clock)
+                    (TimelineFeed.countUpTo (Instant.fromDuration (bucket * Feed.step)) feed)
+                    bucket
                 )
 
         TimelineFeed.Arriving ->
@@ -92,9 +95,11 @@ view controls model cars surface clock =
 bucket it is floored to does not, which is what lets the posts be a thunk's
 argument.
 
-The stamps are printed against this rather than the clock, which costs the accuracy
-they can claim: a stamp is never ahead of the truth and never two steps behind it,
-so `now` covers a post under half a minute old.
+Everything in the column is read against this rather than the clock: which posts
+have happened, which of a window's stops and of the flag's cars they show, and how
+old their stamps say they are. So a post arrives up to a step after its moment, and
+arrives with what it holds by then -- a window is never posted empty -- and `now`
+covers a post under a step old.
 
 -}
 clockStep : Instant -> Int

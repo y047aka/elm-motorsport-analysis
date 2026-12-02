@@ -153,13 +153,13 @@ foot earlier end pageSize_ remaining =
         ]
 
 
-{-| The stamp's finest step, in milliseconds: fifteen seconds. `ago` prints nothing
+{-| The stamp's finest step, in milliseconds: five seconds. `ago` prints nothing
 finer, and the clock a caller rebuilds the posts on is bucketed to it -- a bucket
 coarser than this is what makes a post read `now` when it is not new.
 -}
 step : Int
 step =
-    15000
+    5000
 
 
 {-| How far behind one moment another stands, in the compact spelling a timeline
@@ -168,8 +168,8 @@ stamps its posts with: `now`, `45s`, `12m`, `3h`. The count is floored to `step`
     ago { now = 0, at = 0 }
     --> "now"
 
-    ago { now = 20000, at = 0 }
-    --> "15s"
+    ago { now = 22000, at = 0 }
+    --> "20s"
 
     ago { now = 45000, at = 0 }
     --> "45s"
