@@ -14,12 +14,12 @@ pub mod Motorsport.Timeline {
     /// the car that came in front of its class; `LeaderInPit` is about the car that
     /// led it, and says nothing about who took the lead in its place. `DriverChange`
     /// says the car's driver changed and not to whom: that is the car's own laps' to
-    /// say. `Battle` is the car closing on the one it names, whoever those two are
-    /// running.
+    /// say. `Battle` is the car closing on the one it names, at the rate it is closing
+    /// at -- milliseconds per lap.
     pub enum CarEvent with Eq {
         case OvertakeForLead
         case LeaderInPit
-        case Battle(String)
+        case Battle(String, Int32)
         case FastestLap
         case DriverChange
         case Retired
@@ -64,13 +64,14 @@ pub mod Motorsport.Timeline {
         lapNumber = Int32
     }
 
-    /// The first lap of a run of laps one car was on the shoulder of the car ahead
-    /// of it, the two cars, and the chasing car's own crossing of it.
+    /// The lap a battle was posted at, the two cars, how many milliseconds per lap the
+    /// chasing car is taking out of the gap, and that car's own crossing of the lap.
     pub type alias Battle = {
-        carNumber = String,
-        closingOn = String,
-        elapsed   = Duration,
-        lapNumber = Int32
+        carNumber       = String,
+        closingOn       = String,
+        closingMsPerLap = Int32,
+        elapsed         = Duration,
+        lapNumber       = Int32
     }
 
     /// A lap faster than any its class had run before it, the crossing that
@@ -141,7 +142,9 @@ pub mod Motorsport.Timeline {
         battles |> List.map(battle ->
             {
                 elapsed = battle#elapsed,
-                eventType = EventType.Of(battle#carNumber, CarEvent.Battle(battle#closingOn)),
+                eventType = EventType.Of(
+                    battle#carNumber,
+                    CarEvent.Battle(battle#closingOn, battle#closingMsPerLap)),
                 lap = Some(battle#lapNumber)
             })
 
@@ -177,11 +180,13 @@ pub mod Motorsport.Timeline {
               lap = Some(lastLap) })
 
     /// What an event is called, and whose it is. `otherCar` is the second car of the
-    /// two a `Battle` is between, and nobody else's.
+    /// two a `Battle` is between and `closingMs` how fast the first is closing on it;
+    /// neither is on anybody else's event.
     pub type alias Kind = {
         event     = String,
         carNumber = Option[String],
-        otherCar  = Option[String]
+        otherCar  = Option[String],
+        closingMs = Option[Int32]
     }
 
     /// What an event is made of, in the words the file spells it in. The line
@@ -192,6 +197,7 @@ pub mod Motorsport.Timeline {
         event     = String,
         carNumber = Option[String],
         otherCar  = Option[String],
+        closingMs = Option[Int32],
         lap       = Option[Int32]
     }
 
@@ -223,38 +229,41 @@ pub mod Motorsport.Timeline {
 
     def carParts(carEvent: CarEvent): Kind =
         match carEvent {
-            case CarEvent.OvertakeForLead   => named("overtakeForLead")
-            case CarEvent.LeaderInPit       => named("leaderInPit")
-            case CarEvent.Battle(ahead)     => { otherCar = Some(ahead) | named("battle") }
-            case CarEvent.FastestLap        => named("fastestLap")
-            case CarEvent.DriverChange      => named("driverChange")
-            case CarEvent.Retired           => named("retired")
-            case CarEvent.Finished          => named("finished")
+            case CarEvent.OvertakeForLead     => named("overtakeForLead")
+            case CarEvent.LeaderInPit         => named("leaderInPit")
+            case CarEvent.Battle(ahead, ms)   => {
+                otherCar = Some(ahead),
+                closingMs = Some(ms) | named("battle")
+            }
+            case CarEvent.FastestLap          => named("fastestLap")
+            case CarEvent.DriverChange        => named("driverChange")
+            case CarEvent.Retired             => named("retired")
+            case CarEvent.Finished            => named("finished")
         }
 
     def named(event: String): Kind =
-        { event = event, carNumber = None, otherCar = None }
+        { event = event, carNumber = None, otherCar = None, closingMs = None }
 
     pub def eventTypeOf(p: Kind): Option[EventType] =
-        match (p#event, p#carNumber, p#otherCar) {
-            case ("raceStart", None, _)      => Some(EventType.RaceStart)
-            case (_, None, _)                => Motorsport.Flag.fromString(p#event) |> Option.map(EventType.Flag)
-            case (_, Some(carNumber), other) =>
-                carEventOf(p#event, other)
+        match (p#event, p#carNumber, p#otherCar, p#closingMs) {
+            case ("raceStart", None, _, _)              => Some(EventType.RaceStart)
+            case (_, None, _, _)                        => Motorsport.Flag.fromString(p#event) |> Option.map(EventType.Flag)
+            case (_, Some(carNumber), other, closingMs) =>
+                carEventOf(p#event, other, closingMs)
                     |> Option.map(carEvent -> EventType.Of(carNumber, carEvent))
         }
 
-    /// A `battle` naming no car to chase is no event: the two are the event.
-    def carEventOf(event: String, otherCar: Option[String]): Option[CarEvent] =
-        match (event, otherCar) {
-            case ("overtakeForLead", _)   => Some(CarEvent.OvertakeForLead)
-            case ("leaderInPit", _)       => Some(CarEvent.LeaderInPit)
-            case ("battle", Some(ahead))  => Some(CarEvent.Battle(ahead))
-            case ("fastestLap", _)        => Some(CarEvent.FastestLap)
-            case ("driverChange", _)      => Some(CarEvent.DriverChange)
-            case ("retired", _)           => Some(CarEvent.Retired)
-            case ("finished", _)          => Some(CarEvent.Finished)
-            case _                        => None
+    /// A `battle` naming neither the car it is closing on nor the rate is no event.
+    def carEventOf(event: String, otherCar: Option[String], closingMs: Option[Int32]): Option[CarEvent] =
+        match (event, otherCar, closingMs) {
+            case ("overtakeForLead", _, _)             => Some(CarEvent.OvertakeForLead)
+            case ("leaderInPit", _, _)                 => Some(CarEvent.LeaderInPit)
+            case ("battle", Some(ahead), Some(ms))     => Some(CarEvent.Battle(ahead, ms))
+            case ("fastestLap", _, _)                  => Some(CarEvent.FastestLap)
+            case ("driverChange", _, _)                => Some(CarEvent.DriverChange)
+            case ("retired", _, _)                     => Some(CarEvent.Retired)
+            case ("finished", _, _)                    => Some(CarEvent.Finished)
+            case _                                     => None
         }
 
 }

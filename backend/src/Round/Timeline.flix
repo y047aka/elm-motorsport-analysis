@@ -28,6 +28,7 @@ pub mod Round.Timeline {
     use Motorsport.Timeline
     use Motorsport.Timeline.CarEvent
     use Motorsport.Timeline.EventType
+    use Motorsport.Wec
     use Sqlitefx.Decoder.Decoder
     use Sql.Sel
     use Util.Duration.Duration
@@ -211,11 +212,14 @@ pub mod Round.Timeline {
 
     // --------------------------------------------------------------- battles
 
-    /// Where a place was held by a call: a car whose successor across the line was
-    /// within `pressure()` of it, both of them on the road, on `heldFor()` laps in a
-    /// row, down to the car running `places()`th. The event is the run's first lap,
-    /// and it is the chasing car's: timed at its own crossing of that lap, and naming
-    /// the car ahead.
+    /// Where a place is being fought for now: the car behind the one ahead of it by no
+    /// more than `pressure()`, both of them on the road and under green, taking between
+    /// `closing()` and `sprint()` out of the gap per lap over `over()` laps -- at which
+    /// rate it is within `reach()` of the car ahead inside `horizon()` laps. Down to the
+    /// car running `places()`th.
+    ///
+    /// The event is the chasing car's, at its own crossing of the lap, and it is one
+    /// post per bout: the pair had no closing lap in the `calm()` laps before it.
     ///
     /// The gap is two crossings of one lap apart, the way `Motorsport.Gap` measures
     /// one, so a car a lap back is never in a battle with the car ahead of it.
@@ -224,76 +228,145 @@ pub mod Round.Timeline {
         let l = seen("l", x);
         let ahead = seen("ahead", x);
         let behind = seen("behind", x);
-        let d = seen("d", x);
-        let p = seen("p", x);
-        let contested = contestedName();
-        // A run belongs to one pair, not to one class: the two battles a class is
-        // holding at once say nothing about each other's laps.
-        let runOf =
-            ("WHERE ${p#carNumber} = ${d#carNumber}" ::
-            "AND ${Schema.qualified(p#table, aheadCar())} = ${Schema.qualified(d#table, aheadCar())}" ::
-            Nil);
-        let restOfRun =
-            List.map(offset ->
-                ("AND EXISTS (SELECT 1 FROM ${contested} AS ${p#table}" :: runOf) ++
-                ("AND ${p#lapNumber} = ${d#lapNumber} + ${offset})" :: Nil),
-                List.range(1, heldFor()))
-                |> List.flatten;
+        let green = Wec.flagToString(Wec.Flag.Green);
+        let pairs = pairName();
+        let closingLaps = closingLapsName();
+        let p = paired("p");
+        let q = paired("q");
+        let d = paired("d");
+        let b = paired("b");
+        let rate = "(${q#gap} - ${p#gap}) / ${over()}";
         Sql.statement(
             ("WITH ${crossed(x)}," ::
-                // The laps a place was contested on, kept under the chasing car's own
-                // name: the event is its crossing that is posted.
-            "${contested} AS (" ::
+                // The laps an adjacent pair crossed, both cars on the road and under
+                // green, kept under the chasing car's own name: the event is its
+                // crossing that is posted.
+            "${pairs} AS (" ::
             "SELECT ${ahead#carClass}, ${ahead#lapNumber}," ::
-            "${behind#carNumber}, ${behind#elapsedMs}, ${ahead#carNumber} AS ${Schema.name(aheadCar())}" ::
+            "${behind#carNumber}, ${behind#elapsedMs}," ::
+            "${ahead#carNumber} AS ${Schema.name(aheadCar())}," ::
+            "${behind#elapsedMs} - ${ahead#elapsedMs} AS ${Schema.name(gap())}" ::
             "FROM ${l#table} AS ${ahead#table}" ::
             "JOIN ${l#table} AS ${behind#table}" ::
             "ON ${behind#carClass} = ${ahead#carClass}" ::
             "AND ${behind#lapNumber} = ${ahead#lapNumber}" ::
             "WHERE ${ahead#place} <= ${places()}" ::
             "AND ${behind#place} = ${ahead#place} + 1" ::
-            "AND ${behind#elapsedMs} - ${ahead#elapsedMs} < ${pressure()}" ::
-            "AND NOT ${ahead#pitted} AND NOT ${behind#pitted})" ::
-            "SELECT %% FROM ${contested} AS ${d#table}" ::
-                // The run's first lap: this pair had no contested lap before it, and
-                // the `heldFor()` - 1 after it were.
-            "WHERE NOT EXISTS (SELECT 1 FROM ${contested} AS ${p#table}" :: runOf) ++
-            ("AND ${p#lapNumber} = ${d#lapNumber} - 1)" :: Nil)
-                ++ restOfRun
-                ++ ("ORDER BY ${d#elapsedMs}" :: Nil),
+            "AND NOT ${ahead#pitted} AND NOT ${behind#pitted}" ::
+            "AND ${ahead#flag} = '${green}' AND ${behind#flag} = '${green}')," ::
+                // The laps the car behind was closing on.
+            "${closingLaps} AS (" ::
+            "SELECT ${p#carClass}, ${p#lapNumber}, ${p#carNumber}, ${p#elapsedMs}," ::
+            "${p#aheadCar}, ${rate} AS ${Schema.name(closingRate())}" ::
+            "FROM ${pairs} AS ${p#table} JOIN ${pairs} AS ${q#table}" ::
+            "ON ${q#carClass} = ${p#carClass}" ::
+            "AND ${q#carNumber} = ${p#carNumber}" ::
+            "AND ${q#aheadCar} = ${p#aheadCar}" ::
+            "AND ${q#lapNumber} = ${p#lapNumber} - ${over()}" ::
+            "WHERE ${rate} BETWEEN ${closing()} AND ${sprint()}" ::
+            "AND ${p#gap} <= ${pressure()}" ::
+            "AND ${p#gap} - ${horizon()} * ${rate} <= ${reach()})" ::
+            "SELECT %% FROM ${closingLaps} AS ${d#table}" ::
+            "WHERE NOT EXISTS (SELECT 1 FROM ${closingLaps} AS ${b#table}" ::
+            "WHERE ${b#carClass} = ${d#carClass}" ::
+            "AND ${b#carNumber} = ${d#carNumber}" ::
+            "AND ${b#aheadCar} = ${d#aheadCar}" ::
+            "AND ${b#lapNumber} BETWEEN ${d#lapNumber} - ${calm()} AND ${d#lapNumber} - 1)" ::
+            "ORDER BY ${d#elapsedMs}" :: Nil),
             Map#{ "scope" => Laps.scope(entry, Nil) },
-            (d#carNumber, d#elapsedMs, d#lapNumber, Schema.qualified("d", aheadCar())))
-            |> Sql.reading(match (carNumber, elapsed, lapNumber, closingOn) ->
+            (d#carNumber, d#elapsedMs, d#lapNumber, d#aheadCar,
+                Schema.qualified(d#table, closingRate())))
+            |> Sql.reading(match (carNumber, elapsed, lapNumber, closingOn, msPerLap) ->
                 {
                     carNumber = carNumber,
                     closingOn = closingOn,
+                    closingMsPerLap = msPerLap,
                     elapsed = Util.Duration.fromMillis(elapsed),
                     lapNumber = lapNumber
                 })
             |> Sql.selectAll
 
-    /// The car ahead on a contested lap, under the name the run's first lap is read
-    /// out of.
+    /// The car ahead on a closing lap, under the name the bout's first lap is read out
+    /// of.
     def aheadCar(): Column[LapRow, String] =
         Schema.derived("ahead_car", "text", Sql.text)
 
-    /// How far behind the car ahead of it a car has to cross the line for the place
-    /// between them to be contested.
-    def pressure(): Int32 =
-        2000
+    /// The gap between a pair's crossings of one lap.
+    def gap(): Column[LapRow, Int32] =
+        Schema.derived("gap", "int not null", Sql.int)
 
-    /// How many laps in a row a pair has to be within that of each other.
-    def heldFor(): Int32 =
-        4
+    /// What the car behind is taking out of the gap per lap, in milliseconds.
+    def closingRate(): Column[LapRow, Int32] =
+        Schema.derived("closing_ms", "int not null", Sql.int)
+
+    /// The laps an adjacent pair crossed, under the name one side of the join over the
+    /// laps gives them.
+    pub type alias Pair = {
+        table     = String,
+        carClass  = Column[EntryRow, String],
+        lapNumber = Column[LapRow, Int32],
+        carNumber = Column[LapRow, String],
+        elapsedMs = Column[LapRow, Int32],
+        aheadCar  = Column[LapRow, String],
+        gap       = Column[LapRow, Int32]
+    }
+
+    def paired(source: String): Pair =
+        let c = crossings();
+        {
+            table     = source,
+            carClass  = Schema.qualified(source, c#carClass),
+            lapNumber = Schema.qualified(source, c#lapNumber),
+            carNumber = Schema.qualified(source, c#carNumber),
+            elapsedMs = Schema.qualified(source, c#elapsedMs),
+            aheadCar  = Schema.qualified(source, aheadCar()),
+            gap       = Schema.qualified(source, gap())
+        }
 
     /// How far down a class a place is fought for: the car ahead runs `places()`th or
     /// nearer.
     def places(): Int32 =
-        3
+        5
 
-    /// The name the laps a place was contested on are gathered under.
-    def contestedName(): String =
-        "contested"
+    /// How far behind the car ahead of it a car may be to be in a battle with it. Past
+    /// that the projection below runs over strategy and pit stops rather than over a
+    /// fight.
+    def pressure(): Int32 =
+        4000
+
+    /// How many laps the rate is measured over. One lap answers for a mistake as
+    /// easily as for a fight.
+    def over(): Int32 =
+        2
+
+    /// The least a car has to be closing on the one ahead, in milliseconds per lap.
+    def closing(): Int32 =
+        100
+
+    /// The most. A car gaining more than this per lap is being handed the place, not
+    /// taking it.
+    def sprint(): Int32 =
+        1500
+
+    /// The gap the rate has to bring the pair down to ...
+    def reach(): Int32 =
+        1000
+
+    /// ... within this many laps.
+    def horizon(): Int32 =
+        10
+
+    /// How many laps a pair goes without a closing lap before the next one is a new
+    /// bout and posts again.
+    def calm(): Int32 =
+        6
+
+    /// The names the two halves of the counting are gathered under.
+    def pairName(): String =
+        "pairs"
+
+    def closingLapsName(): String =
+        "closing"
 
     // ---------------------------------------------------------------- in pit
 
@@ -350,7 +423,8 @@ pub mod Round.Timeline {
         pitted    = Column[LapRow, Bool],
         stopped   = Column[LapRow, Bool],
         carClass  = Column[EntryRow, String],
-        place     = Column[LapRow, Int32]
+        place     = Column[LapRow, Int32],
+        flag      = Column[LapRow, String]
     }
 
     /// The crossings as `l` declares them, unqualified.
@@ -364,7 +438,8 @@ pub mod Round.Timeline {
             pitted    = Schema.derived("pitted", "int not null", Sql.bool),
             stopped   = Schema.derived("stopped", "int not null", Sql.bool),
             carClass  = Schema.derived("car_class", "text not null", Sql.text),
-            place     = Schema.derived("rn", "int not null", Sql.int)
+            place     = Schema.derived("rn", "int not null", Sql.int),
+            flag      = c#flagAtFl
         }
 
     /// The crossings under the name one of the sources gives them.
@@ -377,7 +452,8 @@ pub mod Round.Timeline {
             pitted    = Schema.qualified(source, c#pitted),
             stopped   = Schema.qualified(source, c#stopped),
             carClass  = Schema.qualified(source, c#carClass),
-            place     = Schema.qualified(source, c#place)
+            place     = Schema.qualified(source, c#place),
+            flag      = Schema.qualified(source, c#flag)
         }
 
     /// Who led their class on each lap, under the name `overtakes` gives it.
@@ -394,6 +470,7 @@ pub mod Round.Timeline {
             "${c#table} AS (SELECT ${Laps.table()}.${c#carNumber}, ${c#lapNumber}, ${c#elapsedMs}," ::
             "${Laps.pitLap()} AS ${c#pitted}, ${Laps.pitOutLap()} AS ${c#stopped}," ::
             "${Entries.table()}.${Schema.name(e#carClass)} AS ${c#carClass}," ::
+            "${Laps.table()}.${Schema.name(c#flag)} AS ${c#flag}," ::
             "${Sql.sqlOf(Sql.rowNumber(firstAcross(c)))} AS ${c#place}" ::
             "FROM ${classed()} WHERE {{scope}})" :: Nil)
 

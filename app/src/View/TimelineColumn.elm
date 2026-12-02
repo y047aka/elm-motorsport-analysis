@@ -159,9 +159,9 @@ node cars n =
         Catalog.RaceControlAvatar flag ->
             raceControl flag
 
-        Catalog.Chasing ahead ->
+        Catalog.Chasing ahead ms ->
             div [ Attributes.class "flex items-center gap-x-1.5" ]
-                [ text "Chasing", carLabel ahead (Dict.get ahead cars) ]
+                [ text "Chasing", carLabel ahead (Dict.get ahead cars), text (closingRate ms) ]
 
         Catalog.Handover { handedOver, tookOver } ->
             text
@@ -203,6 +203,20 @@ fastestTime : Duration -> Html msg
 fastestTime time =
     span [ Attributes.style "color" (Performance.textColorOf Performance.Fastest) ]
         [ text (Duration.toString time) ]
+
+
+{-| How fast the gap is going, in seconds per lap: 174 is `0.17s/lap`.
+-}
+closingRate : Int -> String
+closingRate ms =
+    let
+        hundredths =
+            (ms + 5) // 10
+    in
+    String.fromInt (hundredths // 100)
+        ++ "."
+        ++ String.padLeft 2 '0' (String.fromInt (modBy 100 hundredths))
+        ++ "s/lap"
 
 
 driverName : String -> Html msg

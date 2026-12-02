@@ -33,6 +33,7 @@ pub mod Db.TimelineEvents {
         event = String,
         carNumber = Option[String],
         otherCar = Option[String],
+        closingMs = Option[Int32],
         lapNumber = Option[Int32]
     }
 
@@ -62,6 +63,7 @@ pub mod Db.TimelineEvents {
             event = p#event,
             carNumber = p#carNumber,
             otherCar = p#otherCar,
+            closingMs = p#closingMs,
             lapNumber = p#lap
         }
 
@@ -69,7 +71,8 @@ pub mod Db.TimelineEvents {
         Timeline.eventTypeOf({
             event = r#event,
             carNumber = r#carNumber,
-            otherCar = r#otherCar
+            otherCar = r#otherCar,
+            closingMs = r#closingMs
         })
             |> Option.map(eventType -> {
                 elapsed = Util.Duration.fromMillis(r#elapsedMs),
@@ -86,13 +89,15 @@ pub mod Db.TimelineEvents {
         event = Column[EventRow, String],
         carNumber = Column[EventRow, Option[String]],
         otherCar = Column[EventRow, Option[String]],
+        closingMs = Column[EventRow, Option[Int32]],
         lapNumber = Column[EventRow, Option[Int32]]
     }
 
     /// `car_number` is nullable because the race's own start is nobody's, and
     /// `lap_number` because a flag is nobody's lap either. `other_car` holds the
-    /// second car of the two a battle is between, and is on nobody's row beside
-    /// one.
+    /// second car of the two a battle is between, and `closing_ms` how many
+    /// milliseconds per lap the first is taking out of the gap; both are on
+    /// nobody's row beside a battle's.
     pub def columns(): Columns = {
         roundId = Schema.integer("round_id", r -> r#roundId),
         seq = Schema.integer("seq", r -> r#seq),
@@ -100,6 +105,7 @@ pub mod Db.TimelineEvents {
         event = Schema.checkedText("event", Timeline.names(), r -> r#event),
         carNumber = Schema.nullableText("car_number", r -> r#carNumber),
         otherCar = Schema.nullableText("other_car", r -> r#otherCar),
+        closingMs = Schema.nullableInteger("closing_ms", r -> r#closingMs),
         lapNumber = Schema.nullableInteger("lap_number", r -> r#lapNumber)
     }
 
@@ -115,6 +121,7 @@ pub mod Db.TimelineEvents {
             |> Sql.field(c#event, (r, value) -> { +event = value | r })
             |> Sql.field(c#carNumber, (r, value) -> { +carNumber = value | r })
             |> Sql.field(c#otherCar, (r, value) -> { +otherCar = value | r })
+            |> Sql.field(c#closingMs, (r, value) -> { +closingMs = value | r })
             |> Sql.field(c#lapNumber, (r, value) -> { +lapNumber = value | r })
 
     /// The order the table declares them in, and so the order the insert binds
@@ -127,6 +134,7 @@ pub mod Db.TimelineEvents {
         Schema.bound(c#event) ::
         Schema.bound(c#carNumber) ::
         Schema.bound(c#otherCar) ::
+        Schema.bound(c#closingMs) ::
         Schema.bound(c#lapNumber) ::
         Nil
 

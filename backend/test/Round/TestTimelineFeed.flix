@@ -75,12 +75,13 @@ pub mod Round.TestTimelineFeed {
             case _        => Assert.assertTrue(false)
         }
 
-    /// A battle is between two cars and the post says which: its own car is the one
-    /// chasing, and the body names the one ahead of it.
+    /// A battle is between two cars and the post says which, and how fast the one
+    /// behind is closing: its own car is the one chasing, and the body names the one
+    /// ahead of it and the rate.
     @Test
     def aBattleNamesTheCarAhead(): Unit \ Assert =
-        match TimelineFeed.posts(noField(), at(0, EventType.Of("8", CarEvent.Battle("7")), Some(1)) :: Nil) {
-            case p :: Nil => Assert.assertTrue(p#body == Node.Chasing("7"))
+        match TimelineFeed.posts(noField(), at(0, EventType.Of("8", CarEvent.Battle("7", 150)), Some(1)) :: Nil) {
+            case p :: Nil => Assert.assertTrue(p#body == Node.Chasing("7", 150))
             case _        => Assert.assertTrue(false)
         }
 
