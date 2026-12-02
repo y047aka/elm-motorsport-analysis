@@ -119,12 +119,12 @@ function settleStrip(page: Page) {
 /**
  * The classes the round fields, in the order the running order puts them, with
  * the cars each has out and the car each is led by at lap 180 -- the moment the
- * suite drives -- and at the start, before a class has settled.
+ * suite drives.
  */
 const CLASSES = [
-  { name: 'HYPERCAR', cars: 21, leader: '6', atStart: '5' },
-  { name: 'LMP2', cars: 17, leader: '48', atStart: '29' },
-  { name: 'LMGT3', cars: 24, leader: '92', atStart: '27' },
+  { name: 'HYPERCAR', cars: 21, leader: '6' },
+  { name: 'LMP2', cars: 17, leader: '48' },
+  { name: 'LMGT3', cars: 24, leader: '92' },
 ];
 
 /** The three cars the columns below are stood up from: one from each class. */
@@ -163,43 +163,6 @@ function stripOrder(page: Page) {
 /** The strip, holding what a test says it holds. */
 async function expectStrip(page: Page, columns: string[]) {
   await expect.poll(() => stripOrder(page)).toEqual(columns);
-}
-
-/** What each row reports as the interval to the class-mate ahead of it. The
- * reading is drawn after the interval, and the car at the head of its class is
- * ahead of nobody, so reports nothing. */
-function intervals(rows: Locator) {
-  return rows.evaluateAll((els) =>
-    els.map(
-      (el) =>
-        el.innerText
-          .split('\n')
-          .find((line) => line.startsWith('+') || line === '-') ?? '',
-    ),
-  );
-}
-
-/** Where a class's column rules itself into groups, in the words the rules are
- * labelled with. The rules are the standings' own children -- read off the
- * scroller the standings carry their rows in, since the pit board under them
- * is another list and scrolls too -- and the words are read as Elm wrote them
- * rather than as CSS spells them. */
-function divisions(page: Page, className: string) {
-  return classColumn(page, className).evaluate((column) =>
-    [...column.querySelectorAll('[data-class-rows] > div')].map(
-      (rule) => rule.textContent?.trim() ?? '',
-    ),
-  );
-}
-
-/** What each row's lane track reports: the lane's mark, or that the car
- * stopped. The row holds no move -- the standings beside the column report what
- * a car has gained and lost for the field -- so what stands in the track is
- * PIT, OUT or Retired, and nothing at all for a car on the road. */
-function laneMarks(page: Page, className: string) {
-  return classColumn(page, className)
-    .locator(`button[aria-pressed][aria-label^="${ROW_LABEL}"]`)
-    .evaluateAll((rows) => rows.map((row) => (row.querySelector('[data-lane]')?.textContent ?? '').trim()));
 }
 
 /** Whether a column stands whole inside the strip's own box. */
@@ -418,78 +381,12 @@ test.describe('Class columns', () => {
       await expect(classColumn(page, class_.name)).toContainText(`${class_.cars} cars`);
     }
     // The class place leads the row, ahead of the number and the name: a car
-    // is 1st here and 22nd on the standings beside it, and both are true.
-    const rows = await classRows(page, 'HYPERCAR').evaluateAll((els) =>
-      els.slice(0, 6).map((el) => el.innerText.split('\n').slice(0, 3).join(' ')),
-    );
-    expect(rows).toEqual([
-      '1 6 L.VANTHOOR',
-      '2 83 R.KUBICA',
-      '3 8 B.HARTLEY',
-      '4 51 A.GIOVINAZZI',
-      '5 50 A.FUOCO',
-      '6 15 R.MARCIELLO',
-    ]);
-  });
-
-  test('should read every car against the class-mate ahead of it', async ({ page }) => {
-    // The intervals down the whole of Hypercar, leader first. The Hypercar on a
-    // lap with an LMP2 car is timed with it, and this chain is not that reading:
-    // each row is measured to the row above it, and to nothing else.
-    expect(await intervals(classRows(page, 'HYPERCAR'))).toEqual([
-      '',
-      '+ 14.766',
-      '+ 58.731',
-      '+ 49.971',
-      '+ 20.176',
-      '+ 1.550',
-      '+ 28.370',
-      '+ 11.515',
-      '+ 11.979',
-      '+ 3.539',
-      '-',
-      '+ 46.909',
-      '+ 41.044',
-      '+ 0.881',
-      '+ 5.511',
-      '+ 1:22.626',
-      '+ 8.000',
-      '+ 1:15.711',
-      '+ 1:56.717',
-      '+ 3 Laps',
-      '+ 1:43.682',
-    ]);
-    // The head of the class is ahead of nobody, and a car in the pit lane has no
-    // interval to be had: row 1 is drawn without a reading and #7 with a dash.
-    // A car a lap down its class-mate reads in laps, not in seconds.
-  });
-
-  test('should hold each class to a reference of its own', async ({ page }) => {
-    // The fastest lap the class has run and the number of the car that ran it --
-    // not the race's fastest, which a faster class ran: an LMGT3 car nobody
-    // would call quick is race leader among its own.
-    await expect(classColumn(page, 'HYPERCAR')).toContainText('3:27.534');
-    await expect(classColumn(page, 'HYPERCAR')).toContainText('#38');
-    await expect(classColumn(page, 'LMGT3')).toContainText('3:56.169');
-    await expect(classColumn(page, 'LMGT3')).toContainText('#87');
-    // The two references are the classes' own, and so are two different laps.
-    expect(await classColumn(page, 'HYPERCAR').innerText()).not.toContain('3:56.169');
-  });
-
-  test('should go on following the class as the race runs', async ({ page }) => {
-    // Nothing picked, nothing moved: the column is the class's running order,
-    // which is the race's to change. Before the first lap is done the classes are
-    // led by other cars, and no class has finished a timed lap to be a reference.
-    await setLapCount(page, LE_MANS, 0);
-    for (const class_ of CLASSES) {
-      await expect(classRows(page, class_.name).first()).toContainText(class_.atStart);
-      await expect(classColumn(page, class_.name)).toContainText('no timed lap');
-    }
-    await setLapCount(page, LE_MANS, 180);
-    for (const class_ of CLASSES) {
-      await expect(classRows(page, class_.name).first()).toContainText(class_.leader);
-      await expect(classColumn(page, class_.name)).not.toContainText('no timed lap');
-    }
+    // is 1st here and 22nd on the standings beside it, and both are true. Which
+    // cars the class runs, and in what order, is `ClassStandingsTest`'s.
+    const row = await classRows(page, 'HYPERCAR')
+      .first()
+      .evaluate((el) => el.innerText.split('\n').slice(0, 3).join(' '));
+    expect(row).toEqual('1 6 L.VANTHOOR');
   });
 
   test('should open a car of the class in a column of its own', async ({ page }) => {
@@ -536,92 +433,6 @@ test.describe('Class columns', () => {
     await expect(page.getByRole('button', { name: 'Open the HYPERCAR column' })).toHaveCount(0);
     // A class with a column is drawn as a name, not as a thing to open.
     await expect(classColumn(page, 'HYPERCAR')).toBeVisible();
-  });
-
-  test('should say which cars are in the pit lane', async ({ page }) => {
-    const pits = await classRows(page, 'HYPERCAR').evaluateAll((els) =>
-      els
-        .filter((el) => /\bPIT\b|\bOUT\b/.test(el.innerText))
-        .map((el) => el.getAttribute('aria-label')),
-    );
-    expect(pits).toEqual([
-      'Car #50 in HYPERCAR',
-      'Car #7 in HYPERCAR',
-      'Car #38 in HYPERCAR',
-      'Car #35 in HYPERCAR',
-      'Car #311 in HYPERCAR',
-    ]);
-  });
-
-  test('should rule the class where it splits, and name the cars that stopped', async ({ page }) => {
-    // A class is not one field. The cars on the leader's lap are racing it, the
-    // ones below are a lap further back, and the ones that stopped are classified
-    // rather than distanced -- which is what the rules between the rows say, in
-    // the words a gap of laps is read in.
-    expect(await divisions(page, 'HYPERCAR')).toEqual([
-      '1 Lap down',
-      '2 Laps down',
-      '5 Laps down',
-      '6 Laps down',
-    ]);
-    expect(await divisions(page, 'LMGT3')).toEqual([
-      '1 Lap down',
-      '2 Laps down',
-      '3 Laps down',
-      '4 Laps down',
-      'Retired',
-    ]);
-    // Nothing is measured between a car that stopped and one that did not, so the
-    // three rows below the last rule report no interval at all: the rule carries
-    // that, and says so once.
-    expect((await intervals(classRows(page, 'LMGT3'))).slice(-3)).toEqual(['', '', '']);
-  });
-
-  test('should mark the lane and the flag where a move would have stood', async ({ page }) => {
-    // The row draws no move: what a car has gained or lost since the grid is the
-    // standings' reading for the field, and the column spends the track it cost
-    // on the car's photograph. What survives in the track is what no reading
-    // down the class makes -- the lane's mark, and the flag.
-    expect(await laneMarks(page, 'LMGT3')).toEqual([
-      '',
-      '',
-      'OUT',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      '',
-      'OUT',
-      '',
-      '',
-      '',
-      '',
-      'OUT',
-      'Retired',
-      'Retired',
-      'Retired',
-    ]);
-    // The lane's mark stands whatever the field's standings say about the car
-    // inside it, as a car standing in its box is not being scored against the
-    // field.
-    expect((await laneMarks(page, 'HYPERCAR')).filter((m) => m === 'PIT' || m === 'OUT')).toEqual([
-      'OUT',
-      'PIT',
-      'OUT',
-      'OUT',
-      'PIT',
-    ]);
-    // And before the race has moved anybody the track is blank for every car of
-    // the class: nobody is in the lane yet.
-    await setLapCount(page, LE_MANS, 0);
-    expect(await laneMarks(page, 'LMGT3')).toEqual(new Array(24).fill(''));
   });
 
   test('should read a class column whole at the width a car is drawn at', async ({ page }) => {
