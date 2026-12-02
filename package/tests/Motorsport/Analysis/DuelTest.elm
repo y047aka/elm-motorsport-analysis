@@ -1,8 +1,8 @@
-module Motorsport.Analysis.BattlesTest exposing (suite)
+module Motorsport.Analysis.DuelTest exposing (suite)
 
 import Expect
 import Internal.ChangePoints as ChangePoints
-import Motorsport.Analysis.Battles as Battles exposing (Trend(..))
+import Motorsport.Analysis.Duel as Duel exposing (Trend(..))
 import Motorsport.BestTimes as BestTimes
 import Motorsport.Class as Class exposing (Class)
 import Motorsport.Duration exposing (Duration)
@@ -22,7 +22,7 @@ import Test exposing (Test, describe, test)
 
 suite : Test
 suite =
-    describe "Motorsport.Analysis.Battles"
+    describe "Motorsport.Analysis.Duel"
         [ describe "which way a duel is going"
             [ test "a gap that comes down at the line lap after lap is closing, by that much a lap" <|
                 \_ ->
@@ -127,7 +127,7 @@ trendOverRange range gapAt alter =
     Maybe.map2 (\ahead behind -> { ahead = ahead, behind = behind, gap = 0 })
         (Snapshot.get "1" snapshot)
         (Snapshot.get "2" snapshot)
-        |> Maybe.andThen (Battles.trend range (Snapshot.lapHistory snapshot))
+        |> Maybe.andThen (Duel.trend range (Snapshot.lapHistory snapshot))
 
 
 

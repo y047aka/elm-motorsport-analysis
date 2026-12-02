@@ -1,4 +1,4 @@
-module Motorsport.Analysis.Battles exposing
+module Motorsport.Analysis.Duel exposing
     ( Duel
     , Trend(..), trend, trendLaps
     )

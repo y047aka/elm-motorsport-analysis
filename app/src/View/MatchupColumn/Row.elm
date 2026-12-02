@@ -8,7 +8,7 @@ module View.MatchupColumn.Row exposing (Picks, view)
 
 import Html exposing (Html, button, div, span, text)
 import Html.Attributes exposing (class, title)
-import Motorsport.Analysis.Battles as Battles exposing (Duel, Trend(..))
+import Motorsport.Analysis.Duel as Duel exposing (Duel, Trend(..))
 import Motorsport.Driver as Driver
 import Motorsport.Duration as Duration
 import Motorsport.Gap as Gap
@@ -31,7 +31,7 @@ type alias Picks msg =
 
 view : Picks msg -> LapHistory -> CarAt -> Maybe Duel -> Html msg
 view config history item chasing =
-    row config item (Maybe.map (\duel -> ( duel, Battles.trend (Battles.trendLaps duel.behind) history duel )) chasing)
+    row config item (Maybe.map (\duel -> ( duel, Duel.trend (Duel.trendLaps duel.behind) history duel )) chasing)
 
 
 {-| The car's photograph down the right edge, and the laps to a catch beside the trend.

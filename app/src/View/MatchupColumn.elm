@@ -13,7 +13,7 @@ The gap and the lap times are counted back from the last lap the first car finis
 import Html exposing (Html, div, span, text)
 import Html.Attributes exposing (attribute, class, style, title)
 import List.Extra
-import Motorsport.Analysis.Battles exposing (Duel)
+import Motorsport.Analysis.Duel exposing (Duel)
 import Motorsport.Analysis.Energy as Energy
 import Motorsport.Analysis.SegmentPace as SegmentPace
 import Motorsport.Analysis.Stint as AnalysisStint
