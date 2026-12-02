@@ -11,29 +11,24 @@ The gap and the lap times are counted back from the last lap the first car finis
 -}
 
 import Html exposing (Html, div, span, text)
-import Html.Attributes exposing (attribute, class, style, title)
+import Html.Attributes exposing (attribute, class)
 import List.Extra
 import Motorsport.Analysis.Duel exposing (Duel)
 import Motorsport.Analysis.Energy as Energy
-import Motorsport.Analysis.SegmentPace as SegmentPace
 import Motorsport.Analysis.Stint as AnalysisStint
 import Motorsport.Chart.Common as ChartCommon
 import Motorsport.Chart.GapChart as GapChart
 import Motorsport.Chart.LapTrace as LapTrace
 import Motorsport.Chart.Tracker as TrackerChart
-import Motorsport.Chart.Tracker.Circuit as Circuit
-import Motorsport.Chart.Tracker.Dominance as Dominance
-import Motorsport.Duration as Duration
 import Motorsport.LapRange exposing (LapRange)
 import Motorsport.Race.Car exposing (CarNumber)
 import Motorsport.Race.LapHistory as LapHistory exposing (LapHistory)
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
-import Svg
-import Svg.Attributes as SvgAttr
 import UI.Shadcn.Card as Card
 import View.CarDetail.Header as Header
 import View.CarNumberBadge as CarNumberBadge
 import View.EnergyBar as EnergyBar
+import View.MatchupColumn.Dominance as Dominance
 import View.MatchupColumn.Row as Row
 
 
@@ -74,7 +69,7 @@ view config snapshot carNumbers =
                         [ section "Now" (now config snapshot cars)
                         , gapSection snapshot cars
                         , lapsSection history cars
-                        , section "Track dominance, this run's clean laps" (dominance config.track history cars)
+                        , section "Track dominance, this run's clean laps" (Dominance.view config.track history (patterned cars))
                         , section "Strategy" (strategyTable config.energy history cars)
                         ]
                     ]
@@ -164,9 +159,13 @@ lapsSection history cars =
         )
 
 
+{-| Each car with the pattern its line and its paint are drawn in: its maker's colour, broken where a car before it in the matchup already wears that colour.
+-}
 patterned : List CarAt -> List { car : CarAt, pattern : ChartCommon.Pattern }
 patterned cars =
-    List.map2 (\car look -> { car = car, pattern = look.pattern }) cars (looksOf cars)
+    List.map2 (\car pattern -> { car = car, pattern = pattern })
+        cars
+        (ChartCommon.patterns (List.map (.metadata >> .manufacturer >> .color) cars))
 
 
 gapSection : Snapshot -> List CarAt -> Html msg
@@ -205,146 +204,6 @@ around snapshot cars =
 aroundReach : Int
 aroundReach =
     2
-
-
-{-| Track dominance: the lap painted, stretch by stretch, in the colour of whichever car is the quicker there, against each car's [`SegmentPace`](Motorsport-Analysis-SegmentPace) on its latest run.
-
-On a circuit the app has a map of, the paint is laid on the map; on any other, along a bar the length of the lap.
-
--}
-dominance : TrackerChart.Track -> LapHistory -> List CarAt -> Html msg
-dominance track history cars =
-    let
-        paces =
-            List.map (\car -> SegmentPace.ofLatestRun (LapHistory.get car.metadata.carNumber history)) cars
-
-        segments =
-            Dominance.segments (TrackerChart.trackConfig track) paces
-
-        looks =
-            looksOf cars
-
-        paints =
-            List.filterMap
-                (\segment ->
-                    Dominance.quickest segment
-                        |> Maybe.andThen
-                            (\{ car, by } ->
-                                Maybe.map2
-                                    (\look item ->
-                                        { start = segment.start
-                                        , share = segment.share
-                                        , color = look.color
-                                        , pattern = look.pattern
-                                        , note = segment.name ++ ": #" ++ item.metadata.carNumber ++ " by " ++ Duration.toString by ++ "s"
-                                        }
-                                    )
-                                    (List.Extra.getAt car looks)
-                                    (List.Extra.getAt car cars)
-                            )
-                )
-                segments
-
-        owned car =
-            List.length (List.filter (\segment -> Maybe.map .car (Dominance.quickest segment) == Just car) segments)
-    in
-    div [ class "grid gap-y-1.5", attribute "data-dominance" "" ]
-        [ case TrackerChart.circuit track of
-            Just drawn ->
-                div [ class "h-72 w-full" ] [ Circuit.painted drawn paints ]
-
-            Nothing ->
-                bar paints
-        , div [ class "grid gap-y-px" ]
-            (List.map3
-                (\index car ( look, pace ) ->
-                    div [ class "flex items-center gap-x-1.5 text-[10px] leading-[18px] tabular-nums" ]
-                        [ swatch look
-                        , div [ class "font-semibold" ] [ text ("#" ++ car.metadata.carNumber) ]
-                        , div [ class "text-muted-foreground" ]
-                            [ text
-                                ("quicker in "
-                                    ++ String.fromInt (owned index)
-                                    ++ " of "
-                                    ++ String.fromInt (List.length segments)
-                                    ++ " · "
-                                    ++ String.fromInt pace.laps
-                                    ++ " clean laps"
-                                )
-                            ]
-                        ]
-                )
-                (List.range 0 (List.length cars - 1))
-                cars
-                (List.map2 Tuple.pair looks paces)
-            )
-        ]
-
-
-{-| How a car's lines and paint look: the colour its maker races in, broken where a car before it in the matchup already wears that colour.
--}
-looksOf : List CarAt -> List { color : String, pattern : ChartCommon.Pattern }
-looksOf cars =
-    let
-        colors =
-            List.map (.metadata >> .manufacturer >> .color) cars
-    in
-    List.map2 (\color pattern -> { color = color, pattern = pattern }) colors (ChartCommon.patterns colors)
-
-
-{-| A stretch of the paint, laid as the circuit lays it, for the legend under the map.
--}
-swatch : { color : String, pattern : ChartCommon.Pattern } -> Html msg
-swatch look =
-    Svg.svg [ SvgAttr.width "24", SvgAttr.height "6", SvgAttr.viewBox "0 0 24 6" ]
-        [ Svg.line
-            ([ SvgAttr.x1 "0"
-             , SvgAttr.x2 "24"
-             , SvgAttr.y1 "3"
-             , SvgAttr.y2 "3"
-             , SvgAttr.stroke look.color
-             , SvgAttr.strokeWidth (String.fromFloat swatchWidth)
-             ]
-                ++ ChartCommon.dashes swatchWidth look.pattern
-            )
-            []
-        ]
-
-
-swatchWidth : Float
-swatchWidth =
-    4
-
-
-{-| The lap as a bar, the paints laid along it, for a circuit with no map. A stretch nobody owns is the bar's own grey.
--}
-bar : List Circuit.Paint -> Html msg
-bar paints =
-    div [ class "relative h-3 w-full overflow-hidden rounded-[2px] bg-muted" ]
-        (List.map
-            (\paint ->
-                div
-                    [ class "absolute top-0 h-full"
-                    , style "left" (String.fromFloat (100 * paint.start) ++ "%")
-                    , style "width" (String.fromFloat (100 * paint.share) ++ "%")
-                    , style "background-color" paint.color
-                    , style "opacity"
-                        (case paint.pattern of
-                            ChartCommon.Solid ->
-                                "1"
-
-                            ChartCommon.Dashed ->
-                                "0.6"
-
-                            ChartCommon.Dotted ->
-                                "0.35"
-                        )
-                    , title paint.note
-                    ]
-                    []
-            )
-            paints
-        )
 
 
 {-| How far into its run each car is, how many times it has stopped, and how much of its energy it has left -- the standings' reading of it -- a car to a row.
