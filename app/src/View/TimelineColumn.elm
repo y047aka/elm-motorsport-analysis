@@ -26,6 +26,7 @@ import Motorsport.Race.Car exposing (Car)
 import PersonName.Parse exposing (fromUppercasedSurname)
 import TimelineFeed exposing (Surface)
 import TimelineFeed.Catalog as Catalog
+import View.CarNumberBadge as CarNumberBadge
 import View.ClassMark as ClassMark
 import View.Feed as Feed
 
@@ -297,11 +298,14 @@ class named once at the head of its line. Within a class the cars keep the order
 lists them in, which is the order the clock reached them. A car the field has no row for
 stands on the last line, under no name.
 -}
-byClass : Dict String Car -> (a -> String) -> (a -> Html msg) -> List a -> Html msg
+byClass : Dict String Car -> (a -> String) -> (Maybe Car -> a -> Html msg) -> List a -> Html msg
 byClass carsByNumber carNumberOf draw items =
     let
-        classOf item =
+        carOf item =
             Dict.get (carNumberOf item) carsByNumber
+
+        classOf item =
+            carOf item
                 |> Maybe.map (.metadata >> .class)
                 |> Maybe.withDefault Class.none
 
@@ -310,9 +314,9 @@ byClass carsByNumber carNumberOf draw items =
                 div [] []
 
               else
-                div [ Attributes.class "flex h-[1.125rem] items-center" ] [ ClassMark.name class_ ]
+                div [ Attributes.class "flex h-[1.375rem] items-center" ] [ ClassMark.name class_ ]
             , div [ Attributes.class "flex flex-wrap gap-x-2.5 gap-y-0.5" ]
-                (items |> List.filter (\item -> classOf item == class_) |> List.map draw)
+                (items |> List.filter (\item -> classOf item == class_) |> List.map (\item -> draw (carOf item) item))
             ]
     in
     div [ Attributes.class "grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-1" ]
@@ -324,24 +328,38 @@ byClass carsByNumber carNumberOf draw items =
         )
 
 
-{-| A car that took the flag: its number. Its class is the line it stands on.
+{-| A car that took the flag: its maker's badge beside its number. Its class is the line it
+stands on.
 -}
-carFinish : Catalog.Finisher -> Html msg
-carFinish f =
-    span [ Attributes.class "tabular-nums leading-[1.125rem]" ] [ text ("#" ++ f.carNumber) ]
+carFinish : Maybe Car -> Catalog.Finisher -> Html msg
+carFinish car f =
+    badge car f.carNumber
 
 
-{-| A car of the window: its number, and how long the lane took where the round timed it. Its
-class is the line it stands on.
+{-| A car of the window: its maker's badge beside its number, and how long the lane took where
+the round timed it. Its class is the line it stands on.
 -}
-carStop : Catalog.Stop -> Html msg
-carStop s =
-    span [ Attributes.class "inline-flex items-baseline gap-x-1 tabular-nums leading-[1.125rem]" ]
-        [ text ("#" ++ s.carNumber)
+carStop : Maybe Car -> Catalog.Stop -> Html msg
+carStop car s =
+    span [ Attributes.class "inline-flex items-center gap-x-0.5 tabular-nums" ]
+        [ badge car s.carNumber
         , s.laneTime
             |> Maybe.map (\t -> span [ Attributes.class "text-muted-foreground" ] [ text (Duration.toStringToSeconds t) ])
             |> Maybe.withDefault (text "")
         ]
+
+
+{-| The badge the rest of the app rows a car with. A car the field has no row for has no
+maker to draw, and is its number alone, at the badge's height.
+-}
+badge : Maybe Car -> String -> Html msg
+badge car carNumber =
+    case car of
+        Just c ->
+            CarNumberBadge.viewRow c.metadata
+
+        Nothing ->
+            span [ Attributes.class "flex h-[1.375rem] items-center text-xs font-bold tabular-nums" ] [ text ("#" ++ carNumber) ]
 
 
 {-| A battle's post: the car ahead, and the press that opens the two in a column of their own.
