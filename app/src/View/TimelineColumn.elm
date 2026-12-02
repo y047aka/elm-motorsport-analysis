@@ -316,7 +316,7 @@ finishRows =
 
 
 {-| A window's stops stand one to a row, in three columns every row of the class shares: the
-car, the lane's time, and the handover where the stop made one.
+car, the lane's time, and the driver.
 -}
 stopRows : String
 stopRows =
@@ -332,8 +332,8 @@ carFinish car f =
 
 
 {-| A stop of the window, a row of `stopRows`: its car's badge, how long the lane took where
-the round timed it, and to its right the handover where the stop changed driver. A stop that
-kept its driver names nobody. Its class is the group it stands in.
+the round timed it, and to its right the driver it goes back out under -- with the one it came
+in under, where the stop changed driver. Its class is the group it stands in.
 -}
 carStop : Maybe Car -> Catalog.Stop -> Html msg
 carStop car s =
@@ -342,20 +342,8 @@ carStop car s =
         , span [ Attributes.class "tabular-nums text-muted-foreground" ]
             [ text (Maybe.map Duration.toStringToSeconds s.laneTime |> Maybe.withDefault "") ]
         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
-            [ text (handover s.seat) ]
+            [ text (Maybe.map seatText s.seat |> Maybe.withDefault "") ]
         ]
-
-
-{-| The stop's handover, spelled as a lone stop's is. A stop that kept its driver made none.
--}
-handover : Maybe Catalog.Seat -> String
-handover seat =
-    case seat of
-        Just one ->
-            Maybe.map (\_ -> seatText one) one.handedOver |> Maybe.withDefault ""
-
-        Nothing ->
-            ""
 
 
 {-| The badge the rest of the app rows a car with. A car the field has no row for has no
