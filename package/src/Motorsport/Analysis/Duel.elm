@@ -77,6 +77,9 @@ trendOf gaps =
 
 
 {-| The last five laps the car behind has finished: the stretch a trend is read over, and the one [`Catch`](Motorsport-Simulation-Pace-Catch)'s figures were measured on.
+
+The timeline's battles are fitted through the same five crossings, `over()` in `backend/src/Round/Timeline.flix`, so a battle's post and the matchup it opens read one rate: move the two together.
+
 -}
 trendLaps : CarAt -> LapRange
 trendLaps behind =
