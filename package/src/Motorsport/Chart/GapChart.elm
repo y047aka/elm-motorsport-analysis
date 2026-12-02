@@ -1,4 +1,4 @@
-module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline)
+module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline, gapAmongView)
 
 {-| The relative-gap chart: [`RelativeGap`](Motorsport-Analysis-RelativeGap)
 drawn full-width with axes ([`gapChartView`](#gapChartView)) or at card size
@@ -8,7 +8,9 @@ Both are given the cars as [`Rivals`](Motorsport-Analysis-Rivals) and take a
 wider ring of it to baseline on than they draw; how much wider, and why, is
 [`drawnRivals`](#drawnRivals).
 
-@docs gapChartView, gapSparkline
+[`gapAmongView`](#gapAmongView) draws a set of cars the caller names, measured against a group the caller names too.
+
+@docs gapChartView, gapSparkline, gapAmongView
 
 -}
 
@@ -18,7 +20,8 @@ import Internal.Statistics exposing (iqrFences)
 import List.Extra
 import Motorsport.Analysis.RelativeGap as RelativeGap exposing (Baseline)
 import Motorsport.Analysis.Rivals as Rivals exposing (Rivals)
-import Motorsport.Chart.Common exposing (Dimensions, Emphasis(..), Scales, consolidated, lapAxis, lapGridLines, renderLine, sortForDrawing, svg, xContinuousScale, yAxis)
+import Motorsport.Chart.Common exposing (Dimensions, Emphasis(..), Pattern, Scales, consolidated, lapAxis, lapGridLines, renderLine, sortForDrawing, svg, xContinuousScale, yAxis)
+import Motorsport.Chart.NamedLines as NamedLines
 import Motorsport.Lap exposing (Lap)
 import Motorsport.LapRange as LapRange exposing (LapRange)
 import Motorsport.Race.LapHistory as LapHistory exposing (LapHistory)
@@ -133,6 +136,60 @@ gapChartView range snapshot rivals =
                         fight
                 , draw = drawn
                 }
+            )
+
+
+{-| The gaps of the cars `drawn`, measured against the mean of `among`, as [`NamedLines`](Motorsport-Chart-NamedLines): ahead goes up, and the mean is the dashed rule.
+
+`among` is the caller's: the cars around and between the ones drawn, so that no line is measured against a mean of itself and its rival, which would draw the two as each other's mirror.
+
+`Nothing` where the range holds none of the laps the chart would draw.
+
+-}
+gapAmongView : LapRange -> Snapshot -> { drawn : List { car : CarAt, pattern : Pattern }, among : List CarAt } -> Maybe (Html msg)
+gapAmongView range snapshot { drawn, among } =
+    let
+        lapHistory =
+            Snapshot.lapHistory snapshot
+
+        plotted =
+            among
+                |> List.concatMap (historyOf lapHistory)
+                |> RelativeGap.baseline range
+                |> Maybe.map
+                    (\baseline ->
+                        plotGaps
+                            { baseline = baseline
+                            , display = List.map (.car >> carLine range lapHistory Focused) drawn
+                            }
+                    )
+                |> Maybe.withDefault []
+
+        ( top, bottom ) =
+            gapDomain plotted
+    in
+    if List.all (.points >> List.isEmpty) plotted then
+        Nothing
+
+    else
+        Just
+            (NamedLines.view
+                { laps = ( toFloat range.first, toFloat (max range.last (range.first + 1)) )
+                , top = top
+                , bottom = bottom
+                , reference = Just 0
+                }
+                (List.map2
+                    (\{ car, points } pattern ->
+                        { color = car.color
+                        , label = car.carNumber
+                        , pattern = pattern
+                        , points = List.map (\point -> ( point.lap, Just (toFloat point.gap) )) points
+                        }
+                    )
+                    plotted
+                    (List.map .pattern drawn)
+                )
             )
 
 
@@ -264,8 +321,7 @@ gapChartViewWith { dimensions, showAxes } ( minX, maxX ) { scaleOn, draw } =
         )
 
 
-{-| The vertical scale. Always includes 0, and bounds the range on the IQR band
-so that the outliers — pit laps, mostly — are clipped rather than drawn to.
+{-| The vertical scale, over [`gapDomain`](#gapDomain).
 
 It is taken from `scaleOn` rather than from everything drawn, so that a car kept
 in the picture for context cannot cost the cars being compared the frame. A
@@ -275,6 +331,13 @@ scale is far enough to flatten the fight to a line.
 -}
 gapYScale : Dimensions -> List PlottedCar -> Scale.ContinuousScale Float
 gapYScale { height, padding } carsWithGaps =
+    Scale.linear ( padding.top, height - padding.bottom ) (gapDomain carsWithGaps)
+
+
+{-| The gaps the vertical scale runs between, ahead at the first. Always includes 0, and bounds the range on the IQR band so that the outliers -- pit laps, mostly -- are clipped rather than drawn to.
+-}
+gapDomain : List PlottedCar -> ( Float, Float )
+gapDomain carsWithGaps =
     let
         allGaps =
             carsWithGaps |> List.concatMap (.points >> List.map .gap)
@@ -302,7 +365,7 @@ gapYScale { height, padding } carsWithGaps =
         yPad =
             (maxGap - minGap) * 0.15 + 50
     in
-    Scale.linear ( padding.top, height - padding.bottom ) ( minGap - yPad, maxGap + yPad )
+    ( minGap - yPad, maxGap + yPad )
 
 
 {-| The axis decorations, back to front. Empty for the sparkline.

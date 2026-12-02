@@ -1,5 +1,5 @@
 module Page.Wec.Columns exposing
-    ( Model, init, update, Msg(..), StripKey(..), keyName, keysOf, resolve, carsIn
+    ( Model, init, update, Msg(..), StripKey(..), keyName, matchupCars, keysOf, resolve, carsIn
     , Placement(..), placements, carrying, isCarried, placementAttributes, gripId, stripId
     , scrollId, width, gap, pitch, slot, xOf, px
     )
@@ -7,21 +7,21 @@ module Page.Wec.Columns exposing
 {-| The strip of columns: what order they stand in, which one a pointer is
 carrying, and where each is drawn while that goes on.
 
-A column belongs to a class, to a car, to the tracker or to the timeline
-table; `StripKey` is that choice, and the order -- `Columns` -- is a list of
+A column belongs to a class, to a car, to the tracker, to the timeline
+table or to a matchup of cars; `StripKey` is that choice, and the order -- `Columns` -- is a list of
 them. Every edit is total.
 
 The names sort into five shelves:
 
   - `Model`, `init`, `update`, `Msg` -- the strip's state and what moves it.
-  - `StripKey`, `keyName` -- who a column is, and the `Html.Keyed` name of one.
+  - `StripKey`, `keyName`, `matchupCars` -- who a column is, the `Html.Keyed` name of one, and how a matchup's cars are spoken of.
   - `keysOf`, `resolve`, `carsIn` -- what order they stand in.
   - `placements`, `carrying`, `isCarried`, `placementAttributes` -- where each
     one is drawn, and whether it is the one under the pointer.
   - `gripId` ... `px` -- the names the page builds DOM out of, and the measures
     the carry arithmetic is done in.
 
-@docs Model, init, update, Msg, StripKey, keyName, keysOf, resolve, carsIn
+@docs Model, init, update, Msg, StripKey, keyName, matchupCars, keysOf, resolve, carsIn
 @docs Placement, placements, carrying, isCarried, placementAttributes, gripId, stripId
 @docs scrollId, width, gap, pitch, slot, xOf, px
 
@@ -40,14 +40,18 @@ import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 import Task
 
 
-{-| A column of the strip: a class's, a car's, the tracker's or the timeline
-table's.
+{-| A column of the strip: a class's, a car's, the tracker's, the timeline
+table's or a matchup's.
+
+A matchup is the cars it was opened with, in the order they were running then, and stays those cars however the race moves them.
+
 -}
 type StripKey
     = Car CarNumber
     | ClassColumn Class
     | Tracker
     | Timeline
+    | Matchup (List CarNumber)
 
 
 keyName : StripKey -> String
@@ -64,6 +68,9 @@ keyName key =
 
         Timeline ->
             "timeline"
+
+        Matchup carNumbers ->
+            "matchup-" ++ String.join "-" carNumbers
 
 
 {-| What a column is called when one is spoken about, which is what the reader
@@ -83,6 +90,16 @@ name key =
 
         Timeline ->
             "Timeline column"
+
+        Matchup carNumbers ->
+            "Matchup of " ++ matchupCars carNumbers
+
+
+{-| A matchup's cars as its name and the header's scroll label say them: `#50, #8`.
+-}
+matchupCars : List CarNumber -> String
+matchupCars carNumbers =
+    String.join ", " (List.map (\carNumber -> "#" ++ carNumber) carNumbers)
 
 
 carOfKey : StripKey -> Maybe CarNumber
@@ -137,6 +154,9 @@ resolve snapshot =
 
                 Timeline ->
                     True
+
+                Matchup carNumbers ->
+                    List.length (List.filterMap (\carNumber -> Snapshot.get carNumber snapshot) carNumbers) >= 2
         )
 
 
@@ -191,8 +211,7 @@ close key snapshot columns =
             remaining
 
 
-{-| Moving takes a key -- a class's, a car's or the tracker's -- and steps it
-along.
+{-| Moving takes a key and steps it along.
 -}
 move : StripKey -> Int -> Snapshot -> Columns -> Columns
 move key steps snapshot columns =

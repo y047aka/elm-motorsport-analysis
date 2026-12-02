@@ -49,6 +49,7 @@ import View.CarNumberBadge as CarNumberBadge
 import View.ClassColumn as ClassColumn
 import View.Feed as Feed
 import View.LiveStandings as LiveStandings
+import View.MatchupColumn as MatchupColumn
 import View.PlaybackControls as PlaybackControls
 import View.TimelineColumn as TimelineColumn
 
@@ -338,7 +339,7 @@ mainGrid round keys m =
     div
         [ Attributes.class "row-start-2 h-full min-h-0 relative grid grid-cols-[auto_1fr] gap-2.5 p-[0_10px_10px_10px]" ]
         [ standingsCell "col-start-1 min-h-0 grid relative" keys m round.energy snapshot replay.race.cars
-        , columnStrip "col-start-2" round.track round.timelineSurface keys m round.pitCycles replay snapshot
+        , columnStrip "col-start-2" round.track round.timelineSurface round.energy keys m round.pitCycles replay snapshot
         , Html.map FloatMsg (Float.view m.float (TrackerChart.circuit round.track) snapshot)
         , standingsPopover
         , div [ attribute "aria-live" "polite", Attributes.class "sr-only" ] [ text m.strip.announcement ]
@@ -424,8 +425,8 @@ stripColumn key width placement content =
     )
 
 
-columnStrip : String -> TrackerChart.Track -> TimelineFeed.Surface -> List Columns.StripKey -> Model -> Dict String PitCycle -> Replay.Model -> Snapshot -> Html Msg
-columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
+columnStrip : String -> TrackerChart.Track -> TimelineFeed.Surface -> Energy.Table -> List Columns.StripKey -> Model -> Dict String PitCycle -> Replay.Model -> Snapshot -> Html Msg
+columnStrip cell track timelineSurface energy keys m pitCycles replay snapshot =
     let
         several =
             List.length keys > 1
@@ -461,10 +462,14 @@ columnStrip cell track timelineSurface keys m pitCycles replay snapshot =
                     Columns.Tracker ->
                         trackerCard several (Columns.isCarried placement) track snapshot
 
+                    Columns.Matchup carNumbers ->
+                        Html.Lazy.lazy7 matchupColumn several (Columns.isCarried placement) m.strip.order energy track carNumbers snapshot
+
                     Columns.Timeline ->
                         TimelineColumn.view
                             { corner = cornerControls (corner several (Columns.isCarried placement) Columns.Timeline)
                             , earlier = showEarlierEvents
+                            , compare = compareCars
                             }
                             m.timelineColumn
                             replay.race.cars
@@ -569,6 +574,43 @@ classColumn several standing held trace snapshot pitCycle class_ =
         snapshot
         pitCycle
         class_
+
+
+{-| A matchup of the cars a battle held.
+
+`Html.Lazy` compares what it is handed by reference, the function included, so it is handed this function unapplied and the strip's order rather than the keys `columnStrip` resolves: both of those are new on every render, and the order stays the same one through a carry's pointer moves. Its cars come with its key, so they are as stable a reference as the order.
+
+-}
+matchupColumn : Bool -> Bool -> List Columns.StripKey -> Energy.Table -> TrackerChart.Track -> List CarNumber -> Snapshot -> Html Msg
+matchupColumn several held order energy track carNumbers snapshot =
+    let
+        controls =
+            corner several held (Columns.Matchup carNumbers)
+    in
+    MatchupColumn.view
+        { onSelect = pickCar
+        , onReveal = revealCar
+        , withColumns = carsWithColumns order snapshot
+        , energy = energy
+        , track = track
+        , onClose = controls.onClose
+        , grip = controls.grip
+        }
+        snapshot
+        carNumbers
+
+
+carsWithColumns : List Columns.StripKey -> Snapshot -> List CarNumber
+carsWithColumns order snapshot =
+    Columns.carsIn snapshot (Columns.resolve snapshot (Columns.keysOf snapshot order))
+        |> List.map (.metadata >> .carNumber)
+
+
+{-| The cars of a battle, opened together in a column of their own. Top-level, so it is one value across renders: `View.TimelineColumn` hands it to `Html.Lazy` as `showEarlierEvents` is.
+-}
+compareCars : List CarNumber -> Msg
+compareCars carNumbers =
+    ColumnsMsg (Columns.Open (Columns.Matchup carNumbers))
 
 
 {-| The answer for a class the race holds none of -- no scale, no window, and
@@ -745,6 +787,9 @@ headerColumn keys maybeSnapshot key =
                 ( Columns.Timeline, _ ) ->
                     mark "TIMELINE"
 
+                ( Columns.Matchup _, _ ) ->
+                    mark "VS"
+
         mark label =
             div [ Attributes.class "w-[35px] p-1 rounded flex flex-col items-center justify-center border border-border leading-none text-[9px] font-bold" ]
                 [ text label ]
@@ -766,6 +811,9 @@ headerColumn keys maybeSnapshot key =
 
                     Columns.Timeline ->
                         "Scroll to the timeline column"
+
+                    Columns.Matchup carNumbers ->
+                        "Scroll to the matchup of " ++ Columns.matchupCars carNumbers
 
             else
                 "Open the tracker column"

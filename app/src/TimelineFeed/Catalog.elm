@@ -79,6 +79,7 @@ type Node
     = Text String
     | RaceControlAvatar (Maybe Flag)
     | Handover { handedOver : String, tookOver : String }
+    | Chasing CarNumber Int
     | FastestLap { driver : String, time : Duration, segments : Segments }
 
 
@@ -158,6 +159,11 @@ node c =
             Result.map2 (\handedOver tookOver -> Handover { handedOver = handedOver, tookOver = tookOver })
                 (string c "handedOver")
                 (string c "tookOver")
+
+        "Chasing" ->
+            Result.map2 Chasing
+                (string c "ahead")
+                (int_ c "msPerLap")
 
         "FastestLap" ->
             Result.map3 (\driver time segments_ -> FastestLap { driver = driver, time = time, segments = segments_ })

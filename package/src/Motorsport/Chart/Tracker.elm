@@ -1,10 +1,10 @@
-module Motorsport.Chart.Tracker exposing (Track, fromConfig, onCircuit, view, circuit)
+module Motorsport.Chart.Tracker exposing (Track, fromConfig, onCircuit, view, circuit, trackConfig)
 
 {-| The field drawn going round the circuit: on the circuit's own shape where the app has a map of it, and on the [`Ring`](Motorsport-Chart-Tracker-Ring) the summary's proportions describe where it has none.
 
 Hold on to a `Track` and hand it to [`view`](#view) each frame.
 
-@docs Track, fromConfig, onCircuit, view, circuit
+@docs Track, fromConfig, onCircuit, view, circuit, trackConfig
 
 -}
 
@@ -55,3 +55,15 @@ circuit shown =
 
         OnCircuit drawn ->
             Just drawn
+
+
+{-| The proportions the track is drawn to, ring or circuit.
+-}
+trackConfig : Track -> TrackConfig
+trackConfig shown =
+    case shown of
+        Ring config ->
+            config
+
+        OnCircuit drawn ->
+            Circuit.trackConfig drawn

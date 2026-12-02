@@ -81,6 +81,16 @@
         "tookOver": { "type": "string", "description": "As the timing feed spells it." }
       },
       "required": ["component", "handedOver", "tookOver"]
+    },
+    "Chasing": {
+      "type": "object",
+      "description": "The post's car is closing on this one: the car ahead, named by its number, which the renderer draws as it draws any other car, and the rate the gap is going at.",
+      "properties": {
+        "component": { "const": "Chasing" },
+        "ahead": { "type": "string", "description": "The car's number." },
+        "msPerLap": { "type": "integer", "minimum": 0, "description": "Milliseconds per lap the post's car is taking out of the gap." }
+      },
+      "required": ["component", "ahead", "msPerLap"]
     }
   },
   "functions": {},
@@ -129,7 +139,8 @@
         { "$ref": "#/components/Text" },
         { "$ref": "#/components/RaceControlAvatar" },
         { "$ref": "#/components/FastestLap" },
-        { "$ref": "#/components/Handover" }
+        { "$ref": "#/components/Handover" },
+        { "$ref": "#/components/Chasing" }
       ]
     },
     "anyFunction": {
