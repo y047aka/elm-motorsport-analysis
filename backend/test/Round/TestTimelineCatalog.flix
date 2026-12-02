@@ -289,11 +289,14 @@ pub mod Round.TestTimelineCatalog {
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
 
-    /// One of every component the feed can write: race control with and without a flag, a car on the grid and one off it, a handover and a change one driver drove both sides of, a fastest lap timed to the sector and to the mini-sector, and a pit window standing beside a stop no window took.
+    /// One of every component the feed can write: race control with and without a flag, a car on the grid and one off it, a handover and a change one driver drove both sides of, a fastest lap timed to the sector and to the mini-sector, and a pit window whose stop changed driver standing beside a stop no window took.
     def everyKindOfPost(): List[TimelineFeed.Post] =
         let f = {
             teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
-            drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Mike CONWAY", Map.empty())),
+            drivers = Map.insert(("7", 1), "Kamui KOBAYASHI",
+                Map.insert(("7", 2), "Mike CONWAY",
+                    Map.insert(("7", 3), "Kamui KOBAYASHI",
+                        Map.insert(("7", 4), "Mike CONWAY", Map.empty())))),
             lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000), Map.empty())
         };
         TimelineFeed.posts(f,
@@ -338,6 +341,8 @@ pub mod Round.TestTimelineCatalog {
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"FastestLap\", \"driver\": \"d\", \"grain\": \"sectors\", \"cells\": [{ \"name\": \"S1\", \"time\": 1 }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"RaceControlAvatar\", \"flag\": \"chequered\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": \"t\", \"colour\": \"red\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"handedOver\": \"A\" }] }"));
+        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"handedOver\": \"A\", \"tookOver\": \"B\" }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Marquee\" }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": \"t\" }"))
 

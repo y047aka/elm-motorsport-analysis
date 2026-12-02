@@ -131,6 +131,25 @@ pub mod Round.TestTimelineFeed {
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) == Node.Text("Pit Stop · 41.121") :: Nil)
 
+    /// A stop that changed driver names both drivers on the window: the wave is drawn as one
+    /// post, and the handover has nowhere else to be said.
+    @Test
+    def aWindowNamesTheDriversItsStopsChangedTo(): Unit \ Assert =
+        let f = {
+            teams   = Map.empty(),
+            drivers = Map.insert(("5", 12), "Tom VAN ROMPUY",
+                Map.insert(("5", 13), "Rui ANDRADE",
+                    Map.insert(("6", 12), "Norman NATO", Map.insert(("6", 13), "Norman NATO", Map.empty())))),
+            lanes   = Map.empty()
+        };
+        let stops = TimelineFeed.posts(f, stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: Nil)
+            |> List.flatMap(p -> match p#body {
+                case Node.PitWindow(s) => s
+                case _                 => Nil
+            });
+        Assert.assertTrue(List.map(s -> (match s { case (_, _, _, handover) => handover }), stops) ==
+            Some(("Tom VAN ROMPUY", "Rui ANDRADE")) :: None :: Nil)
+
     // THROUGH THE ROWS
 
     def leMans(): Entry = {

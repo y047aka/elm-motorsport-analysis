@@ -92,7 +92,7 @@
     },
     "PitWindow": {
       "type": "object",
-      "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time.",
+      "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time. A stop that changed driver names both of them, since a wave is one post.",
       "properties": {
         "component": { "const": "PitWindow" },
         "stops": {
@@ -102,9 +102,12 @@
             "properties": {
               "carNumber": { "type": "string" },
               "enteredAt": { "type": "integer", "minimum": 0, "description": "The crossing into the pit lane, in race milliseconds." },
-              "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." }
+              "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
+              "handedOver": { "type": "string", "description": "As the timing feed spells it. Present with `tookOver` where the stop changed driver." },
+              "tookOver": { "type": "string", "description": "As the timing feed spells it." }
             },
             "required": ["carNumber", "enteredAt"],
+            "dependentRequired": { "handedOver": ["tookOver"], "tookOver": ["handedOver"] },
             "additionalProperties": false
           }
         }

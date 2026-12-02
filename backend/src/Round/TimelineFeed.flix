@@ -38,9 +38,10 @@ pub mod Round.TimelineFeed {
         case PitWindow(List[Stop])
     }
 
-    /// One car's turn down the pit lane: which car, the crossing that did it, and the
-    /// lane's time where the round timed the stop. The app shows the stops its own clock has reached.
-    pub type alias Stop = (String, Duration, Option[Duration])
+    /// One car's turn down the pit lane: which car, the crossing that did it, the lane's
+    /// time where the round timed the stop, and the pair the stop handed the car to. The app
+    /// shows the stops its own clock has reached.
+    pub type alias Stop = (String, Duration, Option[Duration], Option[(String, String)])
 
     /// A lap's cells, each named and, where it was timed, rated.
     pub enum Segments with Eq {
@@ -171,7 +172,7 @@ pub mod Round.TimelineFeed {
                 let (place, _, elapsed, lap) = first;
                 let stops = window |> List.map(stop -> {
                     let (_, car, at, eventLap) = stop;
-                    (car, at, laneTimeOf(f, car, eventLap))
+                    (car, at, laneTimeOf(f, car, eventLap), handoverOf(f, car, eventLap))
                 });
                 (
                     place,
@@ -244,11 +245,17 @@ pub mod Round.TimelineFeed {
     /// The driver of the lap the change fell on, and of the car's next: the change is stamped on the last crossing the driver before made.
     /// Two laps one name drove are no handover, and the post says the generic line.
     def handover(f: Field, carNumber: String, lap: Option[Int32]): Option[Node] =
+        Option.map(match (before, after) -> Node.Handover(before, after), handoverOf(f, carNumber, lap))
+
+    /// The pair a handover is, read off the two laps either side of the crossing the event
+    /// stands at. A stop and a driver change name the same lap, which is how a window knows
+    /// which of its stops handed the car over.
+    def handoverOf(f: Field, carNumber: String, lap: Option[Int32]): Option[(String, String)] =
         forM(
-            n        <- lap;
-            before   <- Map.get((carNumber, n), f#drivers);
-            after    <- Map.get((carNumber, n + 1), f#drivers);
-            changed  <- if (before != after) Some(Node.Handover(before, after)) else None
+            n       <- lap;
+            before  <- Map.get((carNumber, n), f#drivers);
+            after   <- Map.get((carNumber, n + 1), f#drivers);
+            changed <- if (before != after) Some((before, after)) else None
         ) yield changed
 
     /// The segments are rated against the records as they stood when the lap was set, not as they stand at the app's clock: a post two hours old would otherwise be recoloured by a sector beaten since.
@@ -368,16 +375,23 @@ pub mod Round.TimelineFeed {
         }
 
     /// The window's stops, each with the instant its car turned down the lane, which the
-    /// app reads its clock against. The lane's time is absent where the round wrote none:
-    /// a stop the car never came out of has no lane time.
+    /// app reads its clock against. The lane's time is absent where the round wrote none: a
+    /// stop the car never came out of has no lane time. The pair is absent where the stop
+    /// kept its driver.
     def stopsJson(stops: List[Stop]): Json =
         JArray(stops |> List.map(s -> {
-            let (car, at, lane) = s;
-            JObject(("carNumber", JString(car)) :: ("enteredAt", ms(at)) ::
+            let (car, at, lane, handover) = s;
+            let crossed = ("carNumber", JString(car)) :: ("enteredAt", ms(at)) ::
                 (match lane {
                     case None    => Nil
                     case Some(t) => ("laneTime", ms(t)) :: Nil
-                }))
+                });
+            let handed = match handover {
+                case None                  => Nil
+                case Some((before, after)) =>
+                    ("handedOver", JString(before)) :: ("tookOver", JString(after)) :: Nil
+            };
+            JObject(List.append(crossed, handed))
         }) |> List.toVector)
 
     def segmentsJson(segments: Segments): List[(String, Json)] =

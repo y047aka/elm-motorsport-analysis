@@ -85,12 +85,14 @@ type Node
 
 
 {-| One car's turn down the lane, and when: the app shows the stops of a window its own
-clock has reached.
+clock has reached. A stop that changed driver names both drivers, since a wave is drawn as
+one post.
 -}
 type alias Stop =
     { carNumber : CarNumber
     , enteredAt : Duration
     , laneTime : Maybe Duration
+    , handover : Maybe { handedOver : String, tookOver : String }
     }
 
 
@@ -190,10 +192,23 @@ node c =
 
 stopDecoder : Decoder Stop
 stopDecoder =
-    Decode.map3 Stop
+    Decode.map4 Stop
         (Decode.field "carNumber" Decode.string)
         (Decode.field "enteredAt" Decode.int)
         (optionalNullableField "laneTime" Decode.int)
+        handoverDecoder
+
+
+{-| The pair a stop's handover names. A stop that kept its driver names nobody, and half a
+pair is read as no pair.
+-}
+handoverDecoder : Decoder (Maybe { handedOver : String, tookOver : String })
+handoverDecoder =
+    Decode.maybe
+        (Decode.map2 (\handedOver tookOver -> { handedOver = handedOver, tookOver = tookOver })
+            (Decode.field "handedOver" Decode.string)
+            (Decode.field "tookOver" Decode.string)
+        )
 
 
 segments : Component -> Result String Segments

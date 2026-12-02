@@ -33,6 +33,14 @@ type alias Model =
     Feed.Model
 
 
+{-| A car handed from one driver to another, both spelled as the timing feed spells them.
+-}
+type alias Handover =
+    { handedOver : String
+    , tookOver : String
+    }
+
+
 init : Model
 init =
     Feed.init { perPage = 30 }
@@ -200,18 +208,19 @@ node carsByNumber clock n =
             let
                 reached =
                     List.filter (\s -> s.enteredAt <= clock) stops
+
+                changed =
+                    List.filterMap handoverOf reached
             in
             div [ Attributes.class "grid gap-y-1" ]
-                [ div [ Attributes.class "flex flex-wrap gap-x-2 gap-y-1" ] (List.map (carStop carsByNumber) reached)
-                , div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
-                    [ text (widthOf reached) ]
-                ]
-
-        Catalog.Handover { handedOver, tookOver } ->
-            text
-                (Maybe.map2 Driver.handover (driverNamed handedOver) (driverNamed tookOver)
-                    |> Maybe.withDefault (handedOver ++ " → " ++ tookOver)
+                (div [ Attributes.class "flex flex-wrap gap-x-2 gap-y-1" ] (List.map (carStop carsByNumber) reached)
+                    :: div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
+                        [ text (widthOf reached) ]
+                    :: handoverLines changed
                 )
+
+        Catalog.Handover handover ->
+            text (handoverText handover)
 
         Catalog.FastestLap { driver, time, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
@@ -224,6 +233,37 @@ node carsByNumber clock n =
                     Catalog.BySectors sectors ->
                         SegmentStrip.sectorsRated sectors
                 ]
+
+
+{-| The stops of a wave that changed driver, each beside its car's number.
+-}
+handoverOf : Catalog.Stop -> Maybe ( String, Handover )
+handoverOf stop =
+    Maybe.map (\handover -> ( stop.carNumber, handover )) stop.handover
+
+
+{-| The handovers a wave made, one line each. A wave whose stops kept their drivers makes no
+line.
+-}
+handoverLines : List ( String, Handover ) -> List (Html msg)
+handoverLines changed =
+    case changed of
+        [] ->
+            []
+
+        _ ->
+            [ div [ Attributes.class "grid gap-y-0.5 text-[11px] leading-tight text-muted-foreground" ]
+                (List.map (\( carNumber, handover ) -> div [] [ text ("#" ++ carNumber ++ "  " ++ handoverText handover) ]) changed)
+            ]
+
+
+{-| The pair, shortened the way the app spells a driver; a name it cannot parse arrives as
+the timing feed spelled it.
+-}
+handoverText : Handover -> String
+handoverText { handedOver, tookOver } =
+    Maybe.map2 Driver.handover (driverNamed handedOver) (driverNamed tookOver)
+        |> Maybe.withDefault (handedOver ++ " → " ++ tookOver)
 
 
 {-| How wide the wave is: the first stop's crossing to the last the clock has reached.
