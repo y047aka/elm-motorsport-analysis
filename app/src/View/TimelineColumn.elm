@@ -209,7 +209,7 @@ node carsByNumber clock n =
 
         Catalog.PitStop { laneTime, seat } ->
             [ Maybe.map (\t -> span [ Attributes.class "tabular-nums" ] [ text (Duration.toString t) ]) laneTime
-            , Maybe.map (seatText >> text) seat
+            , Just (text (seatText seat))
             ]
                 |> List.filterMap identity
                 |> List.intersperse (text " · ")
@@ -342,7 +342,7 @@ carStop car s =
         , span [ Attributes.class "tabular-nums text-muted-foreground" ]
             [ text (Maybe.map Duration.toStringToSeconds s.laneTime |> Maybe.withDefault "") ]
         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
-            [ text (Maybe.map seatText s.seat |> Maybe.withDefault "") ]
+            [ text (seatText s.seat) ]
         ]
 
 

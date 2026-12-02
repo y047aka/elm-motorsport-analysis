@@ -71,7 +71,7 @@ type alias Post =
 
 type Node
     = Text String
-    | PitStop { laneTime : Maybe Duration, seat : Maybe Seat }
+    | PitStop { laneTime : Maybe Duration, seat : Seat }
     | Chasing CarNumber Int
     | FastestLap { driver : String, time : Duration, segments : Segments }
     | PitWindow (List Stop)
@@ -96,7 +96,7 @@ type alias Stop =
     { carNumber : CarNumber
     , enteredAt : Duration
     , laneTime : Maybe Duration
-    , seat : Maybe Seat
+    , seat : Seat
     }
 
 
@@ -222,28 +222,23 @@ finisherDecoder =
         (Decode.field "crossedAt" Decode.int)
 
 
-{-| Whom a stop's post stands under. A stop whose laps name nobody names nobody, and a
-`handedOver` with no `driver` beside it is read as no seat.
+{-| Whom a stop's post stands under. Every stop names its driver: the feed names the driver
+of every lap.
 -}
-seatDecoder : Decoder (Maybe Seat)
+seatDecoder : Decoder Seat
 seatDecoder =
-    Decode.maybe
-        (Decode.map2 Seat
-            (Decode.field "driver" Decode.string)
-            (optionalNullableField "handedOver" Decode.string)
-        )
+    Decode.map2 Seat
+        (Decode.field "driver" Decode.string)
+        (optionalNullableField "handedOver" Decode.string)
 
 
 {-| The same seat read off the properties of a component rather than out of a JSON object.
 -}
-seatFrom : Component -> Result String (Maybe Seat)
+seatFrom : Component -> Result String Seat
 seatFrom c =
-    A2ui.optional Decode.string c "driver"
-        |> Result.andThen
-            (\driver ->
-                A2ui.optional Decode.string c "handedOver"
-                    |> Result.map (\handedOver -> Maybe.map (\who -> Seat who handedOver) driver)
-            )
+    Result.map2 Seat
+        (string c "driver")
+        (A2ui.optional Decode.string c "handedOver")
 
 
 segments : Component -> Result String Segments

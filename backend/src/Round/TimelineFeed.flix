@@ -30,7 +30,7 @@ pub mod Round.TimelineFeed {
     /// The components a post's slots hold, as this side builds them.
     pub enum Node with Eq {
         case Text(String)
-        case PitStop(Option[StopLaps])
+        case PitStop(StopLaps)
         case Chasing(String, Int32)
         case FastestLap(String, Duration, Segments)
         case PitWindow(List[Stop])
@@ -41,14 +41,15 @@ pub mod Round.TimelineFeed {
     pub type alias Finisher = (String, Duration)
 
     /// What the two laps a stop ran between say: the lane's time, written on the lap the car
-    /// came back out on, then who drove the lap before that one and who drove that lap. A
-    /// name is absent where the feed left a lap unnamed, the time where the round wrote none.
-    /// A tuple, as `Node` derives `Eq` and Flix derives none for a record.
-    pub type alias StopLaps = (Option[Duration], Option[String], Option[String])
+    /// came back out on, then who drove the lap before that one and who drove that lap. The
+    /// time is absent where the round wrote none, and the name before where there was no lap
+    /// before; the feed names the driver of every lap. A tuple, as `Node` derives `Eq` and Flix
+    /// derives none for a record.
+    pub type alias StopLaps = (Option[Duration], Option[String], String)
 
     /// One car's turn down the pit lane: which car, the crossing that did it, and what its
     /// two laps say. The app shows the stops its own clock has reached.
-    pub type alias Stop = (String, Duration, Option[StopLaps])
+    pub type alias Stop = (String, Duration, StopLaps)
 
     /// A lap's cells, each named and, where it was timed, rated.
     pub enum Segments with Eq {
@@ -230,12 +231,18 @@ pub mod Round.TimelineFeed {
     /// the car turned into the lane; where that crossing's lap carries no mark of the pits the
     /// event names the out-lap instead. A stop read from the wrong lap loses its names
     /// silently, which is why the two laps are resolved here, once.
-    def stopBetween(f: Field, carNumber: String, lap: Option[Int32]): Option[StopLaps] =
+    ///
+    /// A car's event names the lap it fell on, and the feed names the driver of every lap the
+    /// car drove, so a stop with no lap or with an out-lap nobody drove is a bug.
+    def stopBetween(f: Field, carNumber: String, lap: Option[Int32]): StopLaps =
         match lap {
-            case None    => None
+            case None    => bug!("a stop with no lap: a car's event names the lap it fell on")
             case Some(n) =>
                 let out = outLapOf(f, carNumber, n);
-                Some((Map.get((carNumber, out), f#lanes), drivenBy(f, carNumber, out - 1), drivenBy(f, carNumber, out)))
+                match drivenBy(f, carNumber, out) {
+                    case Some(driver) => (Map.get((carNumber, out), f#lanes), drivenBy(f, carNumber, out - 1), driver)
+                    case None         => bug!("car ${carNumber}'s out-lap ${out} names no driver: the feed names the driver of every lap")
+                }
         }
 
     /// Which lap the stop's out-lap is, the event standing at `lap`. The out-lap is the one
@@ -276,8 +283,8 @@ pub mod Round.TimelineFeed {
             case _ => None
         }
 
-    /// Who drove the lap. A lap the feed left no name on names nobody, and no pair is read
-    /// across it.
+    /// Who drove the lap. A lap the car never drove -- the one before its first -- names
+    /// nobody, and so does a name left empty.
     def drivenBy(f: Field, carNumber: String, lap: Int32): Option[String] =
         Map.get((carNumber, lap), f#drivers) |> Option.filter(name -> not String.isEmpty(name))
 
@@ -409,25 +416,17 @@ pub mod Round.TimelineFeed {
     /// What a stop says beside its car: how long the lane took, and whom the post stands
     /// under -- the driver the car goes back out under, and the driver it came in under where
     /// that was someone else.
-    def stopJson(laps: Option[StopLaps]): List[(String, Json)] =
-        match laps {
-            case None                          => Nil
-            case Some((lane, cameIn, wentOut)) =>
-                let time = match lane {
-                    case None    => Nil
-                    case Some(t) => ("laneTime", ms(t)) :: Nil
-                };
-                let names = match wentOut {
-                    case None    => Nil
-                    case Some(driver) =>
-                        let handed = match cameIn {
-                            case Some(before) if (before != driver) => ("handedOver", JString(before)) :: Nil
-                            case _                                   => Nil
-                        };
-                        List.append(handed, ("driver", JString(driver)) :: Nil)
-                };
-                List.append(time, names)
-        }
+    def stopJson(laps: StopLaps): List[(String, Json)] =
+        let (lane, cameIn, driver) = laps;
+        let time = match lane {
+            case None    => Nil
+            case Some(t) => ("laneTime", ms(t)) :: Nil
+        };
+        let handed = match cameIn {
+            case Some(before) if (before != driver) => ("handedOver", JString(before)) :: Nil
+            case _                                   => Nil
+        };
+        time ::: handed ::: ("driver", JString(driver)) :: Nil
 
 
     def segmentsJson(segments: Segments): List[(String, Json)] =

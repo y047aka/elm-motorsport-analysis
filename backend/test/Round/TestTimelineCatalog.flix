@@ -297,7 +297,8 @@ pub mod Round.TestTimelineCatalog {
                     Map.insert(("7", 3), "Kamui KOBAYASHI",
                         Map.insert(("7", 4), "Mike CONWAY",
                             Map.insert(("7", 20), "Mike CONWAY",
-                                Map.insert(("7", 21), "Mike CONWAY", Map.empty())))))),
+                                Map.insert(("7", 21), "Mike CONWAY",
+                                    Map.insert(("8", 4), "Kévin ESTRE", Map.empty()))))))),
             lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000), Map.empty())
         };
         TimelineFeed.posts(f,
@@ -348,6 +349,8 @@ pub mod Round.TestTimelineCatalog {
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"driver\": \"B\" }] }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"handedOver\": \"A\", \"driver\": \"B\" }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"handedOver\": \"A\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"laneTime\": 39401 }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1 }] }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"laneTime\": 39401, \"handedOver\": \"A\", \"driver\": \"B\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"tookOver\": \"B\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Finish\", \"finishers\": [{ \"carNumber\": \"7\" }] }"));

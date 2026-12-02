@@ -69,10 +69,9 @@
         "component": { "const": "PitStop" },
         "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
         "handedOver": { "type": "string", "description": "As the timing feed spells it. Present only where the stop changed driver." },
-        "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it. Absent where the laps name nobody." }
+        "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it." }
       },
-      "required": ["component"],
-      "dependentRequired": { "handedOver": ["driver"] },
+      "required": ["component", "driver"],
       "additionalProperties": false
     },
     "PitWindow": {
@@ -91,8 +90,7 @@
               "handedOver": { "type": "string", "description": "As the timing feed spells it. Present only where the stop changed driver." },
               "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it." }
             },
-            "required": ["carNumber", "enteredAt"],
-            "dependentRequired": { "handedOver": ["driver"] },
+            "required": ["carNumber", "enteredAt", "driver"],
             "additionalProperties": false
           }
         }

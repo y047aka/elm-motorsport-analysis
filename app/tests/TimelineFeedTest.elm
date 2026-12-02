@@ -71,7 +71,7 @@ backend =
                           )
                         , ( ( "p40", 796461, "13:16 · Lap 4" )
                           , ( Text "Pit Stop", Just "87" )
-                          , Just (PitStop { laneTime = Just 67461, seat = Just { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } })
+                          , Just (PitStop { laneTime = Just 67461, seat = { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } })
                           )
                         ]
                     )
@@ -85,8 +85,8 @@ backend =
 writes by name and this side reads by the same name.
 
 A property renamed on one side and not the other moves a number here. The required
-properties -- `carNumber`, `enteredAt`, `text`, `grain` -- fail the read outright; the
-optional ones -- `laneTime`, `driver`, `handedOver`, `time`, `rating` -- arrive as
+properties -- `carNumber`, `enteredAt`, `driver`, `text`, `grain` -- fail the read outright;
+the optional ones -- `laneTime`, `handedOver`, `time`, `rating` -- arrive as
 nothing, so the read alone would notice nothing.
 -}
 type alias Shapes =
@@ -95,12 +95,10 @@ type alias Shapes =
     , headlinesAlone : Int
     , stops : Int
     , stopsLaneTime : Int
-    , stopsDriver : Int
     , stopsHandedOver : Int
     , windows : Int
     , windowStops : Int
     , windowStopsLaneTime : Int
-    , windowStopsDriver : Int
     , windowStopsHandedOver : Int
     , finishes : Int
     , finishers : Int
@@ -134,7 +132,7 @@ shapes f =
         seatOf p =
             case p.body of
                 Just (PitStop { seat }) ->
-                    seat
+                    Just seat
 
                 _ ->
                     Nothing
@@ -182,7 +180,6 @@ shapes f =
                         0
             )
     , stopsLaneTime = each (\p -> oneOr (laneTimeOf p))
-    , stopsDriver = each (\p -> oneOr (seatOf p))
     , stopsHandedOver = each (\p -> seatOf p |> Maybe.andThen .handedOver |> oneOr)
     , windows =
         each
@@ -196,8 +193,7 @@ shapes f =
             )
     , windowStops = each (\p -> List.length (stopsOf p))
     , windowStopsLaneTime = each (\p -> List.length (List.filter (\s -> s.laneTime /= Nothing) (stopsOf p)))
-    , windowStopsDriver = each (\p -> List.length (List.filter (\s -> s.seat /= Nothing) (stopsOf p)))
-    , windowStopsHandedOver = each (\p -> List.length (List.filter (\s -> Maybe.andThen .handedOver s.seat /= Nothing) (stopsOf p)))
+    , windowStopsHandedOver = each (\p -> List.length (List.filter (\s -> s.seat.handedOver /= Nothing) (stopsOf p)))
     , finishes =
         each
             (\p ->
@@ -245,12 +241,10 @@ leMans =
     , headlinesAlone = 48
     , stops = 404
     , stopsLaneTime = 404
-    , stopsDriver = 404
     , stopsHandedOver = 129
     , windows = 426
     , windowStops = 1492
     , windowStopsLaneTime = 1492
-    , windowStopsDriver = 1492
     , windowStopsHandedOver = 482
     , finishes = 1
     , finishers = 49
@@ -267,12 +261,10 @@ cota =
     , headlinesAlone = 28
     , stops = 40
     , stopsLaneTime = 40
-    , stopsDriver = 40
     , stopsHandedOver = 5
     , windows = 29
     , windowStops = 139
     , windowStopsLaneTime = 139
-    , windowStopsDriver = 139
     , windowStopsHandedOver = 62
     , finishes = 1
     , finishers = 29
@@ -379,6 +371,8 @@ handBuiltTests =
         , refused "posts out of the clock's order are refused" (handBuilt twoPosts [ 2, 1 ] [])
         , refused "another catalog's surface is refused" (handBuilt { twoPosts | catalogId = "urn:another" } [ 1, 2 ] [])
         , refused "a component the catalog has none of is refused" (handBuilt twoPosts [ 1, 2 ] unknown)
+        , refused "a stop that names no driver is refused"
+            (handBuilt twoPosts [ 1, 2 ] [ { id = "p0.body", component = "PitStop", properties = Dict.fromList [ ( "laneTime", Encode.int 1 ) ] } ])
         , refused "a binding is refused, not read as the text it points at"
             (handBuilt { twoPosts | text = Encode.object [ ( "@path", Encode.string "/text" ) ] } [ 1, 2 ] [])
         , refused "a template is refused, not read as the posts it would make"
