@@ -1,6 +1,6 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, By(..), Node(..), Stop, Handover, Segments(..), Rating
+    , Feed, Post, By(..), Node(..), Stop, Seat, Segments(..), Rating
     , fromSurface
     )
 
@@ -12,7 +12,7 @@ Nothing holds this reading to it but the lines of a backend file `TimelineFeedTe
 A component whose properties are not what the catalog says is refused.
 
 @docs catalogId
-@docs Feed, Post, By, Node, Stop, Handover, Segments, Rating
+@docs Feed, Post, By, Node, Stop, Seat, Segments, Rating
 @docs fromSurface
 
 -}
@@ -79,28 +79,30 @@ type Node
     = Text String
     | RaceControlAvatar (Maybe Flag)
     | PitWindowAvatar
-    | PitStop { laneTime : Maybe Duration, handover : Maybe Handover }
+    | PitStop { laneTime : Maybe Duration, seat : Maybe Seat }
     | FastestLap { driver : String, time : Duration, segments : Segments }
     | PitWindow (List Stop)
 
 
-{-| A car handed from one driver to another, both spelled as the timing feed spells them.
+{-| Whom a stop's post stands under: the driver the car goes back out under, and the
+name the driver came in under where that was someone else. Both are spelled as the timing
+feed spells them.
 -}
-type alias Handover =
-    { handedOver : String
-    , tookOver : String
+type alias Seat =
+    { driver : String
+    , handedOver : Maybe String
     }
 
 
 {-| One car's turn down the lane, and when: the app shows the stops of a window its own
-clock has reached. A stop that changed driver names both drivers, since a wave is drawn as
-one post.
+clock has reached. A stop names the driver its car goes back out under, since a wave is
+drawn as one post.
 -}
 type alias Stop =
     { carNumber : CarNumber
     , enteredAt : Duration
     , laneTime : Maybe Duration
-    , handover : Maybe Handover
+    , seat : Maybe Seat
     }
 
 
@@ -184,9 +186,9 @@ node c =
                 |> Result.map PitWindow
 
         "PitStop" ->
-            Result.map2 (\lane handover -> PitStop { laneTime = lane, handover = handover })
+            Result.map2 (\lane seat -> PitStop { laneTime = lane, seat = seat })
                 (A2ui.optional Decode.int c "laneTime")
-                (pair c)
+                (seatFrom c)
 
         "FastestLap" ->
             Result.map3 (\driver time segments_ -> FastestLap { driver = driver, time = time, segments = segments_ })
@@ -204,30 +206,30 @@ stopDecoder =
         (Decode.field "carNumber" Decode.string)
         (Decode.field "enteredAt" Decode.int)
         (optionalNullableField "laneTime" Decode.int)
-        handoverDecoder
+        seatDecoder
 
 
-{-| The pair a stop's handover names. A stop that kept its driver names nobody, and half a
-pair is read as no pair.
+{-| Whom a stop's post stands under. A stop whose laps name nobody names nobody, and a
+`handedOver` with no `driver` beside it is read as no seat.
 -}
-handoverDecoder : Decoder (Maybe Handover)
-handoverDecoder =
+seatDecoder : Decoder (Maybe Seat)
+seatDecoder =
     Decode.maybe
-        (Decode.map2 (\handedOver tookOver -> { handedOver = handedOver, tookOver = tookOver })
-            (Decode.field "handedOver" Decode.string)
-            (Decode.field "tookOver" Decode.string)
+        (Decode.map2 Seat
+            (Decode.field "driver" Decode.string)
+            (optionalNullableField "handedOver" Decode.string)
         )
 
 
-{-| The same pair read off the properties of a component rather than out of a JSON object.
+{-| The same seat read off the properties of a component rather than out of a JSON object.
 -}
-pair : Component -> Result String (Maybe Handover)
-pair c =
-    A2ui.optional Decode.string c "handedOver"
+seatFrom : Component -> Result String (Maybe Seat)
+seatFrom c =
+    A2ui.optional Decode.string c "driver"
         |> Result.andThen
-            (\before ->
-                A2ui.optional Decode.string c "tookOver"
-                    |> Result.map (\after -> Maybe.map2 (\b a -> { handedOver = b, tookOver = a }) before after)
+            (\driver ->
+                A2ui.optional Decode.string c "handedOver"
+                    |> Result.map (\handedOver -> Maybe.map (\who -> Seat who handedOver) driver)
             )
 
 

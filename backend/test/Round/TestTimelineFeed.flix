@@ -63,16 +63,17 @@ pub mod Round.TestTimelineFeed {
             case _ => Assert.assertTrue(false)
         }
 
-    /// A stop the two laps either side name one driver for hands the car to nobody.
+    /// A stop the two laps either side name one driver for still names that driver: the post
+    /// stands under whoever drives the car next.
     @Test
-    def aStopThatKeptItsDriverNamesNobody(): Unit \ Assert =
+    def aStopThatKeptItsDriverNamesTheDriverItKept(): Unit \ Assert =
         let f = {
             teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty())),
             lanes   = Map.empty()
         };
         match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
-            case p :: Nil => Assert.assertTrue(p#body == Node.PitStop(None, None))
+            case p :: Nil => Assert.assertTrue(p#body == Node.PitStop(None, Some(("Kamui KOBAYASHI", "Kamui KOBAYASHI"))))
             case _        => Assert.assertTrue(false)
         }
 
@@ -131,10 +132,11 @@ pub mod Round.TestTimelineFeed {
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) == Node.PitStop(Some(Util.Duration.fromMillis(41121)), None) :: Nil)
 
-    /// A stop that changed driver names both drivers on the window: the wave is drawn as one
-    /// post, and the handover has nowhere else to be said.
+    /// Every stop of a window names the two drivers it ran between, the two one name where the
+    /// stop kept its driver: the wave is drawn as one post, and a stop has nowhere else to say
+    /// whom it goes back out under.
     @Test
-    def aWindowNamesTheDriversItsStopsChangedTo(): Unit \ Assert =
+    def aWindowNamesTheDriversEveryStopRanBetween(): Unit \ Assert =
         let f = {
             teams   = Map.empty(),
             drivers = Map.insert(("5", 12), "Tom VAN ROMPUY",
@@ -147,8 +149,8 @@ pub mod Round.TestTimelineFeed {
                 case Node.PitWindow(s) => s
                 case _                 => Nil
             });
-        Assert.assertTrue(List.map(s -> (match s { case (_, _, _, handover) => handover }), stops) ==
-            Some(("Tom VAN ROMPUY", "Rui ANDRADE")) :: None :: Nil)
+        Assert.assertTrue(List.map(s -> (match s { case (_, _, _, drivers) => drivers }), stops) ==
+            Some(("Tom VAN ROMPUY", "Rui ANDRADE")) :: Some(("Norman NATO", "Norman NATO")) :: Nil)
 
     // THROUGH THE ROWS
 
@@ -217,7 +219,7 @@ pub mod Round.TestTimelineFeed {
         let lines = eventsOf(sampleRawLaps());
         Assert.assertTrue(lineHolding("\"component\": \"PitStop\"", lines));
         Assert.assertTrue(lineHolding(
-            "\"handedOver\": \"Will STEVENS\", \"tookOver\": \"Robin FRIJNS\"", lines))
+            "\"handedOver\": \"Will STEVENS\", \"driver\": \"Robin FRIJNS\"", lines))
 
     @Test
     def theFastestLapIsTheDriverTheTimeAndTheSegmentsRated(): Unit \ {Assert, IO} =

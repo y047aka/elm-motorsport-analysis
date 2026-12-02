@@ -202,22 +202,23 @@ node carsByNumber clock n =
                     List.filter (\s -> s.enteredAt <= clock) stops
 
                 changed =
-                    List.filterMap handoverOf reached
+                    List.filterMap changedSeat reached
             in
             div [ Attributes.class "grid gap-y-1" ]
                 (div [ Attributes.class "flex flex-wrap gap-x-2 gap-y-1" ] (List.map (carStop carsByNumber) reached)
                     :: div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
                         [ text (widthOf reached) ]
-                    :: handoverLines changed
+                    :: seatLines changed
                 )
 
-        Catalog.PitStop { laneTime, handover } ->
+        Catalog.PitStop { laneTime, seat } ->
             let
                 names =
-                    Maybe.map (\h -> [ text (handoverText h) ]) handover
+                    Maybe.map (\one -> [ text (seatText one) ]) seat
                         |> Maybe.withDefault []
             in
-            div [ Attributes.class "grid gap-y-0.5" ] (text (pitStop laneTime) :: names)
+            div [ Attributes.class "grid gap-y-0.5" ]
+                (span [ Attributes.class "tabular-nums" ] [ text (pitStop laneTime) ] :: names)
 
         Catalog.FastestLap { driver, time, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
@@ -245,35 +246,42 @@ pitStop laneTime =
     "Pit Stop" ++ lane
 
 
-{-| The stops of a wave that changed driver, each beside its car's number.
+{-| The stop of a wave that changed driver, beside its car's number. A wave whose stops kept
+their drivers makes no line: it stands under the field, and names the drivers it changed.
 -}
-handoverOf : Catalog.Stop -> Maybe ( String, Catalog.Handover )
-handoverOf stop =
-    Maybe.map (\handover -> ( stop.carNumber, handover )) stop.handover
+changedSeat : Catalog.Stop -> Maybe ( String, Catalog.Seat )
+changedSeat stop =
+    stop.seat
+        |> Maybe.andThen (\seat -> Maybe.map (\_ -> ( stop.carNumber, seat )) seat.handedOver)
 
 
 {-| The handovers a wave made, one line each. A wave whose stops kept their drivers makes no
 line.
 -}
-handoverLines : List ( String, Catalog.Handover ) -> List (Html msg)
-handoverLines changed =
+seatLines : List ( String, Catalog.Seat ) -> List (Html msg)
+seatLines changed =
     case changed of
         [] ->
             []
 
         _ ->
             [ div [ Attributes.class "grid gap-y-0.5 text-[11px] leading-tight text-muted-foreground" ]
-                (List.map (\( carNumber, handover ) -> div [] [ text ("#" ++ carNumber ++ "  " ++ handoverText handover) ]) changed)
+                (List.map (\( carNumber, seat ) -> div [] [ text ("#" ++ carNumber ++ "  " ++ seatText seat) ]) changed)
             ]
 
 
-{-| The pair, shortened the way the app spells a driver; a name it cannot parse arrives as
-the timing feed spelled it.
+{-| The driver the stop's post stands under, and the one it came in under where that was
+someone else. Each name is shortened the way the app spells a driver.
 -}
-handoverText : Catalog.Handover -> String
-handoverText { handedOver, tookOver } =
-    Maybe.map2 Driver.handover (driverNamed handedOver) (driverNamed tookOver)
-        |> Maybe.withDefault (handedOver ++ " → " ++ tookOver)
+seatText : Catalog.Seat -> String
+seatText { driver, handedOver } =
+    case handedOver of
+        Just before ->
+            Maybe.map2 Driver.handover (driverNamed before) (driverNamed driver)
+                |> Maybe.withDefault (before ++ " → " ++ driver)
+
+        Nothing ->
+            shortName driver
 
 
 {-| How wide the wave is: the first stop's crossing to the last the clock has reached.
@@ -333,13 +341,18 @@ fastestTime time =
         [ text (Duration.toString time) ]
 
 
-driverName : String -> Html msg
-driverName name =
-    text (Maybe.withDefault name (Maybe.map Driver.initialsAndSurname (driverNamed name)))
-
-
 {-| A name the feed spelled with no surname in it is drawn as it was spelled.
 -}
+shortName : String -> String
+shortName name =
+    Maybe.withDefault name (Maybe.map Driver.initialsAndSurname (driverNamed name))
+
+
+driverName : String -> Html msg
+driverName name =
+    text (shortName name)
+
+
 driverNamed : String -> Maybe Driver
 driverNamed =
     fromUppercasedSurname >> Maybe.map Driver.fromName
