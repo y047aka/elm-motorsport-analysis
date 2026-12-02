@@ -1,10 +1,10 @@
-module View.BattleRow exposing (Picks, Layout(..), view)
+module View.BattleRow exposing (Picks, view)
 
 {-| A car of a battle as a row: its class place, its badge, the driver over the team, the gap to the car it chases with which way it has been going, and, where it has been closing, how soon it would be on that car were it to keep closing so.
 
-The battle column and a matchup's column both draw their cars this way.
+A matchup's column draws its cars this way.
 
-@docs Picks, Layout, view
+@docs Picks, view
 
 -}
 
@@ -32,57 +32,31 @@ type alias Picks msg =
     }
 
 
-view : Layout -> Picks msg -> LapHistory -> CarAt -> Maybe Duel -> Html msg
-view layout config history item chasing =
-    row layout config item (Maybe.map (\duel -> ( duel, Battles.trend (Battles.trendLaps duel.behind) history duel )) chasing)
+view : Picks msg -> LapHistory -> CarAt -> Maybe Duel -> Html msg
+view config history item chasing =
+    row config item (Maybe.map (\duel -> ( duel, Battles.trend (Battles.trendLaps duel.behind) history duel )) chasing)
 
 
-{-| How much of the row the car gets. `WithPortrait` is the row a class's column draws, the car's photograph down the right edge, and the laps to a catch beside the trend rather than in a track of their own.
+{-| The row a class's column draws, the car's photograph down the right edge, with the laps to a catch beside the trend.
 -}
-type Layout
-    = Compact
-    | WithPortrait
-
-
-row : Layout -> Picks msg -> CarAt -> Maybe ( Duel, Maybe Trend ) -> Html msg
-row layout config item chasing =
-    let
-        catch =
-            catchOf chasing
-
-        trend =
-            Maybe.andThen Tuple.second chasing
-    in
+row : Picks msg -> CarAt -> Maybe ( Duel, Maybe Trend ) -> Html msg
+row config item chasing =
     button
         (rowButton config item
-            ++ [ class
-                    (case layout of
-                        Compact ->
-                            "w-full grid grid-cols-[0.875rem_1.625rem_minmax(0,1fr)_3.375rem_2.75rem] items-start gap-x-[3px] gap-y-[2px] px-0.5 py-[2px] rounded text-left transition-colors cursor-pointer"
-
-                        WithPortrait ->
-                            "w-full grid grid-cols-[0.875rem_1.625rem_minmax(0,1fr)_4.25rem_5.25rem] items-start gap-x-[3px] gap-y-[2px] px-0.5 py-[2px] rounded text-left transition-colors cursor-pointer"
-                    )
-               ]
+            ++ [ class "w-full grid grid-cols-[0.875rem_1.625rem_minmax(0,1fr)_4.25rem_5.25rem] items-start gap-x-[3px] gap-y-[2px] px-0.5 py-[2px] rounded text-left transition-colors cursor-pointer" ]
         )
-        ([ div [ class "col-start-1 row-span-2 self-center text-[10px] tabular-nums text-right text-muted-foreground" ]
+        [ div [ class "col-start-1 row-span-2 self-center text-[10px] tabular-nums text-right text-muted-foreground" ]
             [ text (String.fromInt item.standing.positionInClass) ]
-         , div [ class "col-start-2 row-span-2 self-center" ] [ CarNumberBadge.viewCompact item.metadata ]
-         , div [ class "col-start-3 min-w-0 truncate ps-1.5 text-[11px] font-semibold leading-[18px] tracking-tight" ]
+        , div [ class "col-start-2 row-span-2 self-center" ] [ CarNumberBadge.viewCompact item.metadata ]
+        , div [ class "col-start-3 min-w-0 truncate ps-1.5 text-[11px] font-semibold leading-[18px] tracking-tight" ]
             [ text (Driver.initialsAndSurname item.currentDriver) ]
-         , div [ class "col-start-4 justify-self-end text-[10px] leading-[18px] tabular-nums whitespace-nowrap" ]
+        , div [ class "col-start-4 justify-self-end text-[10px] leading-[18px] tabular-nums whitespace-nowrap" ]
             [ text (chasing |> Maybe.map (Tuple.first >> .gap >> Gap.seconds >> Gap.toString) |> Maybe.withDefault "") ]
-         , div [ class "col-start-3 row-start-2 min-w-0 truncate ps-1.5 text-[11px] leading-[18px] text-muted-foreground" ]
+        , div [ class "col-start-3 row-start-2 min-w-0 truncate ps-1.5 text-[11px] leading-[18px] text-muted-foreground" ]
             [ text item.metadata.team ]
-         ]
-            ++ (case layout of
-                    Compact ->
-                        [ trendView Nothing trend, catchView catch ]
-
-                    WithPortrait ->
-                        [ trendView catch trend, portrait item ]
-               )
-        )
+        , trendView (catchOf chasing) (Maybe.andThen Tuple.second chasing)
+        , portrait item
+        ]
 
 
 {-| The car side on, as a class's column draws it, and nothing where the round has no photograph for it.
@@ -145,18 +119,6 @@ catchOf chasing =
 
         _ ->
             Nothing
-
-
-catchView : Maybe Int -> Html msg
-catchView catch =
-    div [ class "col-start-5 row-span-2 self-center justify-self-end text-[10px] leading-none tabular-nums whitespace-nowrap text-muted-foreground" ]
-        (case catch of
-            Just count ->
-                [ div [ title ("On the car ahead in " ++ lapsText count ++ " at this rate") ] [ text (lapsText count) ] ]
-
-            Nothing ->
-                []
-        )
 
 
 lapsText : Int -> String

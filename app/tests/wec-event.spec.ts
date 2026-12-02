@@ -20,23 +20,12 @@ test.describe('Le Mans 2025 Visual Tests', () => {
     });
   });
 
-  // The battle column, opened from the header where it stands closed: the class-mates
-  // within two seconds of the one ahead, each chasing car's gap with which way it has
-  // been going. At lap 180 every one of them has just been passed and is opening.
-  test('should render the battle column at mid-race', async ({ page }) => {
+  // A matchup opened from the newest battle the timeline has posted by lap 180, #50
+  // chasing #8 on lap 177: the two cars as they run, their gaps and lap times lap
+  // by lap, and where on the lap each is quicker.
+  test('should render a matchup opened from a battle in the timeline', async ({ page }) => {
     await setLapCount(page, LE_MANS, 180);
-    await page.getByRole('button', { name: 'Open the battle column' }).click();
-    const battles = page.locator('[data-battle-column]');
-    await expect(battles.locator('[data-battle-trend]').first()).toBeVisible();
-    await expect(battles).toHaveScreenshot('battle-column.png');
-  });
-
-  // A matchup opened from the closest of those battles: the two cars as they run,
-  // the gap between them lap by lap, their laps, sectors and strategy side by side.
-  test('should render a matchup opened from the battle column', async ({ page }) => {
-    await setLapCount(page, LE_MANS, 180);
-    await page.getByRole('button', { name: 'Open the battle column' }).click();
-    await page.locator('[data-battle-column]').getByRole('button', { name: /^Compare cars/ }).first().click();
+    await page.locator('[data-timeline-column]').getByRole('button', { name: /^Compare cars/ }).first().click();
     const matchup = page.locator('[data-matchup-column]');
     await expect(matchup.locator('svg').first()).toBeVisible();
     await expect(matchup).toHaveScreenshot('matchup-column.png');

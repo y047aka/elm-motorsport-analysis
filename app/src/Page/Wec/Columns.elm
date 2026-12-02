@@ -8,7 +8,7 @@ module Page.Wec.Columns exposing
 carrying, and where each is drawn while that goes on.
 
 A column belongs to a class, to a car, to the tracker, to the timeline
-table, to the battles or to a matchup of cars; `StripKey` is that choice, and the order -- `Columns` -- is a list of
+table or to a matchup of cars; `StripKey` is that choice, and the order -- `Columns` -- is a list of
 them. Every edit is total.
 
 The names sort into five shelves:
@@ -41,7 +41,7 @@ import Task
 
 
 {-| A column of the strip: a class's, a car's, the tracker's, the timeline
-table's, the battles' or a matchup's.
+table's or a matchup's.
 
 A matchup is the cars it was opened with, in the order they were running then,
 and stays those cars however the race moves them.
@@ -52,7 +52,6 @@ type StripKey
     | ClassColumn Class
     | Tracker
     | Timeline
-    | Battles
     | Matchup (List CarNumber)
 
 
@@ -70,9 +69,6 @@ keyName key =
 
         Timeline ->
             "timeline"
-
-        Battles ->
-            "battles"
 
         Matchup carNumbers ->
             "matchup-" ++ String.join "-" carNumbers
@@ -96,9 +92,6 @@ name key =
         Timeline ->
             "Timeline column"
 
-        Battles ->
-            "Battle column"
-
         Matchup carNumbers ->
             "Matchup of " ++ String.join ", " (List.map (\carNumber -> "#" ++ carNumber) carNumbers)
 
@@ -118,8 +111,7 @@ in. An order nobody has touched is the strip as the round opens it -- one
 column per class the field has cars out in, in the order a classification
 lists the classes, the tracker's column and then the timeline column behind
 them -- which is what `keysOf` reads out of the field; the first open, close
-or move writes that opening down as a list. The battle column is not among
-them: it stands only where the reader opened it.
+or move writes that opening down as a list.
 -}
 type alias Columns =
     List StripKey
@@ -155,9 +147,6 @@ resolve snapshot =
                     True
 
                 Timeline ->
-                    True
-
-                Battles ->
                     True
 
                 Matchup carNumbers ->

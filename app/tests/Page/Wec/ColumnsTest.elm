@@ -130,36 +130,6 @@ suite =
                         |> Expect.equal
                             (List.take (List.length classColumns - 1) classColumns ++ [ Tracker ] ++ List.drop (List.length classColumns - 1) classColumns ++ [ Timeline ])
             ]
-        , describe "the battle column"
-            [ test "is in no strip a round opens with, and joins the back when opened" <|
-                \_ ->
-                    Columns.init
-                        |> step (Open Battles)
-                        |> keysOf
-                        |> Expect.equal (classColumns ++ [ Tracker, Timeline, Battles ])
-            , test "closed, it is gone from the strip" <|
-                \_ ->
-                    Columns.init
-                        |> step (Open Battles)
-                        |> step (Close Battles)
-                        |> keysOf
-                        |> List.member Battles
-                        |> Expect.equal False
-            , test "is announced by name when it moves" <|
-                \_ ->
-                    Columns.init
-                        |> step (Open Battles)
-                        |> step (Step Battles -1)
-                        |> .announcement
-                        |> Expect.equal ("Battle column moved to column " ++ String.fromInt (List.length classColumns + 2) ++ " of " ++ String.fromInt (List.length classColumns + 3))
-            , test "is keyed apart from every other column" <|
-                \_ ->
-                    [ Car "1", classColumnOf "HYPERCAR", Tracker, Timeline, Battles ]
-                        |> List.map Columns.keyName
-                        |> List.Extra.unique
-                        |> List.length
-                        |> Expect.equal 5
-            ]
         , describe "a matchup's column"
             [ test "joins the back when opened, and opening the same cars again changes nothing" <|
                 \_ ->
@@ -227,10 +197,10 @@ suite =
                             Expect.fail "the fixture fields no class columns"
             ]
         , describe "reading the strip"
-            [ test "resolve drops cars the field no longer holds and keeps the tracker and the battles" <|
+            [ test "resolve drops cars the field no longer holds and keeps the tracker" <|
                 \_ ->
-                    Columns.resolve field [ Car "1", Car "9", Tracker, Timeline, Battles ]
-                        |> Expect.equal [ Car "1", Tracker, Timeline, Battles ]
+                    Columns.resolve field [ Car "1", Car "9", Tracker, Timeline ]
+                        |> Expect.equal [ Car "1", Tracker, Timeline ]
             , test "resolve keeps a class the field has cars in and drops one it has none of" <|
                 \_ ->
                     Columns.resolve field [ classColumnOf "LMP2", classColumnOf "HYPERCAR" ]

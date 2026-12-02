@@ -128,7 +128,7 @@ now config snapshot cars =
             }
     in
     div [ class "grid gap-y-px" ]
-        (List.map2 (BattleRow.view BattleRow.WithPortrait picks (Snapshot.lapHistory snapshot)) running chasing)
+        (List.map2 (BattleRow.view picks (Snapshot.lapHistory snapshot)) running chasing)
 
 
 
