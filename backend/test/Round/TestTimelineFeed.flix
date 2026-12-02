@@ -1,11 +1,8 @@
 pub mod Round.TestTimelineFeed {
 
-    use csv::Csv.Decode
-    use csv::Csv.Decode.FieldNames
     use Motorsport.Calendar.Entry
     use Motorsport.Flag.Flag
     use Motorsport.Timeline.{CarEvent, EventType}
-    use Motorsport.Wec
     use Motorsport.Wec.RawLap
     use Round.Drivers
     use Round.TimelineFeed
@@ -15,6 +12,7 @@ pub mod Round.TestTimelineFeed {
     use Round.Render
     use Round.Summary
     use Round.TestSupport
+    use Round.TestRows
     use Round.Timeline
     use Util.Duration.Duration
 
@@ -73,7 +71,7 @@ pub mod Round.TestTimelineFeed {
             lanes   = Map.empty()
         };
         match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
-            case p :: Nil => Assert.assertTrue(p#body == Node.PitStop(None, Some(("Kamui KOBAYASHI", "Kamui KOBAYASHI"))))
+            case p :: Nil => Assert.assertTrue(p#body == Node.PitStop(Some((None, Some("Kamui KOBAYASHI"), Some("Kamui KOBAYASHI")))))
             case _        => Assert.assertTrue(false)
         }
 
@@ -130,7 +128,21 @@ pub mod Round.TestTimelineFeed {
             lanes   = Map.insert(("8", 13), Util.Duration.fromMillis(41121), Map.empty())
         };
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
-        Assert.assertTrue(List.map(p -> p#body, posts) == Node.PitStop(Some(Util.Duration.fromMillis(41121)), None) :: Nil)
+        Assert.assertTrue(List.map(p -> p#body, posts) == Node.PitStop(Some((Some(Util.Duration.fromMillis(41121)), None, None))) :: Nil)
+
+    /// A stop whose event names the out-lap -- the in-lap carried no mark of the pits -- is read
+    /// a lap back, and so keeps its lane's time and both of its names.
+    @Test
+    def aStopWhoseEventNamesTheOutLapIsReadALapBack(): Unit \ Assert =
+        let f = {
+            teams   = Map.empty(),
+            drivers = Map.insert(("12", 1), "Will STEVENS",
+                Map.insert(("12", 2), "Robin FRIJNS", Map.empty())),
+            lanes   = Map.insert(("12", 2), Util.Duration.fromMillis(63000), Map.empty())
+        };
+        let posts = TimelineFeed.posts(f, stopAt(95365, "12", 2) :: Nil);
+        Assert.assertTrue(List.map(p -> p#body, posts) ==
+            Node.PitStop(Some((Some(Util.Duration.fromMillis(63000)), Some("Will STEVENS"), Some("Robin FRIJNS")))) :: Nil)
 
     /// Every stop of a window names the two drivers it ran between, the two one name where the
     /// stop kept its driver: the wave is drawn as one post, and a stop has nowhere else to say
@@ -149,8 +161,9 @@ pub mod Round.TestTimelineFeed {
                 case Node.PitWindow(s) => s
                 case _                 => Nil
             });
-        Assert.assertTrue(List.map(s -> (match s { case (_, _, _, drivers) => drivers }), stops) ==
-            Some(("Tom VAN ROMPUY", "Rui ANDRADE")) :: Some(("Norman NATO", "Norman NATO")) :: Nil)
+        Assert.assertTrue(List.map(s -> (match s { case (_, _, laps) => laps }), stops) ==
+            Some((None, Some("Tom VAN ROMPUY"), Some("Rui ANDRADE"))) ::
+            Some((None, Some("Norman NATO"), Some("Norman NATO"))) :: Nil)
 
     // THROUGH THE ROWS
 
@@ -162,25 +175,13 @@ pub mod Round.TestTimelineFeed {
         circuit = Some(Motorsport.Circuit.Circuit.LeMans)
     }
 
-    def header(): String =
-        "NUMBER;DRIVER_NUMBER;LAP_NUMBER;LAP_TIME;LAP_IMPROVEMENT;CROSSING_FINISH_LINE_IN_PIT;S1;S1_IMPROVEMENT;S2;S2_IMPROVEMENT;S3;S3_IMPROVEMENT;KPH;ELAPSED;HOUR;S1_LARGE;S2_LARGE;S3_LARGE;TOP_SPEED;DRIVER_NAME;PIT_TIME;CLASS;GROUP;TEAM;MANUFACTURER;FLAG_AT_FL;S1_SECONDS;S2_SECONDS;S3_SECONDS"
-
-    /// `Round.TestRender`'s three rows: car 12 boxes at the end of its first lap and is handed from Will STEVENS to Robin FRIJNS, who sets the class's fastest lap on the lap out.
+    /// `Round.TestRender`'s three rows, with the lane's time on the lap out: the stop that
+    /// `PIT_TIME` makes a stop.
     def sampleRawLaps(): List[RawLap] =
-        let csv =
-            header() + "\n" +
-            "12;1;1;1:35.365;0;B;23.155;0;29.928;0;42.282;0;160.7;1:35.365;11:02:00.000;;;;310.5;Will STEVENS;;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;\n" +
-            "7;1;1;1:33.291;0;;23.119;0;29.188;0;40.984;0;175.0;1:33.291;11:02:00.000;;;;298.6;Kamui KOBAYASHI;;HYPERCAR;H;Toyota Gazoo Racing;Toyota;GF;;;\n" +
-            "12;2;2;1:32.245;1;;22.500;1;29.100;1;40.645;1;165.2;3:07.610;11:03:32.000;;;;312.0;Robin FRIJNS;1:03.000;HYPERCAR;H;Hertz Team JOTA;Porsche;GF;;;";
-        match Decode.decodeCustom(
-            {fieldSeparator = ';'},
-            FieldNames.FieldNamesFromFirstRow,
-            Wec.decoder(),
-            csv
-        ) {
-            case Ok(rs) => rs
-            case Err(_) => unreachable!()
-        }
+        TestRows.lap(TestRows.stevens()) ::
+        TestRows.lap(TestRows.kobayashi()) ::
+        TestRows.lap(List.append(TestRows.frijns(), ("PIT_TIME", "1:03.000") :: Nil)) ::
+        Nil
 
     /// Read off the rows the way `Cli.Export` and `Server.Api` read them.
     def eventsOf(laps: List[RawLap]): List[String] \ IO =

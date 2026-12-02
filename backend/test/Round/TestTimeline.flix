@@ -1,16 +1,14 @@
 pub mod Round.TestTimeline {
 
     use Round.TestSupport
+    use Round.TestRows
     use Round.Timeline
-    use csv::Csv.Decode
-    use csv::Csv.Decode.FieldNames
     use Util.Duration.Duration
     use Motorsport.Calendar.Entry
     use Motorsport.Timeline.CarEvent
     use Motorsport.Timeline.Event
     use Motorsport.Timeline.EventType
     use Motorsport.Flag.Flag
-    use Motorsport.Wec
     use Motorsport.Wec.RawLap
 
     def entry(): Entry = { season = 2025, id = "test", date = "2025-01-01", name = "test", circuit = None }
@@ -84,14 +82,22 @@ pub mod Round.TestTimeline {
 
     // ---------------------------------------------------------------- laps
 
-    def header(): String =
-        "NUMBER;DRIVER_NUMBER;LAP_NUMBER;LAP_TIME;LAP_IMPROVEMENT;CROSSING_FINISH_LINE_IN_PIT;S1;S1_IMPROVEMENT;S2;S2_IMPROVEMENT;S3;S3_IMPROVEMENT;KPH;ELAPSED;HOUR;S1_LARGE;S2_LARGE;S3_LARGE;TOP_SPEED;DRIVER_NAME;PIT_TIME;CLASS;GROUP;TEAM;MANUFACTURER;FLAG_AT_FL;S1_SECONDS;S2_SECONDS;S3_SECONDS"
-
-    def decodeOne(csv: String): RawLap =
-        match Decode.decodeCustom({fieldSeparator = ';'}, FieldNames.FieldNamesFromFirstRow, Wec.decoder(), csv) {
-            case Ok(lap :: _) => lap
-            case _            => unreachable!()
-        }
+    /// `flag` is the file's `FLAG_AT_FL`: `GF`, `FCY`, `SF`, `RF` or `FF`.
+    def flaggedCrossingOf(
+        classAndGroup: String,
+        num: String,
+        driver: String,
+        lapNumber: Int32,
+        elapsed: String,
+        lapTime: String,
+        box: String,
+        pit: String,
+        flag: String
+    ): RawLap =
+        TestRows.lap(("NUMBER", num) :: ("DRIVER_NUMBER", driver) :: ("LAP_NUMBER", "${lapNumber}") ::
+            ("LAP_TIME", lapTime) :: ("ELAPSED", elapsed) ::
+            ("CROSSING_FINISH_LINE_IN_PIT", box) :: ("PIT_TIME", pit) :: ("FLAG_AT_FL", flag) ::
+            TestRows.classColumns(classAndGroup))
 
     def lap(num: String, lapNumber: Int32, elapsed: String): RawLap =
         crossing(num, lapNumber, elapsed, "", "")
@@ -155,22 +161,6 @@ pub mod Round.TestTimeline {
         pit: String
     ): RawLap =
         flaggedCrossingOf(classAndGroup, num, driver, lapNumber, elapsed, lapTime, box, pit, "GF")
-
-    /// `flag` is the file's `FLAG_AT_FL`: `GF`, `FCY`, `SF`, `RF` or `FF`.
-    def flaggedCrossingOf(
-        classAndGroup: String,
-        num: String,
-        driver: String,
-        lapNumber: Int32,
-        elapsed: String,
-        lapTime: String,
-        box: String,
-        pit: String,
-        flag: String
-    ): RawLap =
-        decodeOne(header() + "\n"
-            + "${num};${driver};${lapNumber};${lapTime};0;${box};20.000;0;20.000;0;20.000;0;100;${elapsed};11:00:00.000;"
-            + "0:20.000;0:20.000;0:20.000;200;Driver;${pit};${classAndGroup};Team;Maker;${flag};20.000;20.000;20.000;")
 
     /// A Hypercar's lap completed under the flag given.
     def flaggedLap(num: String, lapNumber: Int32, elapsed: String, flag: String): RawLap =

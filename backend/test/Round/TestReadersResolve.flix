@@ -2,25 +2,14 @@
 /// Which statements are written, and what a name that drifted off a table is answered with, is `backend/README.md`'s.
 pub mod Round.TestReadersResolve {
 
-    use csv::Csv.Decode
-    use csv::Csv.Decode.FieldNames
     use Motorsport.Calendar.Entry
     use Motorsport.Timeline
-    use Motorsport.Wec
     use Motorsport.Wec.RawLap
     use Round.TestSupport
+    use Round.TestRows
 
     def entry(): Entry =
         { season = 2025, id = "test", date = "2025-01-01", name = "test", circuit = None }
-
-    def header(): String =
-        "NUMBER;DRIVER_NUMBER;LAP_NUMBER;LAP_TIME;LAP_IMPROVEMENT;CROSSING_FINISH_LINE_IN_PIT;S1;S1_IMPROVEMENT;S2;S2_IMPROVEMENT;S3;S3_IMPROVEMENT;KPH;ELAPSED;HOUR;S1_LARGE;S2_LARGE;S3_LARGE;TOP_SPEED;DRIVER_NAME;PIT_TIME;CLASS;GROUP;TEAM;MANUFACTURER;FLAG_AT_FL;S1_SECONDS;S2_SECONDS;S3_SECONDS"
-
-    def decodeOne(csv: String): RawLap =
-        match Decode.decodeCustom({fieldSeparator = ';'}, FieldNames.FieldNamesFromFirstRow, Wec.decoder(), csv) {
-            case Ok(lap :: _) => lap
-            case _            => unreachable!()
-        }
 
     /// The feed's `DRIVER_NUMBER` column, which is what the pipeline reads the seat by -- the name is read by the app, the number by the pipeline.
     def driverNumberOf(name: String): String = match name {
@@ -30,8 +19,9 @@ pub mod Round.TestReadersResolve {
     }
 
     def lap(num: String, driver: String, lapNumber: Int32, lapTime: String, elapsed: String, flag: String, crossing: String, pit: String): RawLap =
-        decodeOne(header() + "\n"
-            + "${num};${driverNumberOf(driver)};${lapNumber};${lapTime};0;${crossing};20.000;0;20.000;0;20.000;0;100;${elapsed};11:00:00.000;0:20.000;0:20.000;0:20.000;200;${driver};${pit};HYPERCAR;H;Team;Maker;${flag};20.000;20.000;20.000;")
+        TestRows.lap(("NUMBER", num) :: ("DRIVER_NUMBER", driverNumberOf(driver)) :: ("LAP_NUMBER", "${lapNumber}") ::
+            ("LAP_TIME", lapTime) :: ("ELAPSED", elapsed) :: ("CROSSING_FINISH_LINE_IN_PIT", crossing) ::
+            ("PIT_TIME", pit) :: ("DRIVER_NAME", driver) :: ("FLAG_AT_FL", flag) :: Nil)
 
     /// Two cars, three laps each, and one event of every kind the timeline counts: a car that boxes, a fastest lap, and a lead that changes hands on the track.
     /// The car that loses the lead crosses that lap on track, which is what makes the overtake one rather than a car that simply stopped.
