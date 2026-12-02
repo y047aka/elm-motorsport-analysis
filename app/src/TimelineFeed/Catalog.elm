@@ -7,7 +7,7 @@ module TimelineFeed.Catalog exposing
 {-| The reading of a surface written in the timeline column's A2UI catalog into a `Feed`.
 
 The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their properties and what each means are its, and the backend's tests hold what `Round.TimelineFeed` writes to it.
-Nothing holds this reading to it but the lines of a backend file `TimelineFeedTest` reads, so a component or a property added there is read here by hand.
+`TimelineFeedTest` reads both kept rounds' own `_timeline.jsonl` -- the bytes `app/codegen/ServedFeed.elm` puts into the app's tests -- back through this reading, so a property the two sides spell differently fails there. A component no kept round writes is still read here by hand.
 
 A component whose properties are not what the catalog says is refused.
 
