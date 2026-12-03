@@ -71,13 +71,13 @@ pub mod Round.TestTimelineFeed {
             case _ => Assert.assertTrue(false)
         }
 
-    /// An overtake for the lead says the lap the car took it on.
+    /// An overtake for the lead says whom the car took it from, and on which lap.
     @Test
-    def anOvertakeForLeadSaysItsLap(): Unit \ Assert =
-        match TimelineFeed.posts(noField(), at(0, EventType.Of("7", CarEvent.OvertakeForLead), Some(41)) :: Nil) {
+    def anOvertakeForLeadSaysWhomFromAndItsLap(): Unit \ Assert =
+        match TimelineFeed.posts(noField(), at(0, EventType.Of("7", CarEvent.OvertakeForLead("8")), Some(41)) :: Nil) {
             case p :: Nil =>
                 Assert.assertTrue((p#headline, p#car) == ("Overtake for Lead", Some("7")));
-                Assert.assertTrue(p#body == Some(Node.Lap(41)))
+                Assert.assertTrue(p#body == Some(Node.LeadTaken("8", 41)))
             case _ => Assert.assertTrue(false)
         }
 

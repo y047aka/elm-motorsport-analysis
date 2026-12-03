@@ -212,6 +212,13 @@ node compare cars carsByNumber clock n =
         Catalog.Lap lap ->
             span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (lapName lap) ]
 
+        Catalog.LeadTaken { from, lap } ->
+            span [ Attributes.class "flex items-center gap-x-1.5 tabular-nums text-muted-foreground" ]
+                [ text "from"
+                , badge (Dict.get from carsByNumber) from
+                , text ("· " ++ lapName lap)
+                ]
+
         Catalog.Neutralisation { since, until } ->
             span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (held clock since until) ]
 

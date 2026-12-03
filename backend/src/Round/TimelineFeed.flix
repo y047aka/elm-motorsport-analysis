@@ -31,6 +31,7 @@ pub mod Round.TimelineFeed {
     pub enum Node with Eq {
         case Text(String)
         case Lap(Int32)
+        case LeadTaken(String, Int32)
         case Neutralisation(Duration, Option[Duration])
         case Battle(List[Chase])
         case FastestLap(String, Duration, Int32, Option[Duration], Segments)
@@ -416,7 +417,7 @@ pub mod Round.TimelineFeed {
             case (EventType.Flag(_), _)                            => Some(Node.Neutralisation(item#event#elapsed, lifted))
             case (EventType.Of(_, CarEvent.FastestLap), Some(d))   => Some(fastestLap(beat, lapOf(item), d))
             case (EventType.Of(_, CarEvent.Retired), _)            => Some(Node.Lap(lapOf(item)))
-            case (EventType.Of(_, CarEvent.OvertakeForLead), _)    => Some(Node.Lap(lapOf(item)))
+            case (EventType.Of(_, CarEvent.OvertakeForLead(lostBy)), _) => Some(Node.LeadTaken(lostBy, lapOf(item)))
             case _ => None
         }
 
@@ -469,7 +470,7 @@ pub mod Round.TimelineFeed {
             case EventType.Flag(Flag.SafetyCar)               => "Safety Car"
             case EventType.Flag(Flag.RedFlag)                 => "Red Flag"
             case EventType.Flag(Flag.GreenFlag)               => "Green Flag"
-            case EventType.Of(_, CarEvent.OvertakeForLead)    => "Overtake for Lead"
+            case EventType.Of(_, CarEvent.OvertakeForLead(_)) => "Overtake for Lead"
             case EventType.Of(_, CarEvent.PitStop)            => "Pit Stop"
             case EventType.Of(_, CarEvent.Battle(_, _))       => "Battle"
             case EventType.Of(_, CarEvent.FastestLap)         => "Class Fastest Lap"
@@ -511,6 +512,7 @@ pub mod Round.TimelineFeed {
         match node {
             case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil)
             case Node.Lap(n)                => component(id, "Lap", ("lap", lapJson(n)) :: Nil)
+            case Node.LeadTaken(lostBy, n)  => component(id, "LeadTaken", ("from", JString(lostBy)) :: ("lap", lapJson(n)) :: Nil)
             case Node.Neutralisation(since, lifted) =>
                 let until = match lifted {
                     case Some(t) => ("until", ms(t)) :: Nil

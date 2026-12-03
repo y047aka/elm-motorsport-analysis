@@ -71,6 +71,7 @@ type alias Post =
 type Node
     = Text String
     | Lap Int
+    | LeadTaken { from : CarNumber, lap : Int }
     | Neutralisation { since : Duration, until : Maybe Duration }
     | Battle (List Chase)
     | FastestLap { driver : String, time : Duration, lap : Int, beat : Maybe Duration, segments : Segments }
@@ -194,6 +195,11 @@ node c =
 
         "Lap" ->
             Result.map Lap (int_ c "lap")
+
+        "LeadTaken" ->
+            Result.map2 (\from lap -> LeadTaken { from = from, lap = lap })
+                (string c "from")
+                (int_ c "lap")
 
         "Neutralisation" ->
             Result.map2 (\since until -> Neutralisation { since = since, until = until })

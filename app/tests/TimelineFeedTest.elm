@@ -96,6 +96,7 @@ type alias Shapes =
     , carPosts : Int
     , headlinesAlone : Int
     , laps : Int
+    , leadsTaken : Int
     , neutralisations : Int
     , neutralisationsLifted : Int
     , windows : Int
@@ -170,6 +171,16 @@ shapes f =
             (\p ->
                 case p.body of
                     Just (Lap _) ->
+                        1
+
+                    _ ->
+                        0
+            )
+    , leadsTaken =
+        each
+            (\p ->
+                case p.body of
+                    Just (LeadTaken _) ->
                         1
 
                     _ ->
@@ -264,7 +275,8 @@ leMans =
     { posts = 970
     , carPosts = 53
     , headlinesAlone = 13
-    , laps = 23
+    , laps = 13
+    , leadsTaken = 10
     , neutralisations = 12
     , neutralisationsLifted = 12
     , windows = 830
@@ -286,7 +298,8 @@ cota =
     { posts = 225
     , carPosts = 131
     , headlinesAlone = 8
-    , laps = 11
+    , laps = 7
+    , leadsTaken = 4
     , neutralisations = 9
     , neutralisationsLifted = 9
     , windows = 69

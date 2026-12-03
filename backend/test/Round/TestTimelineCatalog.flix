@@ -313,7 +313,7 @@ pub mod Round.TestTimelineCatalog {
             at(2500, EventType.Of("8", CarEvent.Battle("7", 150)), Some(1)) ::
             at(2800, EventType.Of("9", CarEvent.Battle("8", 90)), Some(1)) ::
             at(3000, EventType.Of("99", CarEvent.Retired), Some(1)) ::
-            at(3500, EventType.Of("8", CarEvent.OvertakeForLead), Some(1)) ::
+            at(3500, EventType.Of("8", CarEvent.OvertakeForLead("7")), Some(1)) ::
             fastestLap(4000, "7", None) ::
             fastestLap(5000, "7", Some((MiniSectorId.SCL2, rated(8000, 8000, 8000)) :: (MiniSectorId.Z4, untimed()) :: Nil)) ::
             at(6000, EventType.Of("7", CarEvent.PitStop), Some(3)) ::
@@ -360,6 +360,7 @@ pub mod Round.TestTimelineCatalog {
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"lap\": 3, \"laneTime\": 39401 }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"laneTime\": 39401, \"driver\": \"B\" }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Lap\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"LeadTaken\", \"lap\": 1 }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Neutralisation\", \"until\": 1 }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"laneTime\": 39401, \"driver\": \"B\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1 }] }"));

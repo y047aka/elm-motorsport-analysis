@@ -19,7 +19,7 @@ pub mod Db.TestTimelineEvents {
         at(800, EventType.Flag(Flag.SafetyCar)) ::
         at(850, EventType.Flag(Flag.RedFlag)) ::
         at(900, EventType.Flag(Flag.GreenFlag)) ::
-        at(1000, EventType.Of("7", CarEvent.OvertakeForLead)) ::
+        at(1000, EventType.Of("7", CarEvent.OvertakeForLead("8"))) ::
         at(1200, EventType.Of("8", CarEvent.PitStop)) ::
         at(1300, EventType.Of("7", CarEvent.Battle("8", 150))) ::
         at(1200, EventType.Of("8", CarEvent.FastestLap)) ::

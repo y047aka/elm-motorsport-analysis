@@ -11,12 +11,12 @@ pub mod Motorsport.Timeline {
     use Util.Duration.Duration
 
     /// What one car did. The lead is the car's class's. `OvertakeForLead` is about
-    /// the car that came in front of its class. `PitStop` is one car turning down the
+    /// the car that came in front of its class, and names the car it took the lead from. `PitStop` is one car turning down the
     /// pit lane, whichever place it held -- the driver a stop handed the car to is the
     /// car's own laps' to say, and is said on the stop's post.
     /// `Battle` is the car closing on the one it names, at the rate it is closing at -- milliseconds per lap.
     pub enum CarEvent with Eq {
-        case OvertakeForLead
+        case OvertakeForLead(String)
         case PitStop
         case Battle(String, Int32)
         case FastestLap
@@ -38,10 +38,12 @@ pub mod Motorsport.Timeline {
         lap       = Option[Int32]
     }
 
-    /// A car that took the lead by overtaking on track, and the crossing that did it --
-    /// which is one of the car's own laps.
+    /// A car that took the lead by overtaking on track, the car it took it from, the lap
+    /// it was taken on, and the crossing that settled it: the car that lost the lead
+    /// crossing that lap behind it.
     pub type alias Overtake = {
         carNumber = String,
+        lostBy    = String,
         elapsed   = Duration,
         lapNumber = Int32
     }
@@ -113,7 +115,7 @@ pub mod Motorsport.Timeline {
         overtakes |> List.map(overtake ->
             {
                 elapsed = overtake#elapsed,
-                eventType = EventType.Of(overtake#carNumber, CarEvent.OvertakeForLead),
+                eventType = EventType.Of(overtake#carNumber, CarEvent.OvertakeForLead(overtake#lostBy)),
                 lap = Some(overtake#lapNumber)
             })
 
@@ -179,7 +181,8 @@ pub mod Motorsport.Timeline {
     def overdue(): Int32 = 2
 
     /// What an event is called, and whose it is.
-    /// `otherCar` and `closingMs` are a `Battle`'s alone.
+    /// `otherCar` is the car a `Battle` closes on or an `OvertakeForLead` took the
+    /// lead from; `closingMs` is a `Battle`'s alone.
     pub type alias Kind = {
         event     = String,
         carNumber = Option[String],
@@ -226,7 +229,7 @@ pub mod Motorsport.Timeline {
 
     def carParts(carEvent: CarEvent): Kind =
         match carEvent {
-            case CarEvent.OvertakeForLead     => named("overtakeForLead")
+            case CarEvent.OvertakeForLead(lostBy) => { otherCar = Some(lostBy) | named("overtakeForLead") }
             case CarEvent.PitStop             => named("pitStop")
             case CarEvent.Battle(ahead, ms)   => {
                 otherCar = Some(ahead),
@@ -249,10 +252,11 @@ pub mod Motorsport.Timeline {
                     |> Option.map(carEvent -> EventType.Of(carNumber, carEvent))
         }
 
-    /// A `battle` missing either the car it is closing on or the rate is no event.
+    /// A `battle` missing either the car it is closing on or the rate is no event, and
+    /// nor is an `overtakeForLead` missing the car it took the lead from.
     def carEventOf(event: String, otherCar: Option[String], closingMs: Option[Int32]): Option[CarEvent] =
         match (event, otherCar, closingMs) {
-            case ("overtakeForLead", _, _)             => Some(CarEvent.OvertakeForLead)
+            case ("overtakeForLead", Some(lostBy), _)  => Some(CarEvent.OvertakeForLead(lostBy))
             case ("pitStop", _, _)                     => Some(CarEvent.PitStop)
             case ("battle", Some(ahead), Some(ms))     => Some(CarEvent.Battle(ahead, ms))
             case ("fastestLap", _, _)                  => Some(CarEvent.FastestLap)

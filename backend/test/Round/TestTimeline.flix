@@ -45,7 +45,7 @@ pub mod Round.TestTimeline {
 
     def name(carEvent: CarEvent): String =
         match carEvent {
-            case CarEvent.OvertakeForLead   => "overtakeForLead"
+            case CarEvent.OvertakeForLead(_) => "overtakeForLead"
             case CarEvent.PitStop           => "pitStop"
             case CarEvent.Battle(_, _)      => "battle"
             case CarEvent.FastestLap        => "fastestLap"
@@ -273,8 +273,25 @@ pub mod Round.TestTimeline {
             lap("8", 3, "3:05.000") ::
             Nil);
         Assert.assertTrue(named("overtakeForLead", events) ==
-            ("2:03.000", "overtakeForLead", "8") ::
-            ("3:00.000", "overtakeForLead", "7") :: Nil)
+            ("2:04.000", "overtakeForLead", "8") ::
+            ("3:05.000", "overtakeForLead", "7") :: Nil)
+
+    /// An overtake names the car it took the lead from, and stands at that car's crossing
+    /// of the lap: until it crossed behind, whether it had been overtaken or was about to
+    /// stop was not known.
+    @Test
+    def anOvertakeNamesWhomItTookTheLeadFromAndWaitsForThem(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") ::
+            lap("8", 1, "62.000") ::
+            lap("8", 2, "2:03.000") ::
+            lap("7", 2, "2:04.000") ::
+            Nil);
+        Assert.assertTrue(events |> List.filter(e -> match e#eventType {
+            case EventType.Of(_, CarEvent.OvertakeForLead(_)) => true
+            case _                                            => false
+        }) |> List.map(e -> (Util.Duration.millis(e#elapsed), e#eventType, e#lap)) ==
+            (124000, EventType.Of("8", CarEvent.OvertakeForLead("7")), Some(2)) :: Nil)
 
     /// A change the leader's stop settled is about the leader and not about who
     /// went in front: whoever stayed out overtook no one.
@@ -301,7 +318,7 @@ pub mod Round.TestTimeline {
             lap("8", 3, "3:00.000") ::
             Nil);
         Assert.assertTrue(named("overtakeForLead", events) ==
-            ("2:45.000", "overtakeForLead", "7") :: Nil)
+            ("3:00.000", "overtakeForLead", "7") :: Nil)
 
     /// The leader came in and came back out in front of the field, so no lap boundary
     /// changed hands.
@@ -337,7 +354,7 @@ pub mod Round.TestTimeline {
             lap("7", 5, "5:35.000") ::
             Nil);
         Assert.assertTrue(named("overtakeForLead", events) ==
-            ("5:30.000", "overtakeForLead", "8") :: Nil)
+            ("5:35.000", "overtakeForLead", "8") :: Nil)
 
     /// A leader that stopped for good was overtaken by nobody: the car behind leads
     /// the next lap without an event, and the leader's own is its retirement, once it
@@ -368,7 +385,7 @@ pub mod Round.TestTimeline {
             gtLap("91", 2, "2:20.000") ::
             gtLap("90", 2, "2:25.000") ::
             Nil);
-        Assert.assertTrue(named("overtakeForLead", events) == ("2:20.000", "overtakeForLead", "91") :: Nil)
+        Assert.assertTrue(named("overtakeForLead", events) == ("2:25.000", "overtakeForLead", "91") :: Nil)
 
     /// Whoever led the opening lap took it from nobody.
     @Test
@@ -750,7 +767,7 @@ pub mod Round.TestTimeline {
                 Assert.assertTrue(named("pitStop", readBack) ==
                     ("1:00:00.000", "pitStop", "7") :: Nil);
                 Assert.assertTrue(named("overtakeForLead", readBack) ==
-                    ("1:30:00.000", "overtakeForLead", "7") :: Nil);
+                    ("1:31:00.000", "overtakeForLead", "7") :: Nil);
                 Assert.assertTrue(named("finished", readBack) ==
                     ("1:30:00.000", "finished", "7") :: ("1:31:00.000", "finished", "8") :: Nil);
                 Assert.assertTrue(named("retired", readBack) == ("34:00.000", "retired", "9") :: Nil)

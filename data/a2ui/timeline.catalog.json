@@ -50,12 +50,22 @@
     },
     "Lap": {
       "type": "object",
-      "description": "The lap a car's event fell on: the lap a car retired on, or took the lead on.",
+      "description": "The lap a car's event fell on: the lap a car retired on.",
       "properties": {
         "component": { "const": "Lap" },
         "lap": { "type": "integer", "minimum": 0 }
       },
       "required": ["component", "lap"]
+    },
+    "LeadTaken": {
+      "type": "object",
+      "description": "A car taking its class's lead on track: the car it took the lead from, drawn as the renderer draws any other car, and the lap it was taken on.",
+      "properties": {
+        "component": { "const": "LeadTaken" },
+        "from": { "type": "string", "description": "The car that lost the lead." },
+        "lap": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["component", "from", "lap"]
     },
     "Neutralisation": {
       "type": "object",
@@ -191,6 +201,7 @@
         { "$ref": "#/components/CarPost" },
         { "$ref": "#/components/Text" },
         { "$ref": "#/components/Lap" },
+        { "$ref": "#/components/LeadTaken" },
         { "$ref": "#/components/Neutralisation" },
         { "$ref": "#/components/FastestLap" },
         { "$ref": "#/components/PitWindow" },
