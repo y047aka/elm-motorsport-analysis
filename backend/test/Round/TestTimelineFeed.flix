@@ -50,12 +50,13 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(List.map(p -> (p#headline, p#car, p#body), posts) ==
             ("Race Start", None, None) :: ("Safety Car", None, None) :: Nil)
 
-    /// A car the grid has no row for is still the car its post is about: the app draws its number alone.
+    /// A retirement is its car's post and its headline alone: the car the app draws under it
+    /// says the rest.
     @Test
-    def aCarOffTheGridIsStillTheCarsPost(): Unit \ Assert =
-        match TimelineFeed.posts(noField(), at(0, EventType.Of("99", CarEvent.Retired), Some(3)) :: Nil) {
+    def aRetirementIsTheCarsPostAndItsHeadlineAlone(): Unit \ Assert =
+        match TimelineFeed.posts(noField(), at(0, EventType.Of("7", CarEvent.Retired), Some(3)) :: Nil) {
             case p :: Nil =>
-                Assert.assertTrue(p#car == Some("99"));
+                Assert.assertTrue(p#car == Some("7"));
                 Assert.assertTrue(p#headline == "Retired");
                 Assert.assertTrue(p#body == None)
             case _ => Assert.assertTrue(false)
