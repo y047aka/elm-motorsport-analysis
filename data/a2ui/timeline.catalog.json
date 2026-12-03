@@ -23,11 +23,10 @@
       "properties": {
         "component": { "const": "Post" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
-        "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
         "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened." },
         "body": { "$ref": "common_types.json#/$defs/Child", "description": "What the headline leaves unsaid." }
       },
-      "required": ["component", "elapsed", "stamp", "headline"]
+      "required": ["component", "elapsed", "headline"]
     },
     "CarPost": {
       "type": "object",
@@ -35,12 +34,11 @@
       "properties": {
         "component": { "const": "CarPost" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
-        "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
         "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened." },
         "carNumber": { "type": "string" },
         "body": { "$ref": "common_types.json#/$defs/Child", "description": "What the headline leaves unsaid." }
       },
-      "required": ["component", "elapsed", "stamp", "headline", "carNumber"]
+      "required": ["component", "elapsed", "headline", "carNumber"]
     },
     "Text": {
       "type": "object",

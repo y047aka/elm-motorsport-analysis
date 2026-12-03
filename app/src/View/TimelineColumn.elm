@@ -98,13 +98,13 @@ view controls model cars surface clock =
                 )
 
 
-{-| The race clock, bucketed to the stamp's step. The clock moves every frame; the
+{-| The race clock, bucketed to `Feed.step`. The clock moves every frame; the
 bucket it is floored to does not, which is what lets the posts be a thunk's
 argument.
 
 Everything in the column is read against this rather than the clock: which posts
 have happened, which of a window's stops and of the flag's cars they show, and how
-old their stamps say they are. So a post arrives up to a step after its moment, and
+old their headers say they are. So a post arrives up to a step after its moment, and
 arrives with what it holds by then -- a window is never posted empty -- and `now`
 covers a post under a step old.
 
@@ -163,7 +163,6 @@ post compare cars carsByNumber bucket p =
                 node compare cars carsByNumber clock p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
-    , stamp = p.stamp
     }
 
 

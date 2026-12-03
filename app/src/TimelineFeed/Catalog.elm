@@ -65,7 +65,6 @@ type alias Post =
     , headline : Node
     , car : Maybe CarNumber
     , body : Maybe Node
-    , stamp : String
     }
 
 
@@ -185,7 +184,6 @@ post s c =
             (A2ui.optional Decode.string c "body"
                 |> Result.andThen (Maybe.map (child >> Result.map Just) >> Maybe.withDefault (Ok Nothing))
             )
-        |> andMap (string c "stamp")
 
 
 node : Component -> Result String Node

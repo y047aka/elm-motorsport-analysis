@@ -35,10 +35,10 @@ cotaLines : String
 cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p3", "p40"] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline", "body": "p1.body" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }, { "id": "p1.body", "component": "Neutralisation", "since": 199104, "until": 3620613 }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "elapsed": 226693, "stamp": "3:46 · Lap 1", "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Battle", "chases": [{ "carNumber": "77", "driver": "Bernardo SOUSA", "ahead": "88", "aheadDriver": "Stefano GATTUSO", "msPerLap": 1041, "crossedAt": 226693 }] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "headline": "p3.headline", "carNumber": "83", "body": "p3.body" }, { "id": "p3.headline", "component": "Text", "text": "Class Fastest Lap" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "lap": 2, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "Post", "elapsed": 796461, "stamp": "13:16 · Lap 4", "headline": "p40.headline", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitWindow", "stops": [{ "carNumber": "87", "enteredAt": 796461, "lap": 4, "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "headline": "p1.headline", "body": "p1.body" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }, { "id": "p1.body", "component": "Neutralisation", "since": 199104, "until": 3620613 }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "elapsed": 226693, "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Battle", "chases": [{ "carNumber": "77", "driver": "Bernardo SOUSA", "ahead": "88", "aheadDriver": "Stefano GATTUSO", "msPerLap": 1041, "crossedAt": 226693 }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "headline": "p3.headline", "carNumber": "83", "body": "p3.body" }, { "id": "p3.headline", "component": "Text", "text": "Class Fastest Lap" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "lap": 2, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "Post", "elapsed": 796461, "headline": "p40.headline", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitWindow", "stops": [{ "carNumber": "87", "enteredAt": 796461, "lap": 4, "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] }] } }"""
     ]
         |> String.join "\n"
 
@@ -49,12 +49,12 @@ backend =
         \_ ->
             Jsonl.decode A2ui.Decode.decoder cotaLines
                 |> Result.andThen TimelineFeed.fromMessages
-                |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), ( p.headline, p.car ), p.body )))
+                |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed ), ( p.headline, p.car ), p.body )))
                 |> Expect.equal
                     (Ok
-                        [ ( ( "p1", 199104, "3:19" ), ( Text "Safety Car", Nothing ), Just (Neutralisation { since = 199104, until = Just 3620613 }) )
-                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = "Bernardo SOUSA", ahead = "88", aheadDriver = "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
-                        , ( ( "p3", 387414, "6:27 · Lap 2" )
+                        [ ( ( "p1", 199104 ), ( Text "Safety Car", Nothing ), Just (Neutralisation { since = 199104, until = Just 3620613 }) )
+                        , ( ( "p2", 226693 ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = "Bernardo SOUSA", ahead = "88", aheadDriver = "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
+                        , ( ( "p3", 387414 )
                           , ( Text "Class Fastest Lap", Just "83" )
                           , Just
                                 (FastestLap
@@ -71,7 +71,7 @@ backend =
                                     }
                                 )
                           )
-                        , ( ( "p40", 796461, "13:16 · Lap 4" )
+                        , ( ( "p40", 796461 )
                           , ( Text "Pit Stop", Nothing )
                           , Just (PitWindow [ { carNumber = "87", enteredAt = 796461, lap = 4, laneTime = 67461, seat = { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } } ])
                           )
@@ -342,7 +342,6 @@ handBuilt given posts extra =
                 [ ( "elapsed", Encode.int elapsed )
                 , ( "headline", Encode.string (id ++ ".headline") )
                 , ( "body", Encode.string (id ++ ".body") )
-                , ( "stamp", Encode.string "" )
                 ]
             , component (id ++ ".headline") "Text" [ ( "text", Encode.string "Safety Car" ) ]
             , component (id ++ ".body")

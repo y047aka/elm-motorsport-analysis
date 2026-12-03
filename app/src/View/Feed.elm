@@ -48,14 +48,13 @@ init { perPage } =
 
 
 {-| The parts a post is built from.
-`time` is how long ago it happened; `stamp` is the moment itself.
+`time` is how long ago it happened.
 -}
 type alias Post msg =
     { key : String
     , headline : Html msg
     , time : String
     , body : Html msg
-    , stamp : String
     }
 
 
@@ -132,8 +131,6 @@ postText post_ =
             ]
         , div [ Attributes.class "pt-1 text-xs leading-snug" ]
             [ post_.body ]
-        , div [ Attributes.class "pt-1 text-[11px] tabular-nums text-muted-foreground" ]
-            [ text post_.stamp ]
         ]
 
 
@@ -153,7 +150,7 @@ foot earlier end pageSize_ remaining =
         ]
 
 
-{-| The stamp's finest step, in milliseconds: five seconds. `ago` prints nothing
+{-| `ago`'s finest step, in milliseconds: five seconds. `ago` prints nothing
 finer, and the clock a caller rebuilds the posts on is bucketed to it -- a bucket
 coarser than this is what makes a post read `now` when it is not new.
 -}
@@ -163,7 +160,7 @@ step =
 
 
 {-| How far behind one moment another stands, in the compact spelling a timeline
-stamps its posts with: `now`, `45s`, `12m`, `3h`. The count is floored to `step`.
+heads its posts with: `now`, `45s`, `12m`, `3h`. The count is floored to `step`.
 
     ago { now = 0, at = 0 }
     --> "now"

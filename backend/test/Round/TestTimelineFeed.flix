@@ -20,19 +20,6 @@ pub mod Round.TestTimelineFeed {
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Timeline.Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
 
-    def stamps(events: List[Timeline.Detailed]): List[String] =
-        TimelineFeed.posts(noField(), events) |> List.map(p -> p#stamp)
-
-    /// The app's `Duration.toStringToSeconds`, and the lap after it.
-    @Test
-    def aStampIsTheMomentToTheSecondAndTheLap(): Unit \ Assert =
-        Assert.assertTrue(stamps(
-            at(4321, EventType.RaceStart, None) ::
-            at(387414, EventType.Of("83", CarEvent.FastestLap), Some(2)) ::
-            at(3620613, EventType.Flag(Flag.RedFlag), None) ::
-            at(25614321, EventType.Of("7", CarEvent.Finished), Some(380)) :: Nil
-        ) == "4" :: "6:27 · Lap 2" :: "1:00:20" :: "7:06:54 · Lap 380" :: Nil)
-
     /// A post's id is its place among the posts, so it is the same however far the clock has run.
     @Test
     def aPostIsNamedByItsPlaceInTheTimeline(): Unit \ Assert =
@@ -137,7 +124,7 @@ pub mod Round.TestTimelineFeed {
         let posts = TimelineFeed.posts(driven(),
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(645000, "8", 12) :: Nil);
         Assert.assertTrue(List.length(posts) == 1);
-        Assert.assertTrue(List.map(p -> p#stamp, posts) == "10:00 · Lap 12" :: Nil);
+        Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(600000) :: Nil);
         Assert.assertTrue(stopsOf(posts) == 3 :: Nil)
 
     /// A stop beyond the gap opens its own window, and a window of one stop is headed as the
@@ -146,7 +133,7 @@ pub mod Round.TestTimelineFeed {
     def aStopBeyondTheGapIsTheCarsOwnPost(): Unit \ Assert =
         let posts = TimelineFeed.posts(driven(),
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil);
-        Assert.assertTrue(List.map(p -> p#stamp, posts) == "10:00 · Lap 12" :: "11:20 · Lap 12" :: Nil);
+        Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(600000) :: Util.Duration.fromMillis(680000) :: Nil);
         Assert.assertTrue(stopsOf(posts) == 2 :: 1 :: Nil);
         Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
             ("Pit Window", None) :: ("Pit Stop", None) :: Nil)
@@ -219,7 +206,7 @@ pub mod Round.TestTimelineFeed {
         let posts = TimelineFeed.posts(noField(),
             finishAt(21600500, "7", 380) :: at(21601000, EventType.Of("8", CarEvent.FastestLap), Some(379)) ::
             finishAt(21605000, "8", 380) :: finishAt(21900000, "99", 300) :: Nil);
-        Assert.assertTrue(List.map(p -> p#stamp, posts) == "6:00:00 · Lap 380" :: "6:00:01 · Lap 379" :: Nil);
+        Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(21600500) :: Util.Duration.fromMillis(21601000) :: Nil);
         Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
             ("Chequered Flag", None) :: ("Class Fastest Lap", Some("8")) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) |> List.head == Some(Some(Node.Finish(

@@ -71,8 +71,7 @@ pub mod Round.TimelineFeed {
         elapsed  = Duration,
         headline = String,
         car      = Option[String],
-        body     = Option[Node],
-        stamp    = String
+        body     = Option[Node]
     }
 
     /// What a post reads off the round beside its event: who drove each of a car's laps,
@@ -187,8 +186,7 @@ pub mod Round.TimelineFeed {
                         elapsed = first#event#elapsed,
                         headline = "Chequered Flag",
                         car = None,
-                        body = Some(Node.Finish(finishers)),
-                        stamp = stamp(first#event#elapsed, first#event#lap)
+                        body = Some(Node.Finish(finishers))
                     }
                 ))
         }
@@ -220,16 +218,16 @@ pub mod Round.TimelineFeed {
     def trainGapMillis(): Int32 =
         5 * 60 * 1000
 
-    /// A battle's event as the trains are gathered: the place it holds in the timeline, the
-    /// chase it opened, and the lap the event names.
-    type alias ChaseEvent = (Int32, Chase, Option[Int32])
+    /// A battle's event as the trains are gathered: the place it holds in the timeline, and the
+    /// chase it opened.
+    type alias ChaseEvent = (Int32, Chase)
 
     def chaseOf(f: Field, item: (Int32, Detailed)): Option[ChaseEvent] =
         let event = snd(item)#event;
         match event#eventType {
             case EventType.Of(chasing, CarEvent.Battle(ahead, ms)) =>
                 let chase = (chasing, ahead, ms, event#elapsed, battleDriver(f, chasing, event#lap), battleDriver(f, ahead, event#lap));
-                Some((fst(item), chase, event#lap))
+                Some((fst(item), chase))
             case _ => None
         }
 
@@ -273,8 +271,8 @@ pub mod Round.TimelineFeed {
     /// adds a car at either end: a car closing on the rear car, or the front car closing on
     /// a car ahead. A chase between two of the train's own cars is a new fight.
     def lengthen(train: List[ChaseEvent], chase: ChaseEvent): Option[List[ChaseEvent]] =
-        let (_, (chasing, ahead, _, at, _, _), _) = chase;
-        let latest = train |> List.map(c -> { let (_, (_, _, _, t, _, _), _) = c; Util.Duration.millis(t) }) |> List.maximum |> Option.getWithDefault(0);
+        let (_, (chasing, ahead, _, at, _, _)) = chase;
+        let latest = train |> List.map(c -> { let (_, (_, _, _, t, _, _)) = c; Util.Duration.millis(t) }) |> List.maximum |> Option.getWithDefault(0);
         let cars = trainCars(train);
         let holds = car -> List.exists(c -> c == car, cars);
         match (List.head(cars), List.last(cars)) {
@@ -289,24 +287,23 @@ pub mod Round.TimelineFeed {
     def trainCars(train: List[ChaseEvent]): List[String] =
         match train {
             case Nil => Nil
-            case (_, (_, front, _, _, _, _), _) :: _ =>
-                front :: (train |> List.map(c -> { let (_, (chasing, _, _, _, _, _), _) = c; chasing }))
+            case (_, (_, front, _, _, _, _)) :: _ =>
+                front :: (train |> List.map(c -> { let (_, (chasing, _, _, _, _, _)) = c; chasing }))
         }
 
     /// The post a train is: its first chase's instant, and every chase of the fight.
     def trainPost(train: List[ChaseEvent]): (Int32, Post) =
-        let first = train |> List.minimumBy((a, b) -> { let (p, _, _) = a; let (q, _, _) = b; p <=> q });
+        let first = train |> List.minimumBy((a, b) -> fst(a) <=> fst(b));
         match first {
             case None                    => bug!("a train holds a chase: `gather` opens one only for a chase")
-            case Some((place, (_, _, _, elapsed, _, _), lap)) =>
+            case Some((place, (_, _, _, elapsed, _, _))) =>
                 (
                     place,
                     {
                         elapsed  = elapsed,
                         headline = "Battle",
                         car      = None,
-                        body     = Some(Node.Battle(train |> List.map(c -> { let (_, chase, _) = c; chase }))),
-                        stamp    = stamp(elapsed, lap)
+                        body     = Some(Node.Battle(train |> List.map(c -> snd(c))))
                     }
                 )
         }
@@ -347,7 +344,7 @@ pub mod Round.TimelineFeed {
         match window {
             case Nil                => bug!("a window holds a stop: `groupStops` opens one only for a stop")
             case first :: _         =>
-                let (place, _, elapsed, lap) = first;
+                let (place, _, elapsed, _) = first;
                 let stops = window |> List.map(stop -> {
                     let (_, car, at, eventLap) = stop;
                     (car, at, stopBetween(f, car, eventLap))
@@ -358,8 +355,7 @@ pub mod Round.TimelineFeed {
                         elapsed = elapsed,
                         headline = if (List.length(window) == 1) "Pit Stop" else "Pit Window",
                         car = None,
-                        body = Some(Node.PitWindow(stops)),
-                        stamp = stamp(elapsed, lap)
+                        body = Some(Node.PitWindow(stops))
                     }
                 )
         }
@@ -400,8 +396,7 @@ pub mod Round.TimelineFeed {
             elapsed  = event#elapsed,
             headline = describe(event#eventType),
             car      = carOf(event#eventType),
-            body     = detail(beat, lifted, item),
-            stamp    = stamp(event#elapsed, event#lap)
+            body     = detail(beat, lifted, item)
         }
 
     /// Which car the event names. The field's own events -- a flag, the start -- name none.
@@ -481,27 +476,6 @@ pub mod Round.TimelineFeed {
             case EventType.Of(_, CarEvent.Finished)           => "Finished"
         }
 
-    /// The moment the event fell, to the second, and the lap it fell on.
-    def stamp(elapsed: Duration, lap: Option[Int32]): String =
-        let lapPart = match lap {
-            case Some(n) => " · Lap ${n}"
-            case None    => ""
-        };
-        "${toSeconds(elapsed)}${lapPart}"
-
-    /// `4`, `1:05`, `7:06:54`: the app's `Duration.toStringToSeconds`.
-    def toSeconds(elapsed: Duration): String =
-        let seconds = Util.Duration.millis(elapsed) / 1000;
-        let h = seconds / 3600;
-        let m = Int32.remainder(seconds, 3600) / 60;
-        let s = Int32.remainder(seconds, 60);
-        if (seconds < 60) "${seconds}"
-        else if (seconds < 3600) "${seconds / 60}:${pad2(s)}"
-        else "${h}:${pad2(m)}:${pad2(s)}"
-
-    def pad2(n: Int32): String =
-        if (n < 10) "0${n}" else "${n}"
-
     // WRITING THE SURFACE OUT
 
     /// The surface as JSON Lines: the surface, its `Feed`, and one `updateComponents` per post, every property a literal.
@@ -520,7 +494,7 @@ pub mod Round.TimelineFeed {
             ("children", A2ui.ids(postIds)) :: Nil)
 
     def postComponents(id: String, p: Post): List[Component] =
-        let moment = ("elapsed", ms(p#elapsed)) :: ("stamp", JString(p#stamp)) :: Nil;
+        let moment = ("elapsed", ms(p#elapsed)) :: Nil;
         let body = p#body |> Option.map(_ -> ("body", JString("${id}.body"))) |> Option.toList;
         let bodyComponent = p#body |> Option.map(nodeComponent("${id}.body")) |> Option.toList;
         let headline = ("headline", JString("${id}.headline"));

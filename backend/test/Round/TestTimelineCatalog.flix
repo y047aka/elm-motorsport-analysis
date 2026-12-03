@@ -367,8 +367,8 @@ pub mod Round.TestTimelineCatalog {
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"driver\": \"B\", \"tookOver\": \"A\" }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Finish\", \"finishers\": [{ \"carNumber\": \"7\" }] }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"Finish\", \"finishers\": [{ \"carNumber\": \"7\", \"crossedAt\": 1 }] }"));
-        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"CarPost\", \"elapsed\": 1, \"stamp\": \"s\", \"carNumber\": \"7\", \"body\": \"b\" }"));
-        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"CarPost\", \"elapsed\": 1, \"stamp\": \"s\", \"headline\": \"h\", \"carNumber\": \"7\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"CarPost\", \"elapsed\": 1, \"carNumber\": \"7\", \"body\": \"b\" }"));
+        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"CarPost\", \"elapsed\": 1, \"headline\": \"h\", \"carNumber\": \"7\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Marquee\" }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": \"t\" }"))
 

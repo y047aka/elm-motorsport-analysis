@@ -73,8 +73,8 @@ pub mod Round.TestTimeline {
             case _ => None
         })
 
-    /// Which car events name no lap. None is the answer the app leans on: its stamp
-    /// prints a lap for every car event, and only a flag or the start is on nobody's.
+    /// Which car events name no lap. None is the answer the feed leans on: a car event's
+    /// post says its lap, and only a flag or the start is on nobody's.
     def carEventsWithoutALap(events: List[Event]): List[String] =
         events |> List.filterMap(event -> match (event#eventType, event#lap) {
             case (EventType.Of(carNumber, _), None) => Some(carNumber)
@@ -393,7 +393,7 @@ pub mod Round.TestTimeline {
         Assert.assertTrue(named("pitStop", events) == ("2:00.000", "pitStop", "90") :: Nil)
 
     /// The lap a stop names is the one the car came in on, which is the crossing the
-    /// event is timed at and the one the app's stamp prints.
+    /// event is timed at and the one the stop's post says.
     @Test
     def aStopNamesTheLapTheCarCameInOn(): Unit \ {Assert, IO} =
         let events = timelineOf("1:00:00.000",
@@ -729,8 +729,8 @@ pub mod Round.TestTimeline {
         }
 
     /// Every car event names the lap it fell on, both as the load wrote the rows and as
-    /// the round reads them back -- which is what lets the app's stamp print a lap for a
-    /// stop or a flag-side event without walking that car's laps to find one.
+    /// the round reads them back -- which is what lets a car event's post say its lap
+    /// without walking that car's laps to find one.
     @Test
     def everyCarEventNamesTheLapItFellOn(): Unit \ {Assert, IO} =
         match loadedAndCounted() {
