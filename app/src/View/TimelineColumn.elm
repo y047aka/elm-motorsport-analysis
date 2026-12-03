@@ -369,7 +369,7 @@ carStop car s =
     div [ Attributes.class "col-span-4 grid grid-cols-subgrid items-center" ]
         [ badge car s.carNumber
         , span [ Attributes.class "text-right tabular-nums text-muted-foreground" ]
-            [ text (lapName s.lap) ]
+            [ text (lapShort s.lap) ]
         , span [ Attributes.class "tabular-nums text-muted-foreground" ]
             [ text (minutesAndSeconds s.laneTime) ]
         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
@@ -382,6 +382,13 @@ carStop car s =
 lapName : Int -> String
 lapName lap =
     "Lap " ++ String.fromInt lap
+
+
+{-| A lap as a row of a window names it, where every row says one: `L23`.
+-}
+lapShort : Int -> String
+lapShort lap =
+    "L" ++ String.fromInt lap
 
 
 {-| How long a flag that neutralised the race has held by the clock: how long so far while
