@@ -125,22 +125,23 @@ pub mod Round.TimelineFeed {
     /// The record each class's fastest lap beat, by the lap's place in the timeline: the
     /// time of the class's fastest lap before it. Every lap faster than its class had run is
     /// an event, so the one before is the record as it stood. The class's first timed lap
-    /// beat nothing, and is absent.
+    /// beat nothing, and is absent. The classes are read off the same laps as the fastest laps
+    /// are, so a fastest lap of a car with no class is a bug.
     def beaten(f: Field, items: List[(Int32, Detailed)]): Map[Int32, Duration] =
         let step = (acc, item) -> {
             let (standing, beat) = acc;
             let timed = snd(item)#detail |> Option.flatMap(d -> d#lap#time);
             match (snd(item)#event#eventType, timed) {
                 case (EventType.Of(carNumber, CarEvent.FastestLap), Some(time)) =>
-                    match Map.get(carNumber, f#classes) {
-                        case Some(class) =>
-                            let record = match Map.get(class, standing) {
-                                case Some(before) => Map.insert(fst(item), before, beat)
-                                case None         => beat
-                            };
-                            (Map.insert(class, time, standing), record)
-                        case None => acc
-                    }
+                    let class = match Map.get(carNumber, f#classes) {
+                        case Some(c) => c
+                        case None    => bug!("car ${carNumber} set a fastest lap and has no class: both are read off its laps")
+                    };
+                    let record = match Map.get(class, standing) {
+                        case Some(before) => Map.insert(fst(item), before, beat)
+                        case None         => beat
+                    };
+                    (Map.insert(class, time, standing), record)
                 case _ => acc
             }
         };
