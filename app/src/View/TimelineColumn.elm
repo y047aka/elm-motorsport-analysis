@@ -340,10 +340,22 @@ carStop car s =
     div [ Attributes.class "col-span-3 grid grid-cols-subgrid items-center" ]
         [ badge car s.carNumber
         , span [ Attributes.class "tabular-nums text-muted-foreground" ]
-            [ text (Maybe.map Duration.toStringToSeconds s.laneTime |> Maybe.withDefault "") ]
+            [ text (Maybe.map laneClock s.laneTime |> Maybe.withDefault "") ]
         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
             [ text (seatText s.seat) ]
         ]
+
+
+{-| A lane's time to the second, with the minutes always written so every row of a window
+reads alike: `0:43`, `1:05`. A stop held past the hour reads as the clock does.
+-}
+laneClock : Duration -> String
+laneClock ms =
+    if ms >= 0 && ms < 60000 then
+        "0:" ++ String.padLeft 2 '0' (String.fromInt (ms // 1000))
+
+    else
+        Duration.toStringToSeconds ms
 
 
 {-| The badge the rest of the app rows a car with. A car the field has no row for has no
