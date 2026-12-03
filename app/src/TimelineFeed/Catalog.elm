@@ -111,11 +111,13 @@ type alias Finisher =
 
 {-| One car closing on the car ahead of it, at milliseconds a lap, and the chasing car's
 crossing that opened the chase: the app shows the chases of a fight its own clock has
-reached.
+reached. Each car comes with who drove it on that lap, spelled as the timing feed spells it.
 -}
 type alias Chase =
     { carNumber : CarNumber
+    , driver : String
     , ahead : CarNumber
+    , aheadDriver : String
     , msPerLap : Int
     , crossedAt : Duration
     }
@@ -229,9 +231,11 @@ stopDecoder =
 
 chaseDecoder : Decoder Chase
 chaseDecoder =
-    Decode.map4 Chase
+    Decode.map6 Chase
         (Decode.field "carNumber" Decode.string)
+        (Decode.field "driver" Decode.string)
         (Decode.field "ahead" Decode.string)
+        (Decode.field "aheadDriver" Decode.string)
         (Decode.field "msPerLap" Decode.int)
         (Decode.field "crossedAt" Decode.int)
 

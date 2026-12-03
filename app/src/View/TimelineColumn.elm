@@ -380,9 +380,9 @@ badge car carNumber =
             span [ Attributes.class "flex h-[1.375rem] items-center text-xs font-bold tabular-nums" ] [ text ("#" ++ carNumber) ]
 
 
-{-| A battle's post: the train of cars the clock has reached, front first, each with the
-rate it is closing on the car above it, and the press that opens them in a column of their
-own. A car closing on one the clock has not shown yet is drawn under the car it is chasing.
+{-| A battle's post: the train of cars the clock has reached, front first, each with who
+drove it on the lap and the rate it is closing on the car above it, and the press that opens
+them in a column of their own. A car closing on one the clock has not shown yet is drawn under the car it is chasing.
 -}
 battle : (List String -> msg) -> Dict String Car -> Int -> List Catalog.Chase -> Html msg
 battle compare cars clock chases =
@@ -392,17 +392,19 @@ battle compare cars clock chases =
                 |> List.filter (\c -> c.crossedAt <= clock)
                 |> List.foldl
                     (\c acc ->
-                        if List.head acc |> Maybe.map Tuple.first |> (==) (Just c.ahead) then
-                            ( c.carNumber, Just c.msPerLap ) :: acc
+                        if List.head acc |> Maybe.map .carNumber |> (==) (Just c.ahead) then
+                            { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap } :: acc
 
                         else
-                            ( c.carNumber, Just c.msPerLap ) :: ( c.ahead, Nothing ) :: acc
+                            { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap }
+                                :: { carNumber = c.ahead, driver = c.aheadDriver, rate = Nothing }
+                                :: acc
                     )
                     []
                 |> List.reverse
 
         carNumbers =
-            List.map Tuple.first rows
+            List.map .carNumber rows
 
         compareButton =
             button
@@ -412,15 +414,14 @@ battle compare cars clock chases =
                 ]
                 [ text "Compare" ]
 
-        row index ( carNumber, rate ) =
+        row index { carNumber, driver, rate } =
             let
                 car =
                     Dict.get carNumber cars
             in
             div [ Attributes.class "col-span-3 grid grid-cols-subgrid items-center" ]
                 [ badge car carNumber
-                , span [ Attributes.class "truncate text-muted-foreground" ]
-                    [ text (car |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "") ]
+                , span [ Attributes.class "truncate" ] [ text (shortName driver) ]
                 , case ( rate, index ) of
                     ( Just ms, _ ) ->
                         span [ Attributes.class "justify-self-end tabular-nums" ] [ text ("↑ " ++ closingRate ms) ]

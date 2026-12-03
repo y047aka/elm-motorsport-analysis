@@ -120,7 +120,7 @@
     },
     "Battle": {
       "type": "object",
-      "description": "Cars of one class running nose to tail, each closing on the car ahead of it: every chase of the fight, the front one first, each at the chasing car's crossing that opened it. The renderer shows only the chases its race clock has reached, so a fight grows as cars join it. Each car is named by its number, which the renderer draws as it draws any other car.",
+      "description": "Cars of one class running nose to tail, each closing on the car ahead of it: every chase of the fight, the front one first, each at the chasing car's crossing that opened it. The renderer shows only the chases its race clock has reached, so a fight grows as cars join it. Each car is named by its number, which the renderer draws as it draws any other car, and by who drove it on the lap the chase opened, which the renderer shortens.",
       "properties": {
         "component": { "const": "Battle" },
         "chases": {
@@ -129,11 +129,13 @@
             "type": "object",
             "properties": {
               "carNumber": { "type": "string", "description": "The car chasing." },
+              "driver": { "type": "string", "description": "Who drove the chasing car on the lap the chase opened, as the timing feed spells it." },
               "ahead": { "type": "string", "description": "The car it is closing on." },
+              "aheadDriver": { "type": "string", "description": "Who drove the car ahead on that lap, as the timing feed spells it." },
               "msPerLap": { "type": "integer", "minimum": 0, "description": "Milliseconds per lap the chasing car is taking out of the gap." },
               "crossedAt": { "type": "integer", "minimum": 0, "description": "The chasing car's crossing that opened the chase, in race milliseconds." }
             },
-            "required": ["carNumber", "ahead", "msPerLap", "crossedAt"],
+            "required": ["carNumber", "driver", "ahead", "aheadDriver", "msPerLap", "crossedAt"],
             "additionalProperties": false
           }
         }

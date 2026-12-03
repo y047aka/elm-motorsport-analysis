@@ -36,7 +36,7 @@ cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p3", "p40"] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "elapsed": 226693, "stamp": "3:46 · Lap 1", "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Battle", "chases": [{ "carNumber": "77", "ahead": "88", "msPerLap": 1041, "crossedAt": 226693 }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "elapsed": 226693, "stamp": "3:46 · Lap 1", "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Battle", "chases": [{ "carNumber": "77", "driver": "Bernardo SOUSA", "ahead": "88", "aheadDriver": "Stefano GATTUSO", "msPerLap": 1041, "crossedAt": 226693 }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "headline": "p3.headline", "carNumber": "83", "body": "p3.body" }, { "id": "p3.headline", "component": "Text", "text": "Class Fastest Lap" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "headline": "p40.headline", "carNumber": "87", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitStop", "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] } }"""
     ]
@@ -53,7 +53,7 @@ backend =
                 |> Expect.equal
                     (Ok
                         [ ( ( "p1", 199104, "3:19" ), ( Text "Safety Car", Nothing ), Nothing )
-                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", ahead = "88", msPerLap = 1041, crossedAt = 226693 } ]) )
+                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = "Bernardo SOUSA", ahead = "88", aheadDriver = "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
                         , ( ( "p3", 387414, "6:27 · Lap 2" )
                           , ( Text "Class Fastest Lap", Just "83" )
                           , Just

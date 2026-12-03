@@ -206,16 +206,23 @@ pub mod Round.TestTimelineFeed {
         at(ms, EventType.Of(chasing, CarEvent.Battle(ahead, rate)), Some(1))
 
     def chase(ms: Int32, chasing: String, ahead: String, rate: Int32): TimelineFeed.Chase =
-        (chasing, ahead, rate, Util.Duration.fromMillis(ms))
+        (chasing, ahead, rate, Util.Duration.fromMillis(ms), driverOf(chasing), driverOf(ahead))
+
+    def driverOf(carNumber: String): String = "Driver ${carNumber}"
+
+    /// The battles' cars, each with a driver on lap 1, the lap every battle here falls on.
+    def racing(): TimelineFeed.Field =
+        let cars = "7" :: "8" :: "9" :: "46" :: "50" :: "51" :: "54" :: "81" :: Nil;
+        { drivers = cars |> List.map(c -> ((c, 1), driverOf(c))) |> List.toMap, lanes = Map.empty(), classes = Map.empty() }
 
     def bodies(events: List[Timeline.Detailed]): List[Option[Node]] =
-        TimelineFeed.posts(noField(), events) |> List.map(p -> p#body)
+        TimelineFeed.posts(racing(), events) |> List.map(p -> p#body)
 
-    /// A battle is between two cars and the post says which, and how fast the one behind is
-    /// closing. It is the field's post, as a fight a third car joins is no one car's.
+    /// A battle is between two cars and the post says which, who drove each on the lap, and
+    /// how fast the one behind is closing. It is the field's post, as a fight a third car joins is no one car's.
     @Test
     def aBattleNamesBothCarsAndTheRate(): Unit \ Assert =
-        match TimelineFeed.posts(noField(), battle(0, "8", "7", 150) :: Nil) {
+        match TimelineFeed.posts(racing(), battle(0, "8", "7", 150) :: Nil) {
             case p :: Nil =>
                 Assert.assertTrue((p#headline, p#car) == ("Battle", None));
                 Assert.assertTrue(p#body == Some(Node.Battle(chase(0, "8", "7", 150) :: Nil)))
@@ -226,7 +233,7 @@ pub mod Round.TestTimelineFeed {
     /// that fight: the post is one train, front first, standing at its first chase.
     @Test
     def aCarClosingOnABattleJoinsItsTrain(): Unit \ Assert =
-        let posts = TimelineFeed.posts(noField(),
+        let posts = TimelineFeed.posts(racing(),
             battle(1000, "81", "46", 980) :: battle(3000, "54", "81", 590) :: battle(200000, "46", "50", 300) :: Nil);
         match posts {
             case p :: Nil =>
