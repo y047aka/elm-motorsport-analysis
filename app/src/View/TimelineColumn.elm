@@ -556,6 +556,10 @@ battleLaps =
 
 {-| The class-mates from two ahead of the train's front car to two behind its last, the cars
 between them included: the group its gaps are measured against.
+
+Every car of a train has run by its chase, so the class holds them all; a train it held none
+of would have no group, and no chart.
+
 -}
 around : List Car -> List Car -> List Car
 around class trainCars =
@@ -572,7 +576,7 @@ around class trainCars =
                 |> List.take (back - max 0 (front - 2) + 3)
 
         _ ->
-            trainCars
+            []
 
 
 {-| How much a fastest lap took off the record it beat, signed as the time it moved the
