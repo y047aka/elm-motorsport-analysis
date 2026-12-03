@@ -147,14 +147,20 @@ post compare carsByNumber bucket p =
     in
     { key = p.key
     , headline =
-        case carsReached clock p.body of
-            Just n ->
+        case ( carsReached clock p.body, p.car |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
+            ( Just n, _ ) ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
                     [ node carsByNumber clock p.headline
                     , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ] [ text (carCount n) ]
                     ]
 
-            Nothing ->
+            ( Nothing, Just car ) ->
+                span [ Attributes.class "flex items-center gap-x-2" ]
+                    [ node carsByNumber clock p.headline
+                    , ClassMark.name car.metadata.class
+                    ]
+
+            ( Nothing, Nothing ) ->
                 node carsByNumber clock p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
@@ -163,22 +169,15 @@ post compare carsByNumber bucket p =
 
 
 {-| The car a car's post is about, at the head of its body: its maker's badge beside its
-number, its class, and its team.
+number, and its team. Its class stands beside the headline.
 -}
 subject : String -> Maybe Car -> Html msg
 subject carNumber car =
     div [ Attributes.class "flex min-w-0 items-center gap-x-1.5" ]
-        (badge car carNumber
-            :: (case car of
-                    Just c ->
-                        [ ClassMark.name c.metadata.class
-                        , span [ Attributes.class "truncate text-muted-foreground" ] [ text c.metadata.team ]
-                        ]
-
-                    Nothing ->
-                        []
-               )
-        )
+        [ badge car carNumber
+        , span [ Attributes.class "truncate text-muted-foreground" ]
+            [ text (car |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "") ]
+        ]
 
 
 {-| A post's body, or its headline.
