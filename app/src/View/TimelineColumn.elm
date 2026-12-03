@@ -396,8 +396,7 @@ badge car carNumber =
 
 {-| A battle's post: the train of cars the clock has reached, front first, each with its
 place in the class, who drove it on the lap and the rate it is closing on the car above it,
-and the press that opens them in a column of their own. A car closing on one the clock has
-not shown yet is drawn under the car it is chasing. Under the train, its gap chart.
+and the press that opens them in a column of their own. Under the train, its gap chart.
 
 The post stands still while the clock runs on, but for a car joining the train, so it is
 drawn lazily: the press, the field and the chases are held across renders and the count of
@@ -454,7 +453,7 @@ battleView compare field chases reached =
                 ]
                 [ text "Compare" ]
 
-        row index { carNumber, driver, rate } =
+        row { carNumber, driver, rate } =
             let
                 car =
                     carOf carNumber
@@ -464,20 +463,17 @@ battleView compare field chases reached =
                     [ text (car |> Maybe.andThen place |> Maybe.map Position.toOrdinal |> Maybe.withDefault "") ]
                 , badge car carNumber
                 , span [ Attributes.class "truncate" ] [ text (shortName driver) ]
-                , case ( rate, index ) of
-                    ( Just ms, _ ) ->
+                , case rate of
+                    Just ms ->
                         span [ Attributes.class "justify-self-end tabular-nums" ] [ text ("↑ " ++ closingRate ms) ]
 
-                    ( Nothing, 0 ) ->
+                    Nothing ->
                         div [ Attributes.class "justify-self-end" ] [ compareButton ]
-
-                    ( Nothing, _ ) ->
-                        text ""
                 ]
     in
     div [ Attributes.class "grid gap-y-1.5" ]
         [ div [ Attributes.class "grid grid-cols-[1.75rem_auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5" ]
-            (List.indexedMap row rows)
+            (List.map row rows)
         , latest
             |> Maybe.andThen (\chase -> carOf chase.carNumber |> Maybe.andThen (lastLapBy chase.crossedAt))
             |> Maybe.andThen (\lap -> battleGap class trainCars lap.lap)
@@ -509,23 +505,23 @@ lastLapBy at car =
 
 
 {-| A train's cars, front first, each with who drove it and the rate it is closing on the
-car above it; the front car closes on nobody shown.
+car above it: the front car, which the first chase closes on and which closes on nobody, then
+each chase's car.
+
+The chases a clock has reached are always one unbroken stretch of the train: the backend
+lengthens a train a car at either end, chase by chase as they open, so the first of them to
+open are cars next to one another.
+
 -}
 train : List Catalog.Chase -> List { carNumber : String, driver : String, rate : Maybe Int }
 train chases =
-    chases
-        |> List.foldl
-            (\c acc ->
-                if List.head acc |> Maybe.map .carNumber |> (==) (Just c.ahead) then
-                    { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap } :: acc
-
-                else
-                    { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap }
-                        :: { carNumber = c.ahead, driver = c.aheadDriver, rate = Nothing }
-                        :: acc
-            )
+    case chases of
+        [] ->
             []
-        |> List.reverse
+
+        front :: _ ->
+            { carNumber = front.ahead, driver = front.aheadDriver, rate = Nothing }
+                :: List.map (\c -> { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap }) chases
 
 
 {-| The gap chart of a train, as the battle's column of its own draws it: the train's cars
