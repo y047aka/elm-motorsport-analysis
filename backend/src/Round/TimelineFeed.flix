@@ -46,10 +46,10 @@ pub mod Round.TimelineFeed {
 
     /// What the two laps a stop ran between say: the lane's time, written on the lap the car
     /// came back out on, then who drove the lap before that one and who drove that lap. The
-    /// time is absent where the round wrote none, and the name before where there was no lap
-    /// before; the feed names the driver of every lap. A tuple, as `Node` derives `Eq` and Flix
-    /// derives none for a record.
-    pub type alias StopLaps = (Option[Duration], Option[String], String)
+    /// name before is absent where there was no lap before; the round times every stop and the
+    /// feed names the driver of every lap. A tuple, as `Node` derives `Eq` and Flix derives
+    /// none for a record.
+    pub type alias StopLaps = (Duration, Option[String], String)
 
     /// One car's turn down the pit lane: which car, the crossing that did it, and what its
     /// two laps say. The app shows the stops its own clock has reached.
@@ -352,28 +352,29 @@ pub mod Round.TimelineFeed {
     /// event names the out-lap instead. A stop read from the wrong lap loses its names
     /// silently, which is why the two laps are resolved here, once.
     ///
-    /// A car's event names the lap it fell on, and the feed names the driver of every lap the
-    /// car drove, so a stop with no lap or with an out-lap nobody drove is a bug.
+    /// A car's event names the lap it fell on, the round times every stop, and the feed names
+    /// the driver of every lap the car drove, so a stop with no lap, no lane time or an out-lap
+    /// nobody drove is a bug.
     def stopBetween(f: Field, carNumber: String, lap: Option[Int32]): StopLaps =
         match lap {
             case None    => bug!("a stop with no lap: a car's event names the lap it fell on")
             case Some(n) =>
-                let out = outLapOf(f, carNumber, n);
+                let (out, lane) = outLapOf(f, carNumber, n);
                 match drivenBy(f, carNumber, out) {
-                    case Some(driver) => (Map.get((carNumber, out), f#lanes), drivenBy(f, carNumber, out - 1), driver)
+                    case Some(driver) => (lane, drivenBy(f, carNumber, out - 1), driver)
                     case None         => bug!("car ${carNumber}'s out-lap ${out} names no driver: the feed names the driver of every lap")
                 }
         }
 
-    /// Which lap the stop's out-lap is, the event standing at `lap`. The out-lap is the one
-    /// the feed wrote `pit_time` on, so it is `lap` itself where `lap` carries that time and
-    /// the lap before it does not. Where neither does -- a stop no round timed -- the event
-    /// names the in-lap, as it does whenever the in-lap is marked.
-    def outLapOf(f: Field, carNumber: String, lap: Int32): Int32 =
+    /// Which lap the stop's out-lap is, the event standing at `lap`, and the lane's time the
+    /// feed wrote on it as `pit_time`. The out-lap is `lap` itself where `lap` carries that time
+    /// and the lap after it does not -- the event named the out-lap -- and the lap after `lap`
+    /// otherwise. The round times every stop, so a stop with neither is a bug.
+    def outLapOf(f: Field, carNumber: String, lap: Int32): (Int32, Duration) =
         match (Map.get((carNumber, lap + 1), f#lanes), Map.get((carNumber, lap), f#lanes)) {
-            case (Some(_), _)     => lap + 1
-            case (None, Some(_))  => lap
-            case (None, None)     => lap + 1
+            case (Some(t), _)    => (lap + 1, t)
+            case (None, Some(t)) => (lap, t)
+            case (None, None)    => bug!("car ${carNumber}'s stop at lap ${lap} has no lane time on either lap: the round times every stop")
         }
 
     def post(beat: Option[Duration], item: Detailed): Post =
@@ -516,9 +517,7 @@ pub mod Round.TimelineFeed {
         }
 
     /// The window's stops, each with the instant its car turned down the lane, which the
-    /// app reads its clock against. The lane's time is absent where the round wrote none: a
-    /// stop the car never came out of has no lane time. The pair is absent where the stop
-    /// kept its driver.
+    /// app reads its clock against, and what the stop says beside its car.
     def stopsJson(stops: List[Stop]): Json =
         JArray(stops |> List.map(s -> {
             let (car, at, laps) = s;
@@ -544,10 +543,7 @@ pub mod Round.TimelineFeed {
     /// that was someone else.
     def stopJson(laps: StopLaps): List[(String, Json)] =
         let (lane, cameIn, driver) = laps;
-        let time = match lane {
-            case None    => Nil
-            case Some(t) => ("laneTime", ms(t)) :: Nil
-        };
+        let time = ("laneTime", ms(lane)) :: Nil;
         let handed = match cameIn {
             case Some(before) if (before != driver) => ("handedOver", JString(before)) :: Nil
             case _                                   => Nil

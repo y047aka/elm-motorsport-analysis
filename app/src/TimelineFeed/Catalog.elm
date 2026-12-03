@@ -87,14 +87,14 @@ type alias Seat =
     }
 
 
-{-| One car's turn down the lane, and when: the app shows the stops of a window its own
-clock has reached. A stop names the driver its car goes back out under, since a wave is
-drawn as one post.
+{-| One car's turn down the lane, when, and how long the lane took: the app shows the stops
+of a window its own clock has reached. The round times every stop. A stop names the driver
+its car goes back out under, since a wave is drawn as one post.
 -}
 type alias Stop =
     { carNumber : CarNumber
     , enteredAt : Duration
-    , laneTime : Maybe Duration
+    , laneTime : Duration
     , seat : Seat
     }
 
@@ -219,7 +219,7 @@ stopDecoder =
     Decode.map4 Stop
         (Decode.field "carNumber" Decode.string)
         (Decode.field "enteredAt" Decode.int)
-        (optionalNullableField "laneTime" Decode.int)
+        (Decode.field "laneTime" Decode.int)
         seatDecoder
 
 

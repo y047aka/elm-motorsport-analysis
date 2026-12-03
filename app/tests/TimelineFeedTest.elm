@@ -72,7 +72,7 @@ backend =
                           )
                         , ( ( "p40", 796461, "13:16 · Lap 4" )
                           , ( Text "Pit Stop", Nothing )
-                          , Just (PitWindow [ { carNumber = "87", enteredAt = 796461, laneTime = Just 67461, seat = { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } } ])
+                          , Just (PitWindow [ { carNumber = "87", enteredAt = 796461, laneTime = 67461, seat = { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } } ])
                           )
                         ]
                     )
@@ -86,8 +86,8 @@ backend =
 writes by name and this side reads by the same name.
 
 A property renamed on one side and not the other moves a number here. The required
-properties -- `carNumber`, `enteredAt`, `driver`, `text`, `grain` -- fail the read outright;
-the optional ones -- `laneTime`, `handedOver`, `time`, `rating` -- arrive as
+properties -- `carNumber`, `enteredAt`, `laneTime`, `driver`, `text`, `grain` -- fail the read
+outright; the optional ones -- `handedOver`, `time`, `rating` -- arrive as
 nothing, so the read alone would notice nothing.
 -}
 type alias Shapes =
@@ -96,7 +96,6 @@ type alias Shapes =
     , headlinesAlone : Int
     , windows : Int
     , windowStops : Int
-    , windowStopsLaneTime : Int
     , windowStopsHandedOver : Int
     , finishes : Int
     , finishers : Int
@@ -173,7 +172,6 @@ shapes f =
                         0
             )
     , windowStops = each (\p -> List.length (stopsOf p))
-    , windowStopsLaneTime = each (\p -> List.length (List.filter (\s -> s.laneTime /= Nothing) (stopsOf p)))
     , windowStopsHandedOver = each (\p -> List.length (List.filter (\s -> s.seat.handedOver /= Nothing) (stopsOf p)))
     , finishes =
         each
@@ -234,7 +232,6 @@ leMans =
     , headlinesAlone = 48
     , windows = 830
     , windowStops = 1896
-    , windowStopsLaneTime = 1896
     , windowStopsHandedOver = 611
     , finishes = 1
     , finishers = 49
@@ -254,7 +251,6 @@ cota =
     , headlinesAlone = 28
     , windows = 69
     , windowStops = 179
-    , windowStopsLaneTime = 179
     , windowStopsHandedOver = 67
     , finishes = 1
     , finishers = 29
@@ -372,6 +368,17 @@ handBuiltTests =
                   , properties =
                         Dict.fromList
                             [ ( "stops", Encode.list identity [ Encode.object [ ( "carNumber", Encode.string "7" ), ( "enteredAt", Encode.int 1 ), ( "laneTime", Encode.int 1 ) ] ] ) ]
+                  }
+                ]
+            )
+        , refused "a stop the round did not time is refused"
+            (handBuilt twoPosts
+                [ 1, 2 ]
+                [ { id = "p0.body"
+                  , component = "PitWindow"
+                  , properties =
+                        Dict.fromList
+                            [ ( "stops", Encode.list identity [ Encode.object [ ( "carNumber", Encode.string "7" ), ( "enteredAt", Encode.int 1 ), ( "driver", Encode.string "B" ) ] ] ) ]
                   }
                 ]
             )

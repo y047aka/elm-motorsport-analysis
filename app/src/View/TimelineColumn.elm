@@ -363,7 +363,7 @@ carStop car s =
     div [ Attributes.class "col-span-3 grid grid-cols-subgrid items-center" ]
         [ badge car s.carNumber
         , span [ Attributes.class "tabular-nums text-muted-foreground" ]
-            [ text (Maybe.map laneClock s.laneTime |> Maybe.withDefault "") ]
+            [ text (laneClock s.laneTime) ]
         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
             [ text (seatText s.seat) ]
         ]

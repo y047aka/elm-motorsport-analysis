@@ -67,11 +67,11 @@ pub mod Round.TestTimelineFeed {
     def aStopThatKeptItsDriverNamesTheDriverItKept(): Unit \ Assert =
         let f = {
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty())),
-            lanes   = Map.empty(),
+            lanes   = Map.insert(("7", 2), Util.Duration.fromMillis(30000), Map.empty()),
             classes = Map.empty()
         };
         match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
-            case p :: Nil => Assert.assertTrue(p#body == Some(Node.PitWindow(("7", Util.Duration.fromMillis(0), (None, Some("Kamui KOBAYASHI"), "Kamui KOBAYASHI")) :: Nil)))
+            case p :: Nil => Assert.assertTrue(p#body == Some(Node.PitWindow(("7", Util.Duration.fromMillis(0), (Util.Duration.fromMillis(30000), Some("Kamui KOBAYASHI"), "Kamui KOBAYASHI")) :: Nil)))
             case _        => Assert.assertTrue(false)
         }
 
@@ -80,11 +80,16 @@ pub mod Round.TestTimelineFeed {
     def stopAt(ms: Int32, car: String, lap: Int32): Timeline.Detailed =
         at(ms, EventType.Of(car, CarEvent.PitStop), Some(lap))
 
-    /// A field whose cars 5 to 9 name a driver on every lap up to the twentieth, as the feed
-    /// names the driver of every lap: a stop reads who drove its out-lap.
+    /// A field whose cars 5 to 9 name a driver and a lane's time on every lap up to the
+    /// twentieth, as the feed names the driver of every lap and the round times every stop: a
+    /// stop reads its out-lap.
     def driven(): TimelineFeed.Field =
-        let names = List.range(5, 10) |> List.flatMap(car -> List.range(1, 21) |> List.map(lap -> (("${car}", lap), "Driver ${car}")));
-        { drivers = List.toMap(names), lanes = Map.empty(), classes = Map.empty() }
+        let laps = List.range(5, 10) |> List.flatMap(car -> List.range(1, 21) |> List.map(lap -> ("${car}", lap)));
+        {
+            drivers = laps |> List.map(at -> (at, "Driver ${fst(at)}")) |> List.toMap,
+            lanes   = laps |> List.map(at -> (at, Util.Duration.fromMillis(30000))) |> List.toMap,
+            classes = Map.empty()
+        }
 
     def stopsOf(posts: List[TimelineFeed.Post]): List[Int32] =
         posts |> List.map(p -> match p#body {
@@ -131,7 +136,7 @@ pub mod Round.TestTimelineFeed {
             classes = Map.empty()
         };
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
-        Assert.assertTrue(List.map(p -> p#body, posts) == Some(Node.PitWindow(("8", Util.Duration.fromMillis(680000), (Some(Util.Duration.fromMillis(41121)), None, "Antonio FUOCO")) :: Nil)) :: Nil)
+        Assert.assertTrue(List.map(p -> p#body, posts) == Some(Node.PitWindow(("8", Util.Duration.fromMillis(680000), (Util.Duration.fromMillis(41121), None, "Antonio FUOCO")) :: Nil)) :: Nil)
 
     /// A stop whose event names the out-lap -- the in-lap carried no mark of the pits -- is read
     /// a lap back, and so keeps its lane's time and both of its names.
@@ -145,7 +150,7 @@ pub mod Round.TestTimelineFeed {
         };
         let posts = TimelineFeed.posts(f, stopAt(95365, "12", 2) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) ==
-            Some(Node.PitWindow(("12", Util.Duration.fromMillis(95365), (Some(Util.Duration.fromMillis(63000)), Some("Will STEVENS"), "Robin FRIJNS")) :: Nil)) :: Nil)
+            Some(Node.PitWindow(("12", Util.Duration.fromMillis(95365), (Util.Duration.fromMillis(63000), Some("Will STEVENS"), "Robin FRIJNS")) :: Nil)) :: Nil)
 
     /// Every stop of a window names the two drivers it ran between, the two one name where the
     /// stop kept its driver: the wave is drawn as one post, and a stop has nowhere else to say
@@ -156,7 +161,7 @@ pub mod Round.TestTimelineFeed {
             drivers = Map.insert(("5", 12), "Tom VAN ROMPUY",
                 Map.insert(("5", 13), "Rui ANDRADE",
                     Map.insert(("6", 12), "Norman NATO", Map.insert(("6", 13), "Norman NATO", Map.empty())))),
-            lanes   = Map.empty(),
+            lanes   = Map.insert(("5", 13), Util.Duration.fromMillis(41000), Map.insert(("6", 13), Util.Duration.fromMillis(42000), Map.empty())),
             classes = Map.empty()
         };
         let stops = TimelineFeed.posts(f, stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: Nil)
@@ -165,8 +170,8 @@ pub mod Round.TestTimelineFeed {
                 case _                       => Nil
             });
         Assert.assertTrue(List.map(s -> (match s { case (_, _, laps) => laps }), stops) ==
-            (None, Some("Tom VAN ROMPUY"), "Rui ANDRADE") ::
-            (None, Some("Norman NATO"), "Norman NATO") :: Nil)
+            (Util.Duration.fromMillis(41000), Some("Tom VAN ROMPUY"), "Rui ANDRADE") ::
+            (Util.Duration.fromMillis(42000), Some("Norman NATO"), "Norman NATO") :: Nil)
 
     // -------------------------------------------------------- chequered flag
 

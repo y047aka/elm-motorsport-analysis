@@ -75,11 +75,11 @@
             "properties": {
               "carNumber": { "type": "string" },
               "enteredAt": { "type": "integer", "minimum": 0, "description": "The crossing into the pit lane, in race milliseconds." },
-              "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
+              "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane." },
               "handedOver": { "type": "string", "description": "As the timing feed spells it. Present only where the stop changed driver." },
               "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it." }
             },
-            "required": ["carNumber", "enteredAt", "driver"],
+            "required": ["carNumber", "enteredAt", "laneTime", "driver"],
             "additionalProperties": false
           }
         }
