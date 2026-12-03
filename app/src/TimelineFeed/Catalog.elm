@@ -72,6 +72,7 @@ type alias Post =
 type Node
     = Text String
     | Lap Int
+    | Neutralisation { since : Duration, until : Maybe Duration }
     | Battle (List Chase)
     | FastestLap { driver : String, time : Duration, lap : Int, beat : Maybe Duration, segments : Segments }
     | PitWindow (List Stop)
@@ -195,6 +196,11 @@ node c =
 
         "Lap" ->
             Result.map Lap (int_ c "lap")
+
+        "Neutralisation" ->
+            Result.map2 (\since until -> Neutralisation { since = since, until = until })
+                (int_ c "since")
+                (A2ui.optional Decode.int c "until")
 
         "PitWindow" ->
             A2ui.required (Decode.list stopDecoder) c "stops"

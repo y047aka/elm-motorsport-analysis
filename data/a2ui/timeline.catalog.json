@@ -59,6 +59,16 @@
       },
       "required": ["component", "lap"]
     },
+    "Neutralisation": {
+      "type": "object",
+      "description": "A flag that neutralised the race -- a Full Course Yellow, a Safety Car, a Red Flag -- and how long it held: from when it was shown until the next flag. The renderer reads the end against its race clock, so it says how long the flag has held so far until its clock reaches the end, and never shows an end the race has not reached.",
+      "properties": {
+        "component": { "const": "Neutralisation" },
+        "since": { "type": "integer", "minimum": 0, "description": "When the flag was shown, in race milliseconds." },
+        "until": { "type": "integer", "minimum": 0, "description": "When the next flag was shown, in race milliseconds. Absent where the race ended under this flag." }
+      },
+      "required": ["component", "since"]
+    },
     "FastestLap": {
       "type": "object",
       "description": "A class's fastest lap: who drove it; which of the car's laps it was; its time, which is the record and so rated fastest; the record it beat; and its segments, each coloured by how it rated when the lap was set.",
@@ -183,6 +193,7 @@
         { "$ref": "#/components/CarPost" },
         { "$ref": "#/components/Text" },
         { "$ref": "#/components/Lap" },
+        { "$ref": "#/components/Neutralisation" },
         { "$ref": "#/components/FastestLap" },
         { "$ref": "#/components/PitWindow" },
         { "$ref": "#/components/Finish" },

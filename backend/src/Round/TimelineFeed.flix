@@ -31,6 +31,7 @@ pub mod Round.TimelineFeed {
     pub enum Node with Eq {
         case Text(String)
         case Lap(Int32)
+        case Neutralisation(Duration, Option[Duration])
         case Battle(List[Chase])
         case FastestLap(String, Duration, Int32, Option[Duration], Segments)
         case PitWindow(List[Stop])
@@ -117,11 +118,12 @@ pub mod Round.TimelineFeed {
     pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
         let items = List.zipWithIndex(timeline);
         let beat = beaten(f, items);
+        let lifted = liftedAt(items);
         let posted =
             List.map(windowPost(f), groupStops(List.filterMap(stopOf, items))) :::
             List.map(trainPost, groupChases(List.filterMap(chaseOf(f), items))) :::
             Option.toList(chequeredFlag(List.filterMap(finishOf, items))) :::
-            List.filterMap(eventPost(beat), items);
+            List.filterMap(eventPost(beat, lifted), items);
         List.map(snd, List.sortBy(fst, posted))
 
     /// The record each class's fastest lap beat, by the lap's place in the timeline: the
@@ -148,6 +150,18 @@ pub mod Round.TimelineFeed {
             }
         };
         snd(List.foldLeft(step, (Map.empty(), Map.empty()), items))
+
+    /// When each flag that neutralised the race was lifted, by the flag's place in the
+    /// timeline: the next flag shown, whichever it was. A Safety Car the race ended under was
+    /// never lifted, and is absent.
+    def liftedAt(items: List[(Int32, Detailed)]): Map[Int32, Duration] =
+        let flags = items |> List.filter(item -> match snd(item)#event#eventType {
+            case EventType.Flag(_) => true
+            case _                 => false
+        });
+        List.zip(flags, List.drop(1, flags))
+            |> List.map(match ((place, _), (_, next)) -> (place, next#event#elapsed))
+            |> List.toMap
 
     /// A finish, beside the place its event holds in the timeline.
     def finishOf(item: (Int32, Detailed)): Option[(Int32, Detailed)] =
@@ -189,8 +203,8 @@ pub mod Round.TimelineFeed {
 
     /// An event posted on its own, beside its place in the timeline. A stop is its window's,
     /// a battle its train's and a finish the chequered flag's, and none is a post of its own.
-    def eventPost(beat: Map[Int32, Duration], item: (Int32, Detailed)): Option[(Int32, Post)] =
-        let own = Some((fst(item), post(Map.get(fst(item), beat), snd(item))));
+    def eventPost(beat: Map[Int32, Duration], lifted: Map[Int32, Duration], item: (Int32, Detailed)): Option[(Int32, Post)] =
+        let own = Some((fst(item), post(Map.get(fst(item), beat), Map.get(fst(item), lifted), snd(item))));
         match snd(item)#event#eventType {
             case EventType.Of(_, CarEvent.PitStop)      => None
             case EventType.Of(_, CarEvent.Finished)     => None
@@ -380,13 +394,13 @@ pub mod Round.TimelineFeed {
             case (None, None)    => bug!("car ${carNumber}'s stop at lap ${lap} has no lane time on either lap: the round times every stop")
         }
 
-    def post(beat: Option[Duration], item: Detailed): Post =
+    def post(beat: Option[Duration], lifted: Option[Duration], item: Detailed): Post =
         let event = item#event;
         {
             elapsed  = event#elapsed,
             headline = describe(event#eventType),
             car      = carOf(event#eventType),
-            body     = detail(beat, item),
+            body     = detail(beat, lifted, item),
             stamp    = stamp(event#elapsed, event#lap)
         }
 
@@ -398,9 +412,12 @@ pub mod Round.TimelineFeed {
         }
 
     /// What the event holds beyond its name. An event that is its name alone holds nothing.
-    /// `beat` is the record a fastest lap beat.
-    def detail(beat: Option[Duration], item: Detailed): Option[Node] =
+    /// `beat` is the record a fastest lap beat, and `lifted` when a flag that neutralised the
+    /// race was lifted. The green flag lifts one, and is its name alone.
+    def detail(beat: Option[Duration], lifted: Option[Duration], item: Detailed): Option[Node] =
         match (item#event#eventType, item#detail) {
+            case (EventType.Flag(Flag.GreenFlag), _)               => None
+            case (EventType.Flag(_), _)                            => Some(Node.Neutralisation(item#event#elapsed, lifted))
             case (EventType.Of(_, CarEvent.FastestLap), Some(d))   => Some(fastestLap(beat, lapOf(item), d))
             case (EventType.Of(_, CarEvent.Retired), _)            => Some(Node.Lap(lapOf(item)))
             case (EventType.Of(_, CarEvent.OvertakeForLead), _)    => Some(Node.Lap(lapOf(item)))
@@ -519,6 +536,12 @@ pub mod Round.TimelineFeed {
         match node {
             case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil)
             case Node.Lap(n)                => component(id, "Lap", ("lap", lapJson(n)) :: Nil)
+            case Node.Neutralisation(since, lifted) =>
+                let until = match lifted {
+                    case Some(t) => ("until", ms(t)) :: Nil
+                    case None    => Nil
+                };
+                component(id, "Neutralisation", ("since", ms(since)) :: until)
             case Node.PitWindow(stops)      => component(id, "PitWindow", ("stops", stopsJson(stops)) :: Nil)
             case Node.Finish(finishers)     => component(id, "Finish", ("finishers", finishersJson(finishers)) :: Nil)
             case Node.Battle(chases)        => component(id, "Battle", ("chases", chasesJson(chases)) :: Nil)

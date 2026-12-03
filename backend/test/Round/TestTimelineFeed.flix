@@ -42,13 +42,35 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(lineHolding("{ \"id\": \"p0\", \"component\": \"Post\"", lines));
         Assert.assertTrue(lineHolding("{ \"id\": \"p1\", \"component\": \"Post\"", lines))
 
-    /// The field's own events are headed by their names, and the name is all there is: no car,
-    /// no body.
+    /// The start and the green flag are headed by their names, and the name is all there is:
+    /// no car, no body.
     @Test
-    def theFieldsOwnEventsAreTheirNamesAlone(): Unit \ Assert =
-        let posts = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.SafetyCar), None) :: Nil);
+    def theStartAndTheGreenFlagAreTheirNamesAlone(): Unit \ Assert =
+        let posts = TimelineFeed.posts(noField(), at(0, EventType.RaceStart, None) :: at(1, EventType.Flag(Flag.GreenFlag), None) :: Nil);
         Assert.assertTrue(List.map(p -> (p#headline, p#car, p#body), posts) ==
-            ("Race Start", None, None) :: ("Safety Car", None, None) :: Nil)
+            ("Race Start", None, None) :: ("Green Flag", None, None) :: Nil)
+
+    /// A flag that neutralised the race holds from when it was shown until the next flag,
+    /// whichever that was: a full course yellow a safety car took over from ends there.
+    @Test
+    def aNeutralisationHoldsUntilTheNextFlag(): Unit \ Assert =
+        let posts = TimelineFeed.posts(noField(),
+            at(1000, EventType.Flag(Flag.FullCourseYellow), None) ::
+            at(2000, EventType.Of("7", CarEvent.FastestLap), Some(3)) ::
+            at(3000, EventType.Flag(Flag.SafetyCar), None) ::
+            at(9000, EventType.Flag(Flag.GreenFlag), None) :: Nil);
+        Assert.assertTrue(List.map(p -> p#body, posts) ==
+            Some(Node.Neutralisation(Util.Duration.fromMillis(1000), Some(Util.Duration.fromMillis(3000)))) ::
+            None ::
+            Some(Node.Neutralisation(Util.Duration.fromMillis(3000), Some(Util.Duration.fromMillis(9000)))) ::
+            None :: Nil)
+
+    /// A flag the race ended under was never lifted.
+    @Test
+    def aNeutralisationTheRaceEndedUnderHasNoEnd(): Unit \ Assert =
+        let posts = TimelineFeed.posts(noField(), at(1000, EventType.Flag(Flag.RedFlag), None) :: Nil);
+        Assert.assertTrue(List.map(p -> p#body, posts) ==
+            Some(Node.Neutralisation(Util.Duration.fromMillis(1000), None)) :: Nil)
 
     /// A retirement is its car's post, and says the lap the car got no further than: how far
     /// it got is the news.

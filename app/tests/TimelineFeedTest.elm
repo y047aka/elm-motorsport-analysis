@@ -29,13 +29,13 @@ suite =
 -- THE BACKEND'S FILE
 
 
-{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car, a battle, a fastest lap, and a lone stop that changed driver.
+{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car and when it was lifted, a battle, a fastest lap, and a lone stop that changed driver.
 -}
 cotaLines : String
 cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p3", "p40"] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline", "body": "p1.body" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }, { "id": "p1.body", "component": "Neutralisation", "since": 199104, "until": 3620613 }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "elapsed": 226693, "stamp": "3:46 · Lap 1", "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Battle", "chases": [{ "carNumber": "77", "driver": "Bernardo SOUSA", "ahead": "88", "aheadDriver": "Stefano GATTUSO", "msPerLap": 1041, "crossedAt": 226693 }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "headline": "p3.headline", "carNumber": "83", "body": "p3.body" }, { "id": "p3.headline", "component": "Text", "text": "Class Fastest Lap" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "lap": 2, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "Post", "elapsed": 796461, "stamp": "13:16 · Lap 4", "headline": "p40.headline", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitWindow", "stops": [{ "carNumber": "87", "enteredAt": 796461, "lap": 4, "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] }] } }"""
@@ -52,7 +52,7 @@ backend =
                 |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), ( p.headline, p.car ), p.body )))
                 |> Expect.equal
                     (Ok
-                        [ ( ( "p1", 199104, "3:19" ), ( Text "Safety Car", Nothing ), Nothing )
+                        [ ( ( "p1", 199104, "3:19" ), ( Text "Safety Car", Nothing ), Just (Neutralisation { since = 199104, until = Just 3620613 }) )
                         , ( ( "p2", 226693, "3:46 · Lap 1" ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = "Bernardo SOUSA", ahead = "88", aheadDriver = "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
                         , ( ( "p3", 387414, "6:27 · Lap 2" )
                           , ( Text "Class Fastest Lap", Just "83" )
@@ -88,7 +88,7 @@ writes by name and this side reads by the same name.
 
 A property renamed on one side and not the other moves a number here. The required
 properties -- `carNumber`, `enteredAt`, `lap`, `laneTime`, `driver`, `text`, `grain` -- fail the read
-outright; the optional ones -- `handedOver`, `time`, `rating` -- arrive as
+outright; the optional ones -- `handedOver`, `until`, `time`, `rating` -- arrive as
 nothing, so the read alone would notice nothing.
 -}
 type alias Shapes =
@@ -96,6 +96,8 @@ type alias Shapes =
     , carPosts : Int
     , headlinesAlone : Int
     , laps : Int
+    , neutralisations : Int
+    , neutralisationsLifted : Int
     , windows : Int
     , windowStops : Int
     , windowStopsHandedOver : Int
@@ -173,6 +175,26 @@ shapes f =
                     _ ->
                         0
             )
+    , neutralisations =
+        each
+            (\p ->
+                case p.body of
+                    Just (Neutralisation _) ->
+                        1
+
+                    _ ->
+                        0
+            )
+    , neutralisationsLifted =
+        each
+            (\p ->
+                case p.body of
+                    Just (Neutralisation { until }) ->
+                        oneOr until
+
+                    _ ->
+                        0
+            )
     , windows =
         each
             (\p ->
@@ -241,8 +263,10 @@ leMans : Shapes
 leMans =
     { posts = 970
     , carPosts = 53
-    , headlinesAlone = 25
+    , headlinesAlone = 13
     , laps = 23
+    , neutralisations = 12
+    , neutralisationsLifted = 12
     , windows = 830
     , windowStops = 1896
     , windowStopsHandedOver = 611
@@ -261,8 +285,10 @@ cota : Shapes
 cota =
     { posts = 225
     , carPosts = 131
-    , headlinesAlone = 17
+    , headlinesAlone = 8
     , laps = 11
+    , neutralisations = 9
+    , neutralisationsLifted = 9
     , windows = 69
     , windowStops = 179
     , windowStopsHandedOver = 67

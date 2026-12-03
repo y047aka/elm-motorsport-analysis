@@ -191,6 +191,9 @@ node compare cars carsByNumber clock n =
         Catalog.Lap lap ->
             span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (lapName lap) ]
 
+        Catalog.Neutralisation { since, until } ->
+            span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (held clock since until) ]
+
         Catalog.Finish finishers ->
             let
                 crossed =
@@ -369,7 +372,7 @@ carStop car s =
         , span [ Attributes.class "text-right tabular-nums text-muted-foreground" ]
             [ text (lapName s.lap) ]
         , span [ Attributes.class "tabular-nums text-muted-foreground" ]
-            [ text (laneClock s.laneTime) ]
+            [ text (minutesAndSeconds s.laneTime) ]
         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
             [ text (seatText s.seat) ]
         ]
@@ -382,11 +385,35 @@ lapName lap =
     "Lap " ++ String.fromInt lap
 
 
-{-| A lane's time to the second, with the minutes always written so every row of a window
-reads alike: `0:43`, `1:05`. A stop held past the hour reads as the clock does.
+{-| How long a flag that neutralised the race has held by the clock: how long so far while
+it holds, and how long it lasted once the clock reaches the next flag. The end is never
+read before the clock reaches it.
 -}
-laneClock : Duration -> String
-laneClock ms =
+held : Int -> Duration -> Maybe Duration -> String
+held clock since until =
+    case
+        until
+            |> Maybe.andThen
+                (\end ->
+                    if end <= clock then
+                        Just end
+
+                    else
+                        Nothing
+                )
+    of
+        Just end ->
+            "Lasted " ++ minutesAndSeconds (end - since)
+
+        Nothing ->
+            minutesAndSeconds (clock - since) ++ " so far"
+
+
+{-| A span of time to the second, with the minutes always written so every row of a window
+reads alike: `0:43`, `1:05`. A span past the hour reads as the clock does.
+-}
+minutesAndSeconds : Duration -> String
+minutesAndSeconds ms =
     if ms >= 0 && ms < 60000 then
         "0:" ++ String.padLeft 2 '0' (String.fromInt (ms // 1000))
 
