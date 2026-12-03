@@ -146,7 +146,17 @@ post compare carsByNumber bucket p =
                 |> Maybe.withDefault []
     in
     { key = p.key
-    , headline = node carsByNumber clock p.headline
+    , headline =
+        case p.body of
+            Just (Catalog.PitWindow stops) ->
+                span [ Attributes.class "flex items-baseline gap-x-2" ]
+                    [ node carsByNumber clock p.headline
+                    , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ]
+                        [ text (carCount (List.length (List.filter (\s -> s.enteredAt <= clock) stops))) ]
+                    ]
+
+            _ ->
+                node carsByNumber clock p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
     , stamp = p.stamp
@@ -197,11 +207,7 @@ node carsByNumber clock n =
                 reached =
                     List.filter (\s -> s.enteredAt <= clock) stops
             in
-            div [ Attributes.class "grid gap-y-1" ]
-                [ byClass carsByNumber .carNumber stopRows carStop reached
-                , div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
-                    [ text (widthOf reached) ]
-                ]
+            byClass carsByNumber .carNumber stopRows carStop reached
 
         Catalog.Chasing ahead ms ->
             div [ Attributes.class "flex items-center gap-x-1.5" ]
@@ -242,22 +248,15 @@ seatText { driver, handedOver } =
             shortName driver
 
 
-{-| How wide the wave is: the first stop's crossing to the last the clock has reached.
+{-| How many cars a window holds by the clock, beside its headline.
 -}
-widthOf : List Catalog.Stop -> String
-widthOf reached =
-    case ( List.head reached, List.maximum (List.map .enteredAt reached) ) of
-        ( Just first, Just latest ) ->
-            String.fromInt (List.length reached)
-                ++ (if List.length reached == 1 then
-                        " car"
+carCount : Int -> String
+carCount n =
+    if n == 1 then
+        "1 car"
 
-                    else
-                        " cars · " ++ Duration.toStringToSeconds (latest - first.enteredAt)
-                   )
-
-        _ ->
-            ""
+    else
+        String.fromInt n ++ " cars"
 
 
 {-| How many cars have taken the flag so far.
