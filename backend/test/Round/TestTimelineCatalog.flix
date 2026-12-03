@@ -299,7 +299,8 @@ pub mod Round.TestTimelineCatalog {
                             Map.insert(("7", 20), "Mike CONWAY",
                                 Map.insert(("7", 21), "Mike CONWAY",
                                     Map.insert(("8", 4), "Kévin ESTRE", Map.empty()))))))),
-            lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000), Map.empty())
+            lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000), Map.empty()),
+            classes = Map.insert("7", "HYPERCAR", Map.empty())
         };
         TimelineFeed.posts(f,
             at(0, EventType.RaceStart, None) ::

@@ -60,6 +60,7 @@ backend =
                                 (FastestLap
                                     { driver = "Philip HANSON"
                                     , time = 188310
+                                    , beat = Nothing
                                     , segments =
                                         BySectors
                                             { s1 = Just { time = 40152, performance = Fastest }
@@ -103,6 +104,7 @@ type alias Shapes =
     , finishes : Int
     , finishers : Int
     , fastestLaps : Int
+    , fastestLapsBeat : Int
     , fastestLapsMiniSectors : Int
     , ratedCells : Int
     }
@@ -215,6 +217,16 @@ shapes f =
                     _ ->
                         0
             )
+    , fastestLapsBeat =
+        each
+            (\p ->
+                case p.body of
+                    Just (FastestLap { beat }) ->
+                        oneOr beat
+
+                    _ ->
+                        0
+            )
     , fastestLapsMiniSectors =
         each
             (\p ->
@@ -249,6 +261,7 @@ leMans =
     , finishes = 1
     , finishers = 49
     , fastestLaps = 30
+    , fastestLapsBeat = 27
     , fastestLapsMiniSectors = 30
     , ratedCells = 448
     }
@@ -269,6 +282,7 @@ cota =
     , finishes = 1
     , finishers = 29
     , fastestLaps = 120
+    , fastestLapsBeat = 118
     , fastestLapsMiniSectors = 0
     , ratedCells = 360
     }

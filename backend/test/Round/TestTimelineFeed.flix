@@ -15,7 +15,7 @@ pub mod Round.TestTimelineFeed {
     use Round.Timeline
     use Util.Duration.Duration
 
-    def noField(): TimelineFeed.Field = { drivers = Map.empty(), lanes = Map.empty() }
+    def noField(): TimelineFeed.Field = { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty() }
 
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Timeline.Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
@@ -67,7 +67,8 @@ pub mod Round.TestTimelineFeed {
     def aStopThatKeptItsDriverNamesTheDriverItKept(): Unit \ Assert =
         let f = {
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty())),
-            lanes   = Map.empty()
+            lanes   = Map.empty(),
+            classes = Map.empty()
         };
         match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
             case p :: Nil => Assert.assertTrue(p#body == Some(Node.PitStop((None, Some("Kamui KOBAYASHI"), "Kamui KOBAYASHI"))))
@@ -83,7 +84,7 @@ pub mod Round.TestTimelineFeed {
     /// names the driver of every lap: a stop reads who drove its out-lap.
     def driven(): TimelineFeed.Field =
         let names = List.range(5, 10) |> List.flatMap(car -> List.range(1, 21) |> List.map(lap -> (("${car}", lap), "Driver ${car}")));
-        { drivers = List.toMap(names), lanes = Map.empty() }
+        { drivers = List.toMap(names), lanes = Map.empty(), classes = Map.empty() }
 
     def stopsOf(posts: List[TimelineFeed.Post]): List[Int32] =
         posts |> List.map(p -> match p#body {
@@ -127,7 +128,8 @@ pub mod Round.TestTimelineFeed {
     def aLoneStopCarriesTheLanesTime(): Unit \ Assert =
         let f = {
             drivers = Map.insert(("8", 13), "Antonio FUOCO", Map.empty()),
-            lanes   = Map.insert(("8", 13), Util.Duration.fromMillis(41121), Map.empty())
+            lanes   = Map.insert(("8", 13), Util.Duration.fromMillis(41121), Map.empty()),
+            classes = Map.empty()
         };
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) == Some(Node.PitStop((Some(Util.Duration.fromMillis(41121)), None, "Antonio FUOCO"))) :: Nil)
@@ -139,7 +141,8 @@ pub mod Round.TestTimelineFeed {
         let f = {
             drivers = Map.insert(("12", 1), "Will STEVENS",
                 Map.insert(("12", 2), "Robin FRIJNS", Map.empty())),
-            lanes   = Map.insert(("12", 2), Util.Duration.fromMillis(63000), Map.empty())
+            lanes   = Map.insert(("12", 2), Util.Duration.fromMillis(63000), Map.empty()),
+            classes = Map.empty()
         };
         let posts = TimelineFeed.posts(f, stopAt(95365, "12", 2) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) ==
@@ -154,7 +157,8 @@ pub mod Round.TestTimelineFeed {
             drivers = Map.insert(("5", 12), "Tom VAN ROMPUY",
                 Map.insert(("5", 13), "Rui ANDRADE",
                     Map.insert(("6", 12), "Norman NATO", Map.insert(("6", 13), "Norman NATO", Map.empty())))),
-            lanes   = Map.empty()
+            lanes   = Map.empty(),
+            classes = Map.empty()
         };
         let stops = TimelineFeed.posts(f, stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: Nil)
             |> List.flatMap(p -> match p#body {
@@ -190,7 +194,7 @@ pub mod Round.TestTimelineFeed {
     /// under it says the rest, so it has no body.
     @Test
     def aLoneFinishIsTheCarsOwnPost(): Unit \ Assert =
-        let f = { drivers = Map.empty(), lanes = Map.empty() };
+        let f = { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty() };
         match TimelineFeed.posts(f, finishAt(21600500, "7", 380) :: Nil) {
             case p :: Nil =>
                 Assert.assertTrue((p#headline, p#car) == ("Finished", Some("7")));
@@ -206,6 +210,35 @@ pub mod Round.TestTimelineFeed {
         match TimelineFeed.posts(noField(), at(0, EventType.Of("8", CarEvent.Battle("7", 150)), Some(1)) :: Nil) {
             case p :: Nil => Assert.assertTrue(p#body == Some(Node.Chasing("7", 150)))
             case _        => Assert.assertTrue(false)
+        }
+
+    /// A fastest lap says the record it beat: its class's fastest lap before it. Each class
+    /// keeps its own record, and the first timed lap a class completed beat nothing.
+    @Test
+    def aFastestLapSaysTheRecordItBeat(): Unit \ Assert =
+        let f = {
+            drivers = Map.empty(),
+            lanes   = Map.empty(),
+            classes = List.toMap(("7", "HYPERCAR") :: ("8", "HYPERCAR") :: ("92", "LMGT3") :: Nil)
+        };
+        let beats = TimelineFeed.posts(f,
+            timedFastestLap(1000, "7", 90000) ::
+            timedFastestLap(2000, "92", 100000) ::
+            timedFastestLap(3000, "8", 89500) ::
+            timedFastestLap(4000, "7", 89100) ::
+            Nil)
+            |> List.map(p -> match p#body {
+                case Some(Node.FastestLap(_, _, beat, _)) => beat
+                case _                                    => bug!("a fastest lap's post holds its lap")
+            });
+        Assert.assertTrue(beats ==
+            None :: None :: Some(Util.Duration.fromMillis(90000)) :: Some(Util.Duration.fromMillis(89500)) :: Nil)
+
+    def timedFastestLap(ms: Int32, carNumber: String, time: Int32): Timeline.Detailed =
+        let rated = t -> { time = Some(Util.Duration.fromMillis(t)), fastest = Some(Util.Duration.fromMillis(t)), personalBest = Some(Util.Duration.fromMillis(t)) };
+        {
+            event  = { elapsed = Util.Duration.fromMillis(ms), eventType = EventType.Of(carNumber, CarEvent.FastestLap), lap = Some(2) },
+            detail = Some({ driver = "Kamui KOBAYASHI", lap = rated(time), sectors = Nil, miniSectors = None })
         }
 
     // THROUGH THE ROWS

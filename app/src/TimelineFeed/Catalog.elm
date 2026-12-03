@@ -73,7 +73,7 @@ type Node
     = Text String
     | PitStop { laneTime : Maybe Duration, seat : Seat }
     | Chasing CarNumber Int
-    | FastestLap { driver : String, time : Duration, segments : Segments }
+    | FastestLap { driver : String, time : Duration, beat : Maybe Duration, segments : Segments }
     | PitWindow (List Stop)
     | Finish (List Finisher)
 
@@ -197,9 +197,10 @@ node c =
                 (int_ c "msPerLap")
 
         "FastestLap" ->
-            Result.map3 (\driver time segments_ -> FastestLap { driver = driver, time = time, segments = segments_ })
+            Result.map4 (\driver time beat segments_ -> FastestLap { driver = driver, time = time, beat = beat, segments = segments_ })
                 (string c "driver")
                 (int_ c "time")
+                (A2ui.optional Decode.int c "beat")
                 (segments c)
 
         other ->

@@ -52,11 +52,12 @@
     },
     "FastestLap": {
       "type": "object",
-      "description": "A class's fastest lap: who drove it, its time, which is the record and so rated fastest, and its segments, each coloured by how it rated when the lap was set.",
+      "description": "A class's fastest lap: who drove it; its time, which is the record and so rated fastest; the record it beat; and its segments, each coloured by how it rated when the lap was set.",
       "properties": {
         "component": { "const": "FastestLap" },
         "driver": { "type": "string", "description": "As the timing feed spells it; shortened by the renderer." },
         "time": { "type": "integer", "minimum": 0, "description": "Milliseconds." },
+        "beat": { "type": "integer", "minimum": 0, "description": "Milliseconds: the class's record this lap beat, which was its fastest lap before. Absent for the first timed lap the class completed." },
         "grain": { "$ref": "#/$defs/Grain" },
         "cells": { "$ref": "#/$defs/Segments" }
       },

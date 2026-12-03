@@ -215,10 +215,12 @@ node carsByNumber clock n =
                 |> List.intersperse (text " · ")
                 |> span []
 
-        Catalog.FastestLap { driver, time, segments } ->
+        Catalog.FastestLap { driver, time, beat, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
                 [ span []
-                    (List.intersperse (text " · ") [ driverName driver, fastestTime time ])
+                    (List.intersperse (text " · ") [ driverName driver, fastestTime time ]
+                        ++ (beat |> Maybe.map (\record -> [ text " ", gain (time - record) ]) |> Maybe.withDefault [])
+                    )
                 , case segments of
                     Catalog.ByMiniSectors miniSectors ->
                         SegmentStrip.miniSectorsRated miniSectors
@@ -381,6 +383,15 @@ battle compare cars clock chasing ahead body =
             ]
             [ text "Compare" ]
         ]
+
+
+{-| How much a fastest lap took off the record it beat, signed as the time it moved the
+record by.
+-}
+gain : Duration -> Html msg
+gain delta =
+    span [ Attributes.class "tabular-nums text-muted-foreground" ]
+        [ text (Duration.toString delta) ]
 
 
 fastestTime : Duration -> Html msg
