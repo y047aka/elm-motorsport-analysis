@@ -193,7 +193,7 @@ node compare cars carsByNumber clock n =
                 crossed =
                     List.filter (\f -> f.crossedAt <= clock) finishers
             in
-            byClass carsByNumber .carNumber (lone finishers) finishRows carFinish crossed
+            byClass carsByNumber .carNumber False finishRows carFinish crossed
 
         Catalog.PitWindow stops ->
             let
@@ -248,18 +248,14 @@ carsReached clock body =
                 Just (List.length (List.filter (\s -> s.enteredAt <= clock) stops))
 
         Just (Catalog.Finish finishers) ->
-            if lone finishers then
-                Nothing
-
-            else
-                Just (List.length (List.filter (\f -> f.crossedAt <= clock) finishers))
+            Just (List.length (List.filter (\f -> f.crossedAt <= clock) finishers))
 
         _ ->
             Nothing
 
 
 {-| The car whose class stands beside a post's headline: the post's own car, a battle's
-front car, as a fight is within one class, or the one car a lone stop or finish holds.
+front car, as a fight is within one class, or the one car a lone stop holds.
 -}
 classCar : Catalog.Post -> Maybe String
 classCar p =
@@ -273,14 +269,11 @@ classCar p =
         ( Nothing, Just (Catalog.PitWindow [ stop ]) ) ->
             Just stop.carNumber
 
-        ( Nothing, Just (Catalog.Finish [ finisher ]) ) ->
-            Just finisher.carNumber
-
         _ ->
             Nothing
 
 
-{-| Whether a post about the field holds a single car: a lone stop, or a flag one car took.
+{-| Whether a window holds a single stop.
 It is drawn as that car's, with no count beside its headline and its class beside it instead.
 -}
 lone : List a -> Bool
