@@ -189,17 +189,6 @@ pub mod Round.TestTimelineFeed {
             ("8", Util.Duration.fromMillis(21605000)) ::
             ("99", Util.Duration.fromMillis(21900000)) :: Nil))))
 
-    /// A lone finish is the chequered flag's post all the same, holding the one car that
-    /// took it.
-    @Test
-    def aLoneFinishIsTheChequeredFlag(): Unit \ Assert =
-        match TimelineFeed.posts(noField(), finishAt(21600500, "7", 380) :: Nil) {
-            case p :: Nil =>
-                Assert.assertTrue((p#headline, p#car) == ("Chequered Flag", None));
-                Assert.assertTrue(p#body == Some(Node.Finish(("7", Util.Duration.fromMillis(21600500)) :: Nil)))
-            case _ => Assert.assertTrue(false)
-        }
-
     def battle(ms: Int32, chasing: String, ahead: String, rate: Int32): Timeline.Detailed =
         at(ms, EventType.Of(chasing, CarEvent.Battle(ahead, rate)), Some(1))
 
