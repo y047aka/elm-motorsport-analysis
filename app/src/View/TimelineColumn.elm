@@ -147,15 +147,14 @@ post compare carsByNumber bucket p =
     in
     { key = p.key
     , headline =
-        case p.body of
-            Just (Catalog.PitWindow stops) ->
+        case carsReached clock p.body of
+            Just n ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
                     [ node carsByNumber clock p.headline
-                    , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ]
-                        [ text (carCount (List.length (List.filter (\s -> s.enteredAt <= clock) stops))) ]
+                    , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ] [ text (carCount n) ]
                     ]
 
-            _ ->
+            Nothing ->
                 node carsByNumber clock p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
@@ -196,11 +195,7 @@ node carsByNumber clock n =
                 crossed =
                     List.filter (\f -> f.crossedAt <= clock) finishers
             in
-            div [ Attributes.class "grid gap-y-1" ]
-                [ byClass carsByNumber .carNumber finishRows carFinish crossed
-                , div [ Attributes.class "text-[11px] tabular-nums text-muted-foreground" ]
-                    [ text (finishedCount crossed) ]
-                ]
+            byClass carsByNumber .carNumber finishRows carFinish crossed
 
         Catalog.PitWindow stops ->
             let
@@ -248,7 +243,23 @@ seatText { driver, handedOver } =
             shortName driver
 
 
-{-| How many cars a window holds by the clock, beside its headline.
+{-| How many cars a post about the field holds by the clock -- a window's stops, the flag's
+finishers -- which its headline counts. A post about anything else counts none.
+-}
+carsReached : Int -> Maybe Catalog.Node -> Maybe Int
+carsReached clock body =
+    case body of
+        Just (Catalog.PitWindow stops) ->
+            Just (List.length (List.filter (\s -> s.enteredAt <= clock) stops))
+
+        Just (Catalog.Finish finishers) ->
+            Just (List.length (List.filter (\f -> f.crossedAt <= clock) finishers))
+
+        _ ->
+            Nothing
+
+
+{-| The count beside a headline.
 -}
 carCount : Int -> String
 carCount n =
@@ -257,18 +268,6 @@ carCount n =
 
     else
         String.fromInt n ++ " cars"
-
-
-{-| How many cars have taken the flag so far.
--}
-finishedCount : List Catalog.Finisher -> String
-finishedCount crossed =
-    case List.length crossed of
-        1 ->
-            "1 car finished"
-
-        n ->
-            String.fromInt n ++ " cars finished"
 
 
 {-| The cars of a post about the field, grouped by class in the order the grid lists them,
