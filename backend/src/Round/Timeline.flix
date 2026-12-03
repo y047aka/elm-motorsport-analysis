@@ -162,17 +162,15 @@ pub mod Round.Timeline {
     /// `pitStops`'s event -- and nor was one that never crossed it, having
     /// retired.
     ///
-    /// Which is why the overtake stands at that crossing, and not at the new leader's:
-    /// until the car that lost the lead crossed behind, whether it had been overtaken
-    /// or was about to stop was not known.
+    /// That crossing comes seconds after the new leader's, and is read ahead of the
+    /// clock only to fill in what the new leader's crossing leaves open -- whether the
+    /// lead was lost on track or to a stop -- and not to say anything still to come.
+    /// The overtake stands at the new leader's crossing, where the lead changed hands.
     def overtakes(entry: Entry): List[Timeline.Overtake] \ DbRead + RawSql =
         let x = crossings();
         let l = seen("l", x);
         let led = seen("led", x);
         let held = Schema.qualified("led", held());
-        let behind = Sql.spaced(
-            "(SELECT ${l#elapsedMs} FROM ${l#table}" ::
-            "WHERE ${l#carNumber} = ${held} AND ${l#lapNumber} = ${led#lapNumber})" :: Nil);
         Sql.statement(
             "WITH ${crossed(x)}" ::
             "SELECT %% FROM (" ::
@@ -186,9 +184,9 @@ pub mod Round.Timeline {
             "AND EXISTS (SELECT 1 FROM ${l#table}" ::
             "WHERE ${l#carNumber} = ${held}" ::
             "AND ${l#lapNumber} = ${led#lapNumber} AND NOT ${l#pitted})" ::
-            "ORDER BY ${behind}" :: Nil,
+            "ORDER BY ${led#elapsedMs}" :: Nil,
             Map#{ "scope" => Laps.scope(entry, Nil) },
-            (led#carNumber, held, Sql.int(behind), led#lapNumber))
+            (led#carNumber, held, led#elapsedMs, led#lapNumber))
             |> Sql.reading(match (carNumber, lostBy, elapsed, lapNumber) ->
                 {
                     carNumber = carNumber,

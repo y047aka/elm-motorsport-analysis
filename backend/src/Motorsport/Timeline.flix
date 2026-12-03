@@ -39,8 +39,7 @@ pub mod Motorsport.Timeline {
     }
 
     /// A car that took the lead by overtaking on track, the car it took it from, the lap
-    /// it was taken on, and the crossing that settled it: the car that lost the lead
-    /// crossing that lap behind it.
+    /// it was taken on, and the crossing that took it -- which is one of the car's own laps.
     pub type alias Overtake = {
         carNumber = String,
         lostBy    = String,
