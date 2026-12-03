@@ -219,7 +219,8 @@ pub mod Round.TestTimeline {
     // ------------------------------------------------------------ terminals
 
     /// The flag falls on a car still running when the race was scheduled to
-    /// end; a car whose last lap fell short of that had stopped.
+    /// end; a car whose last lap fell short of that had stopped, which is known by
+    /// the field's last crossing at the latest.
     @Test
     def theFlagFallsOnWhoeverWasStillRunning(): Unit \ {Assert, IO} =
         let events = timelineOf("2:00.000",
@@ -228,7 +229,33 @@ pub mod Round.TestTimeline {
             lap("8", 1, "62.000") ::
             Nil);
         Assert.assertTrue(named("finished", events) == ("2:01.000", "finished", "7") :: Nil);
-        Assert.assertTrue(named("retired", events) == ("1:02.000", "retired", "8") :: Nil)
+        Assert.assertTrue(named("retired", events) == ("2:01.000", "retired", "8") :: Nil)
+
+    /// A car that stopped is missed once it is twice its last lap's time overdue: at
+    /// its last crossing it was still running, and nobody knew it would stop.
+    @Test
+    def aRetirementIsKnownOnceTheCarIsOverdue(): Unit \ {Assert, IO} =
+        let events = timelineOf("5:00.000",
+            lap("7", 1, "60.000") ::
+            timedLap("8", 1, "62.000", "62.000") ::
+            lap("7", 2, "2:00.000") ::
+            lap("7", 3, "3:00.000") ::
+            lap("7", 4, "4:00.000") ::
+            lap("7", 5, "5:00.000") ::
+            Nil);
+        Assert.assertTrue(named("retired", events) == ("3:06.000", "retired", "8") :: Nil)
+
+    /// A last lap through the garage says nothing of how long the next would take: the
+    /// lap a car is missed by is held to twice its quickest.
+    @Test
+    def aLongLastLapIsHeldToTwiceTheCarsQuickest(): Unit \ {Assert, IO} =
+        let events = timelineOf("30:00.000",
+            timedLap("8", 1, "1:02.000", "1:02.000") ::
+            timedLap("8", 2, "10:00.000", "8:58.000") ::
+            timedLap("7", 1, "1:00.000", "1:00.000") ::
+            timedLap("7", 30, "30:00.000", "1:00.000") ::
+            Nil);
+        Assert.assertTrue(named("retired", events) == ("14:08.000", "retired", "8") :: Nil)
 
     // ---------------------------------------------------------------- leads
 
@@ -313,7 +340,8 @@ pub mod Round.TestTimeline {
             ("5:30.000", "overtakeForLead", "8") :: Nil)
 
     /// A leader that stopped for good was overtaken by nobody: the car behind leads
-    /// the next lap without an event, and the leader's own is its retirement.
+    /// the next lap without an event, and the leader's own is its retirement, once it
+    /// is overdue.
     @Test
     def aLeadTheLeaderLeftByRetiringIsNoOvertake(): Unit \ {Assert, IO} =
         let events = timelineOf("3:00.000",
@@ -323,7 +351,7 @@ pub mod Round.TestTimeline {
             lap("8", 3, "3:04.000") ::
             Nil);
         Assert.assertTrue(named("overtakeForLead", events) == Nil);
-        Assert.assertTrue(named("retired", events) == ("1:00.000", "retired", "7") :: Nil)
+        Assert.assertTrue(named("retired", events) == ("3:00.000", "retired", "7") :: Nil)
 
     /// Each class is led on its own: a GT car overtaking for its class lead is an
     /// event however far behind the Hypercars it crosses, and the Hypercar that
@@ -725,7 +753,7 @@ pub mod Round.TestTimeline {
                     ("1:30:00.000", "overtakeForLead", "7") :: Nil);
                 Assert.assertTrue(named("finished", readBack) ==
                     ("1:30:00.000", "finished", "7") :: ("1:31:00.000", "finished", "8") :: Nil);
-                Assert.assertTrue(named("retired", readBack) == ("32:00.000", "retired", "9") :: Nil)
+                Assert.assertTrue(named("retired", readBack) == ("34:00.000", "retired", "9") :: Nil)
         }
 
     /// Every car event names the lap it fell on, both as the load wrote the rows and as

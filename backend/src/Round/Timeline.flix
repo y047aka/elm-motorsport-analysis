@@ -86,19 +86,31 @@ pub mod Round.Timeline {
 
     // ------------------------------------------------------------------ cars
 
-    /// Each car that turned a lap, with the moment it last crossed the line and the
-    /// lap that made it, in the order the file first showed them.
+    /// Each car that turned a lap, with the moment it last crossed the line, the lap that
+    /// made it and how long a lap of it took then, in the order the file first showed them.
     ///
     /// A car's laps only ever run forwards, so its latest crossing is the one its
-    /// last lap made, and its highest lap number is the same row's.
-    def cars(entry: Entry): List[(String, Duration, Int32)] \ DbRead + RawSql =
+    /// last lap made. The lap's time is held to twice the car's quickest: a last lap
+    /// that took the car through the garage says nothing of how long its next would
+    /// take. A last lap the feed did not time takes the car's quickest, and a car that
+    /// timed none takes the field's.
+    def cars(entry: Entry): List[(String, Duration, Int32, Duration)] \ DbRead + RawSql =
         let c = Laps.columns();
-        Laps.rows(entry)
-            |> Sql.groupBy(Schema.term(c#carNumber) :: Nil)
-            |> Sql.orderBy(Sql.fragment(Sql.min(c#sourceRow)) :: Nil)
-            |> Sql.map(row -> (row#carNumber, Sql.max(row#elapsedMs), Sql.max(row#lapNumber)))
-            |> Sql.reading(match (carNumber, last, lastLap) ->
-                (carNumber, Util.Duration.fromMillis(last), lastLap))
+        let laps = Laps.table();
+        Sql.statement(
+            "WITH last AS (SELECT ${laps}.car_number, elapsed_ms, lap_number," ::
+            "COALESCE(MIN(NULLIF(lap_time_ms, 0), 2 * MIN(NULLIF(lap_time_ms, 0)) OVER (PARTITION BY ${laps}.car_number))," ::
+            "MIN(NULLIF(lap_time_ms, 0)) OVER (PARTITION BY ${laps}.car_number)," ::
+            "MIN(NULLIF(lap_time_ms, 0)) OVER (), 0) AS took," ::
+            "ROW_NUMBER() OVER (PARTITION BY ${laps}.car_number ORDER BY lap_number DESC, elapsed_ms DESC) AS latest," ::
+            "MIN(source_row) OVER (PARTITION BY ${laps}.car_number) AS first_row" ::
+            "FROM ${laps} WHERE {{scope}})" ::
+            "SELECT %% FROM last WHERE latest = 1" ::
+            "ORDER BY first_row" :: Nil,
+            Map#{ "scope" => Laps.scope(entry, Nil) },
+            (c#carNumber, c#elapsedMs, c#lapNumber, Sql.int("took")))
+            |> Sql.reading(match (carNumber, last, lastLap, took) ->
+                (carNumber, Util.Duration.fromMillis(last), lastLap, Util.Duration.fromMillis(took)))
             |> Sql.selectAll
 
     // ----------------------------------------------------------- fastest laps

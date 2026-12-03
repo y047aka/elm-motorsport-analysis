@@ -72,12 +72,12 @@ pub mod Motorsport.Timeline {
     }
 
     /// What the events of one round are gathered from, `cars` being each car's last
-    /// crossing and the lap that made it. A change of the lead the leader's stop
+    /// crossing, the lap that made it and how long a lap of it took then. A change of the lead the leader's stop
     /// settled is no overtake: the stop is the event, and the car that stayed out in
     /// front is in none.
     pub type alias Readings = {
         timeLimit     = Duration,
-        cars          = List[(String, Duration, Int32)],
+        cars          = List[(String, Duration, Int32, Duration)],
         flags         = List[FlagShown],
         overtakes     = List[Overtake],
         pitStops      = List[PitStop],
@@ -151,12 +151,32 @@ pub mod Motorsport.Timeline {
     /// one whose last lap fell short of it retired. The rows say when each car
     /// stopped and not why, and the time limit is `Metadata`'s estimate rather
     /// than anything the feed states.
-    def terminals(timeLimit: Duration, cars: List[(String, Duration, Int32)]): List[Event] =
-        cars |> List.map(match (carNumber, last, lastLap) ->
-            let ended = if (last < timeLimit) CarEvent.Retired else CarEvent.Finished;
-            { elapsed = last,
-              eventType = EventType.Of(carNumber, ended),
-              lap = Some(lastLap) })
+    ///
+    /// A car that took the flag did so at its last crossing. A car that retired did
+    /// not do it there -- it was still running -- so its retirement stands where it
+    /// would have been known: once the car was `overdue()` its last lap's time, or
+    /// at the field's last crossing, when the race was over, if that came first.
+    /// Standing at its last crossing, it would say a running car would not finish.
+    def terminals(timeLimit: Duration, cars: List[(String, Duration, Int32, Duration)]): List[Event] =
+        let over = cars
+            |> List.map(match (_, last, _, _) -> Util.Duration.millis(last))
+            |> List.maximum
+            |> Option.getWithDefault(0);
+        cars |> List.map(match (carNumber, last, lastLap, took) ->
+            let ms = Util.Duration.millis(last);
+            if (last < timeLimit)
+                { elapsed = Util.Duration.fromMillis(Int32.min(ms + overdue() * Util.Duration.millis(took), over)),
+                  eventType = EventType.Of(carNumber, CarEvent.Retired),
+                  lap = Some(lastLap) }
+            else
+                { elapsed = last,
+                  eventType = EventType.Of(carNumber, CarEvent.Finished),
+                  lap = Some(lastLap) })
+
+    /// How many of its last lap's time a car has to be gone before it is missed:
+    /// twice, so a lap slowed behind a safety car that came out after it is not taken
+    /// for a car that stopped.
+    def overdue(): Int32 = 2
 
     /// What an event is called, and whose it is.
     /// `otherCar` and `closingMs` are a `Battle`'s alone.
