@@ -146,7 +146,7 @@ post compare cars carsByNumber bucket p =
     in
     { key = p.key
     , headline =
-        case ( carsReached clock p.body, classCar p |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
+        case ( carsReached clock p.body, classCar clock p |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
             ( Just n, _ ) ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
                     [ node compare cars carsByNumber clock p.headline
@@ -203,9 +203,9 @@ node compare cars carsByNumber clock n =
         Catalog.PitWindow stops ->
             let
                 reached =
-                    List.filter (\s -> s.enteredAt <= clock) stops
+                    stopsReached clock stops
             in
-            byClass carsByNumber .carNumber (lone stops) stopRows carStop reached
+            byClass carsByNumber .carNumber (lone reached) stopRows carStop reached
 
         Catalog.Battle chases ->
             battle compare cars clock chases
@@ -247,11 +247,15 @@ carsReached : Int -> Maybe Catalog.Node -> Maybe Int
 carsReached clock body =
     case body of
         Just (Catalog.PitWindow stops) ->
-            if lone stops then
+            let
+                reached =
+                    stopsReached clock stops
+            in
+            if lone reached then
                 Nothing
 
             else
-                Just (List.length (List.filter (\s -> s.enteredAt <= clock) stops))
+                Just (List.length reached)
 
         Just (Catalog.Finish finishers) ->
             Just (List.length (List.filter (\f -> f.crossedAt <= clock) finishers))
@@ -261,10 +265,11 @@ carsReached clock body =
 
 
 {-| The car whose class stands beside a post's headline: the post's own car, a battle's
-front car, as a fight is within one class, or the one car a lone stop holds.
+front car, as a fight is within one class, or the one car of a window the clock has
+reached a single stop of.
 -}
-classCar : Catalog.Post -> Maybe String
-classCar p =
+classCar : Int -> Catalog.Post -> Maybe String
+classCar clock p =
     case ( p.car, p.body ) of
         ( Just carNumber, _ ) ->
             Just carNumber
@@ -272,14 +277,27 @@ classCar p =
         ( Nothing, Just (Catalog.Battle chases) ) ->
             List.head chases |> Maybe.map .ahead
 
-        ( Nothing, Just (Catalog.PitWindow [ stop ]) ) ->
-            Just stop.carNumber
+        ( Nothing, Just (Catalog.PitWindow stops) ) ->
+            case stopsReached clock stops of
+                [ stop ] ->
+                    Just stop.carNumber
+
+                _ ->
+                    Nothing
 
         _ ->
             Nothing
 
 
-{-| Whether a window holds a single stop.
+{-| The stops of a window the clock has reached. A window's later stops are not there yet,
+so how many it will hold is never read off it.
+-}
+stopsReached : Int -> List Catalog.Stop -> List Catalog.Stop
+stopsReached clock =
+    List.filter (\s -> s.enteredAt <= clock)
+
+
+{-| Whether a window holds a single stop by the clock.
 It is drawn as that car's, with no count beside its headline and its class beside it instead.
 -}
 lone : List a -> Bool

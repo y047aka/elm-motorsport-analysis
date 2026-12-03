@@ -338,8 +338,9 @@ pub mod Round.TimelineFeed {
         let (_, _, elapsed, _) = stop;
         elapsed
 
-    /// The post a window is: its first stop's instant, and the whole wave. A window of one stop
-    /// is headed as the stop it is.
+    /// The post a window is: its first stop's instant, and the whole wave. Every window is
+    /// headed alike, however many stops it holds: the app reveals the stops one by one, and a
+    /// headline that said how many were coming would say it before they came.
     def windowPost(f: Field, window: List[StopEvent]): (Int32, Post) =
         match window {
             case Nil                => bug!("a window holds a stop: `groupStops` opens one only for a stop")
@@ -353,7 +354,7 @@ pub mod Round.TimelineFeed {
                     place,
                     {
                         elapsed = elapsed,
-                        headline = if (List.length(window) == 1) "Pit Stop" else "Pit Window",
+                        headline = "Pit Stop",
                         car = None,
                         body = Some(Node.PitWindow(stops))
                     }

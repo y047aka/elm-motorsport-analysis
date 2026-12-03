@@ -127,16 +127,16 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(600000) :: Nil);
         Assert.assertTrue(stopsOf(posts) == 3 :: Nil)
 
-    /// A stop beyond the gap opens its own window, and a window of one stop is headed as the
-    /// stop it is.
+    /// A stop beyond the gap opens its own window. A window is headed alike however many
+    /// stops it holds, so its headline says nothing of the stops still to come.
     @Test
-    def aStopBeyondTheGapIsTheCarsOwnPost(): Unit \ Assert =
+    def aStopBeyondTheGapOpensAWindowHeadedAlike(): Unit \ Assert =
         let posts = TimelineFeed.posts(driven(),
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(600000) :: Util.Duration.fromMillis(680000) :: Nil);
         Assert.assertTrue(stopsOf(posts) == 2 :: 1 :: Nil);
         Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
-            ("Pit Window", None) :: ("Pit Stop", None) :: Nil)
+            ("Pit Stop", None) :: ("Pit Stop", None) :: Nil)
 
     /// A window closes ninety seconds after it opened, however steadily the stops keep
     /// arriving: past that the reader is watching the next wave.
