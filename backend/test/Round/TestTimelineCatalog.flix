@@ -289,7 +289,7 @@ pub mod Round.TestTimelineCatalog {
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
 
-    /// One of every component the feed can write: the start and a flag, each its name alone, a car on the grid and one off it, a fastest lap timed to the sector and to the mini-sector, a battle naming the car ahead, a pit window whose stop changed driver standing beside a lone stop that changed driver too and one that kept its driver, and a stop the field made alone.
+    /// One of every component the feed can write: the start and a flag, each its name alone, a car on the grid and one off it, a fastest lap timed to the sector and to the mini-sector, a battle three cars long, a pit window whose stop changed driver standing beside a lone stop that changed driver too and one that kept its driver, and a stop the field made alone.
     def everyKindOfPost(): List[TimelineFeed.Post] =
         let f = {
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI",
@@ -306,6 +306,7 @@ pub mod Round.TestTimelineCatalog {
             at(0, EventType.RaceStart, None) ::
             at(1000, EventType.Flag(Flag.SafetyCar), None) ::
             at(2500, EventType.Of("8", CarEvent.Battle("7", 150)), Some(1)) ::
+            at(2800, EventType.Of("9", CarEvent.Battle("8", 90)), Some(1)) ::
             at(3000, EventType.Of("99", CarEvent.Retired), Some(1)) ::
             fastestLap(4000, "7", None) ::
             fastestLap(5000, "7", Some((MiniSectorId.SCL2, rated(8000, 8000, 8000)) :: (MiniSectorId.Z4, untimed()) :: Nil)) ::

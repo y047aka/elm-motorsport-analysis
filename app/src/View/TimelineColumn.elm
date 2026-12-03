@@ -45,7 +45,7 @@ init =
 The corner belongs to the strip rather than to the column: the same controls close
 and carry every other column, and they answer to the page's own message.
 
-`earlier` and `compare` are a thunk's arguments, which `Html.Lazy` compares by reference: hand over values held across renders, not a constructor applied in the view, or the posts are drawn again on every render. `compare` is what a battle's post opens: the two cars, the one ahead first.
+`earlier` and `compare` are a thunk's arguments, which `Html.Lazy` compares by reference: hand over values held across renders, not a constructor applied in the view, or the posts are drawn again on every render. `compare` is what a battle's post opens: the cars of the train, front first.
 
 -}
 view :
@@ -132,13 +132,8 @@ post compare carsByNumber bucket p =
             bucket * Feed.step
 
         body =
-            case ( p.car, p.body ) of
-                ( Just chasing, Just ((Catalog.Chasing ahead _) as chase) ) ->
-                    [ battle compare carsByNumber clock chasing ahead chase ]
-
-                _ ->
-                    Maybe.map (node carsByNumber clock >> List.singleton) p.body
-                        |> Maybe.withDefault []
+            Maybe.map (node compare carsByNumber clock >> List.singleton) p.body
+                |> Maybe.withDefault []
 
         about =
             Maybe.map (\carNumber -> subject carNumber (Dict.get carNumber carsByNumber)) p.car
@@ -147,21 +142,21 @@ post compare carsByNumber bucket p =
     in
     { key = p.key
     , headline =
-        case ( carsReached clock p.body, p.car |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
+        case ( carsReached clock p.body, classCar p |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
             ( Just n, _ ) ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
-                    [ node carsByNumber clock p.headline
+                    [ node compare carsByNumber clock p.headline
                     , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ] [ text (carCount n) ]
                     ]
 
             ( Nothing, Just car ) ->
                 span [ Attributes.class "flex items-center gap-x-2" ]
-                    [ node carsByNumber clock p.headline
+                    [ node compare carsByNumber clock p.headline
                     , ClassMark.name car.metadata.class
                     ]
 
             ( Nothing, Nothing ) ->
-                node carsByNumber clock p.headline
+                node compare carsByNumber clock p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
     , stamp = p.stamp
@@ -183,8 +178,8 @@ subject carNumber car =
 {-| A post's body, or its headline.
 Cars are looked up in the field, so a body naming a second car is drawn with its badge.
 -}
-node : Dict String Car -> Int -> Catalog.Node -> Html msg
-node carsByNumber clock n =
+node : (List String -> msg) -> Dict String Car -> Int -> Catalog.Node -> Html msg
+node compare carsByNumber clock n =
     case n of
         Catalog.Text string ->
             text string
@@ -203,10 +198,6 @@ node carsByNumber clock n =
             in
             byClass carsByNumber .carNumber stopRows carStop reached
 
-        Catalog.Chasing ahead ms ->
-            div [ Attributes.class "flex items-center gap-x-1.5" ]
-                [ text "Chasing", badge (Dict.get ahead carsByNumber) ahead, text (closingRate ms) ]
-
         Catalog.PitStop { laneTime, seat } ->
             [ Maybe.map (\t -> span [ Attributes.class "tabular-nums" ] [ text (Duration.toString t) ]) laneTime
             , Just (text (seatText seat))
@@ -214,6 +205,9 @@ node carsByNumber clock n =
                 |> List.filterMap identity
                 |> List.intersperse (text " · ")
                 |> span []
+
+        Catalog.Battle chases ->
+            battle compare carsByNumber clock chases
 
         Catalog.FastestLap { driver, time, beat, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
@@ -255,6 +249,22 @@ carsReached clock body =
 
         Just (Catalog.Finish finishers) ->
             Just (List.length (List.filter (\f -> f.crossedAt <= clock) finishers))
+
+        _ ->
+            Nothing
+
+
+{-| The car whose class stands beside a post's headline: the post's own car, or a battle's
+front car, as a fight is within one class.
+-}
+classCar : Catalog.Post -> Maybe String
+classCar p =
+    case ( p.car, p.body ) of
+        ( Just carNumber, _ ) ->
+            Just carNumber
+
+        ( Nothing, Just (Catalog.Battle chases) ) ->
+            List.head chases |> Maybe.map .ahead
 
         _ ->
             Nothing
@@ -370,19 +380,60 @@ badge car carNumber =
             span [ Attributes.class "flex h-[1.375rem] items-center text-xs font-bold tabular-nums" ] [ text ("#" ++ carNumber) ]
 
 
-{-| A battle's post: the car ahead, and the press that opens the two in a column of their own.
+{-| A battle's post: the train of cars the clock has reached, front first, each with the
+rate it is closing on the car above it, and the press that opens them in a column of their
+own. A car closing on one the clock has not shown yet is drawn under the car it is chasing.
 -}
-battle : (List String -> msg) -> Dict String Car -> Int -> String -> String -> Catalog.Node -> Html msg
-battle compare cars clock chasing ahead body =
-    div [ Attributes.class "flex flex-wrap items-center gap-x-1.5 gap-y-1" ]
-        [ node cars clock body
-        , button
-            [ Attributes.class "ms-auto shrink-0 rounded border border-border px-1.5 text-[10px] leading-4 text-muted-foreground cursor-pointer transition-colors hover:bg-accent/40"
-            , attribute "aria-label" ("Compare cars #" ++ ahead ++ ", #" ++ chasing)
-            , onClick (compare [ ahead, chasing ])
-            ]
-            [ text "Compare" ]
-        ]
+battle : (List String -> msg) -> Dict String Car -> Int -> List Catalog.Chase -> Html msg
+battle compare cars clock chases =
+    let
+        rows =
+            chases
+                |> List.filter (\c -> c.crossedAt <= clock)
+                |> List.foldl
+                    (\c acc ->
+                        if List.head acc |> Maybe.map Tuple.first |> (==) (Just c.ahead) then
+                            ( c.carNumber, Just c.msPerLap ) :: acc
+
+                        else
+                            ( c.carNumber, Just c.msPerLap ) :: ( c.ahead, Nothing ) :: acc
+                    )
+                    []
+                |> List.reverse
+
+        carNumbers =
+            List.map Tuple.first rows
+
+        compareButton =
+            button
+                [ Attributes.class "shrink-0 rounded border border-border px-1.5 text-[10px] leading-4 text-muted-foreground cursor-pointer transition-colors hover:bg-accent/40"
+                , attribute "aria-label" ("Compare cars " ++ String.join ", " (List.map (\n -> "#" ++ n) carNumbers))
+                , onClick (compare carNumbers)
+                ]
+                [ text "Compare" ]
+
+        row index ( carNumber, rate ) =
+            let
+                car =
+                    Dict.get carNumber cars
+            in
+            div [ Attributes.class "col-span-3 grid grid-cols-subgrid items-center" ]
+                [ badge car carNumber
+                , span [ Attributes.class "truncate text-muted-foreground" ]
+                    [ text (car |> Maybe.map (.metadata >> .team) |> Maybe.withDefault "") ]
+                , case ( rate, index ) of
+                    ( Just ms, _ ) ->
+                        span [ Attributes.class "justify-self-end tabular-nums" ] [ text ("↑ " ++ closingRate ms) ]
+
+                    ( Nothing, 0 ) ->
+                        div [ Attributes.class "justify-self-end" ] [ compareButton ]
+
+                    ( Nothing, _ ) ->
+                        text ""
+                ]
+    in
+    div [ Attributes.class "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5" ]
+        (List.indexedMap row rows)
 
 
 {-| How much a fastest lap took off the record it beat, signed as the time it moved the

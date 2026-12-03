@@ -202,15 +202,50 @@ pub mod Round.TestTimelineFeed {
             case _ => Assert.assertTrue(false)
         }
 
-    /// A battle is between two cars and the post says which, and how fast the one
-    /// behind is closing: its own car is the one chasing, and the body names the one
-    /// ahead of it and the rate.
+    def battle(ms: Int32, chasing: String, ahead: String, rate: Int32): Timeline.Detailed =
+        at(ms, EventType.Of(chasing, CarEvent.Battle(ahead, rate)), Some(1))
+
+    def chase(ms: Int32, chasing: String, ahead: String, rate: Int32): TimelineFeed.Chase =
+        (chasing, ahead, rate, Util.Duration.fromMillis(ms))
+
+    def bodies(events: List[Timeline.Detailed]): List[Option[Node]] =
+        TimelineFeed.posts(noField(), events) |> List.map(p -> p#body)
+
+    /// A battle is between two cars and the post says which, and how fast the one behind is
+    /// closing. It is the field's post, as a fight a third car joins is no one car's.
     @Test
-    def aBattleNamesTheCarAhead(): Unit \ Assert =
-        match TimelineFeed.posts(noField(), at(0, EventType.Of("8", CarEvent.Battle("7", 150)), Some(1)) :: Nil) {
-            case p :: Nil => Assert.assertTrue(p#body == Some(Node.Chasing("7", 150)))
-            case _        => Assert.assertTrue(false)
+    def aBattleNamesBothCarsAndTheRate(): Unit \ Assert =
+        match TimelineFeed.posts(noField(), battle(0, "8", "7", 150) :: Nil) {
+            case p :: Nil =>
+                Assert.assertTrue((p#headline, p#car) == ("Battle", None));
+                Assert.assertTrue(p#body == Some(Node.Battle(chase(0, "8", "7", 150) :: Nil)))
+            case _ => Assert.assertTrue(false)
         }
+
+    /// A car closing on a battle's rear car, or the front car closing on a car ahead, joins
+    /// that fight: the post is one train, front first, standing at its first chase.
+    @Test
+    def aCarClosingOnABattleJoinsItsTrain(): Unit \ Assert =
+        let posts = TimelineFeed.posts(noField(),
+            battle(1000, "81", "46", 980) :: battle(3000, "54", "81", 590) :: battle(200000, "46", "50", 300) :: Nil);
+        match posts {
+            case p :: Nil =>
+                Assert.assertTrue(p#elapsed == Util.Duration.fromMillis(1000));
+                Assert.assertTrue(p#body == Some(Node.Battle(
+                    chase(200000, "46", "50", 300) :: chase(1000, "81", "46", 980) :: chase(3000, "54", "81", 590) :: Nil)))
+            case _ => Assert.assertTrue(false)
+        }
+
+    /// A chase opened long after the fight's latest is a fight of its own, and so is one
+    /// that adds no car at either end of the train.
+    @Test
+    def aChaseThatLengthensNoTrainIsAFightOfItsOwn(): Unit \ Assert =
+        Assert.assertTrue(bodies(
+            battle(0, "8", "7", 150) :: battle(400000, "9", "8", 200) :: battle(401000, "8", "9", 100) :: battle(402000, "51", "50", 100) :: Nil) ==
+            Some(Node.Battle(chase(0, "8", "7", 150) :: Nil)) ::
+            Some(Node.Battle(chase(400000, "9", "8", 200) :: Nil)) ::
+            Some(Node.Battle(chase(401000, "8", "9", 100) :: Nil)) ::
+            Some(Node.Battle(chase(402000, "51", "50", 100) :: Nil)) :: Nil)
 
     /// A fastest lap says the record it beat: its class's fastest lap before it. Each class
     /// keeps its own record, and the first timed lap a class completed beat nothing.

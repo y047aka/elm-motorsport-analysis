@@ -29,14 +29,14 @@ suite =
 -- THE BACKEND'S FILE
 
 
-{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car, a car chasing another, a fastest lap, and a stop that changed driver.
+{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car, a battle, a fastest lap, and a stop that changed driver.
 -}
 cotaLines : String
 cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p3", "p40"] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 226693, "stamp": "3:46 · Lap 1", "headline": "p2.headline", "carNumber": "77", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Chasing", "ahead": "88", "msPerLap": 1041 }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "elapsed": 226693, "stamp": "3:46 · Lap 1", "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Battle", "chases": [{ "carNumber": "77", "ahead": "88", "msPerLap": 1041, "crossedAt": 226693 }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "headline": "p3.headline", "carNumber": "83", "body": "p3.body" }, { "id": "p3.headline", "component": "Text", "text": "Class Fastest Lap" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "headline": "p40.headline", "carNumber": "87", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitStop", "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] } }"""
     ]
@@ -53,7 +53,7 @@ backend =
                 |> Expect.equal
                     (Ok
                         [ ( ( "p1", 199104, "3:19" ), ( Text "Safety Car", Nothing ), Nothing )
-                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ( Text "Battle", Just "77" ), Just (Chasing "88" 1041) )
+                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", ahead = "88", msPerLap = 1041, crossedAt = 226693 } ]) )
                         , ( ( "p3", 387414, "6:27 · Lap 2" )
                           , ( Text "Class Fastest Lap", Just "83" )
                           , Just
@@ -103,6 +103,8 @@ type alias Shapes =
     , windowStopsHandedOver : Int
     , finishes : Int
     , finishers : Int
+    , battles : Int
+    , chases : Int
     , fastestLaps : Int
     , fastestLapsBeat : Int
     , fastestLapsMiniSectors : Int
@@ -151,6 +153,14 @@ shapes f =
             case p.body of
                 Just (Finish finishers) ->
                     finishers
+
+                _ ->
+                    []
+
+        chasesOf p =
+            case p.body of
+                Just (Battle chases) ->
+                    chases
 
                 _ ->
                     []
@@ -207,6 +217,8 @@ shapes f =
                         0
             )
     , finishers = each (\p -> List.length (finishersOf p))
+    , battles = each (\p -> List.length (List.take 1 (chasesOf p)))
+    , chases = each (\p -> List.length (chasesOf p))
     , fastestLaps =
         each
             (\p ->
@@ -248,8 +260,8 @@ shapes f =
 
 leMans : Shapes
 leMans =
-    { posts = 977
-    , carPosts = 525
+    { posts = 970
+    , carPosts = 457
     , headlinesAlone = 48
     , stops = 404
     , stopsLaneTime = 404
@@ -260,6 +272,8 @@ leMans =
     , windowStopsHandedOver = 482
     , finishes = 1
     , finishers = 49
+    , battles = 61
+    , chases = 68
     , fastestLaps = 30
     , fastestLapsBeat = 27
     , fastestLapsMiniSectors = 30
@@ -269,8 +283,8 @@ leMans =
 
 cota : Shapes
 cota =
-    { posts = 227
-    , carPosts = 180
+    { posts = 225
+    , carPosts = 171
     , headlinesAlone = 28
     , stops = 40
     , stopsLaneTime = 40
@@ -281,6 +295,8 @@ cota =
     , windowStopsHandedOver = 62
     , finishes = 1
     , finishers = 29
+    , battles = 7
+    , chases = 9
     , fastestLaps = 120
     , fastestLapsBeat = 118
     , fastestLapsMiniSectors = 0

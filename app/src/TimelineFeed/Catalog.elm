@@ -1,6 +1,6 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, Node(..), Stop, Seat, Finisher, Segments(..), Rating
+    , Feed, Post, Node(..), Stop, Seat, Finisher, Chase, Segments(..), Rating
     , fromSurface
     )
 
@@ -12,7 +12,7 @@ The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their p
 A component whose properties are not what the catalog says is refused.
 
 @docs catalogId
-@docs Feed, Post, Node, Stop, Seat, Finisher, Segments, Rating
+@docs Feed, Post, Node, Stop, Seat, Finisher, Chase, Segments, Rating
 @docs fromSurface
 
 -}
@@ -72,7 +72,7 @@ type alias Post =
 type Node
     = Text String
     | PitStop { laneTime : Maybe Duration, seat : Seat }
-    | Chasing CarNumber Int
+    | Battle (List Chase)
     | FastestLap { driver : String, time : Duration, beat : Maybe Duration, segments : Segments }
     | PitWindow (List Stop)
     | Finish (List Finisher)
@@ -105,6 +105,18 @@ reached, in the order they crossed the line.
 -}
 type alias Finisher =
     { carNumber : CarNumber
+    , crossedAt : Duration
+    }
+
+
+{-| One car closing on the car ahead of it, at milliseconds a lap, and the chasing car's
+crossing that opened the chase: the app shows the chases of a fight its own clock has
+reached.
+-}
+type alias Chase =
+    { carNumber : CarNumber
+    , ahead : CarNumber
+    , msPerLap : Int
     , crossedAt : Duration
     }
 
@@ -191,10 +203,9 @@ node c =
                 (A2ui.optional Decode.int c "laneTime")
                 (seatFrom c)
 
-        "Chasing" ->
-            Result.map2 Chasing
-                (string c "ahead")
-                (int_ c "msPerLap")
+        "Battle" ->
+            A2ui.required (Decode.list chaseDecoder) c "chases"
+                |> Result.map Battle
 
         "FastestLap" ->
             Result.map4 (\driver time beat segments_ -> FastestLap { driver = driver, time = time, beat = beat, segments = segments_ })
@@ -214,6 +225,15 @@ stopDecoder =
         (Decode.field "enteredAt" Decode.int)
         (optionalNullableField "laneTime" Decode.int)
         seatDecoder
+
+
+chaseDecoder : Decoder Chase
+chaseDecoder =
+    Decode.map4 Chase
+        (Decode.field "carNumber" Decode.string)
+        (Decode.field "ahead" Decode.string)
+        (Decode.field "msPerLap" Decode.int)
+        (Decode.field "crossedAt" Decode.int)
 
 
 finisherDecoder : Decoder Finisher

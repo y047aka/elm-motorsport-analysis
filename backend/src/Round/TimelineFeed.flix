@@ -1,4 +1,4 @@
-/// The round's events said as an A2UI surface for the app's timeline column: one post per thing that happened -- the field's stops a window at a time, its finishes as the one chequered flag -- each arranged out of the components of the timeline catalog.
+/// The round's events said as an A2UI surface for the app's timeline column: one post per thing that happened -- the field's stops a window at a time, its battles a train at a time, its finishes as the one chequered flag -- each arranged out of the components of the timeline catalog.
 ///
 /// Which events are posted, what each is called and how each post is arranged are decided here; how a component looks is the app's.
 /// A car is named by its number and a driver by the name the feed spells, and the app looks up the one and formats the other.
@@ -31,11 +31,15 @@ pub mod Round.TimelineFeed {
     pub enum Node with Eq {
         case Text(String)
         case PitStop(StopLaps)
-        case Chasing(String, Int32)
+        case Battle(List[Chase])
         case FastestLap(String, Duration, Option[Duration], Segments)
         case PitWindow(List[Stop])
         case Finish(List[Finisher])
     }
+
+    /// One car closing on the car ahead of it: the car chasing, the car ahead, the milliseconds
+    /// a lap it is taking out of the gap, and the chasing car's crossing that opened the chase.
+    pub type alias Chase = (String, String, Int32, Duration)
 
     /// A car taking the chequered flag: which car, and the crossing that did it.
     pub type alias Finisher = (String, Duration)
@@ -102,9 +106,9 @@ pub mod Round.TimelineFeed {
 
     /// One post per thing that happened, in the timeline's order.
     ///
-    /// The field's stops and its finishes are the exceptions. The stops are posted a window at
-    /// a time: a window's post stands at its first stop's crossing and holds every stop of the
-    /// wave. The finishes are one post, the chequered flag's, standing at the first car's
+    /// The field's stops, its battles and its finishes are the exceptions. The stops are posted
+    /// a window at a time: a window's post stands at its first stop's crossing and holds every
+    /// stop of the wave. The battles are posted a train at a time, the same way. The finishes are one post, the chequered flag's, standing at the first car's
     /// crossing and holding every car that took the flag. Which of them the app shows, its
     /// race clock decides.
     pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
@@ -116,6 +120,7 @@ pub mod Round.TimelineFeed {
         let beat = beaten(f, items);
         let posted =
             List.map(windowPost(f), List.filter(several, windows)) :::
+            List.map(trainPost, groupChases(List.filterMap(chaseOf, items))) :::
             Option.toList(flag) :::
             List.filterMap(eventPost(f, beat, solo), items);
         List.map(snd, List.sortBy(fst, posted))
@@ -201,7 +206,91 @@ pub mod Round.TimelineFeed {
         match snd(item)#event#eventType {
             case EventType.Of(_, CarEvent.PitStop)  => if (List.exists(place -> place == fst(item), solo)) own else None
             case EventType.Of(_, CarEvent.Finished) => if (List.exists(place -> place == fst(item), solo)) own else None
+            case EventType.Of(_, CarEvent.Battle(_, _)) => None
             case _                                  => own
+        }
+
+    // ---------------------------------------------------------------- trains
+
+    /// How long after a train's latest chase another chase may open and still be the same
+    /// fight: about a lap of Le Mans. A battle is posted once a bout, so a third car closing
+    /// in a lap after the first two is still their fight.
+    def trainGapMillis(): Int32 =
+        5 * 60 * 1000
+
+    /// A battle's event as the trains are gathered: the place it holds in the timeline, the
+    /// chase it opened, and the lap the event names.
+    type alias ChaseEvent = (Int32, Chase, Option[Int32])
+
+    def chaseOf(item: (Int32, Detailed)): Option[ChaseEvent] =
+        let event = snd(item)#event;
+        match event#eventType {
+            case EventType.Of(chasing, CarEvent.Battle(ahead, ms)) => Some((fst(item), (chasing, ahead, ms, event#elapsed), event#lap))
+            case _                                                => None
+        }
+
+    /// The chases gathered into trains, each front first: cars of one class running nose to
+    /// tail. Every battle is in a train, of one chase where no other joined it.
+    def groupChases(chases: List[ChaseEvent]): List[List[ChaseEvent]] =
+        List.foldLeft(gather, Nil, chases)
+
+    def gather(trains: List[List[ChaseEvent]], chase: ChaseEvent): List[List[ChaseEvent]] =
+        match attach(trains, chase) {
+            case Some(joined) => joined
+            case None         => (chase :: Nil) :: trains
+        }
+
+    /// The trains with the chase added to the newest it lengthens, if any does.
+    def attach(trains: List[List[ChaseEvent]], chase: ChaseEvent): Option[List[List[ChaseEvent]]] =
+        match trains {
+            case Nil         => None
+            case train :: up =>
+                match lengthen(train, chase) {
+                    case Some(longer) => Some(longer :: up)
+                    case None         => attach(up, chase) |> Option.map(rest -> train :: rest)
+                }
+        }
+
+    /// A chase lengthens a train when it opened soon enough after the train's latest and
+    /// adds a car at either end: a car closing on the rear car, or the front car closing on
+    /// a car ahead. A chase between two of the train's own cars is a new fight.
+    def lengthen(train: List[ChaseEvent], chase: ChaseEvent): Option[List[ChaseEvent]] =
+        let (_, (chasing, ahead, _, at), _) = chase;
+        let latest = train |> List.map(c -> { let (_, (_, _, _, t), _) = c; Util.Duration.millis(t) }) |> List.maximum |> Option.getWithDefault(0);
+        let cars = trainCars(train);
+        let holds = car -> List.exists(c -> c == car, cars);
+        match (List.head(cars), List.last(cars)) {
+            case (Some(front), Some(rear)) if (Util.Duration.millis(at) - latest <= trainGapMillis()) =>
+                if (ahead == rear and not holds(chasing)) Some(train ::: chase :: Nil)
+                else if (chasing == front and not holds(ahead)) Some(chase :: train)
+                else None
+            case _ => None
+        }
+
+    /// The train's cars, front first.
+    def trainCars(train: List[ChaseEvent]): List[String] =
+        match train {
+            case Nil => Nil
+            case (_, (_, front, _, _), _) :: _ =>
+                front :: (train |> List.map(c -> { let (_, (chasing, _, _, _), _) = c; chasing }))
+        }
+
+    /// The post a train is: its first chase's instant, and every chase of the fight.
+    def trainPost(train: List[ChaseEvent]): (Int32, Post) =
+        let first = train |> List.minimumBy((a, b) -> { let (p, _, _) = a; let (q, _, _) = b; p <=> q });
+        match first {
+            case None                    => bug!("a train holds a chase: `gather` opens one only for a chase")
+            case Some((place, (_, _, _, elapsed), lap)) =>
+                (
+                    place,
+                    {
+                        elapsed  = elapsed,
+                        headline = "Battle",
+                        car      = None,
+                        body     = Some(Node.Battle(train |> List.map(c -> { let (_, chase, _) = c; chase }))),
+                        stamp    = stamp(elapsed, lap)
+                    }
+                )
         }
 
     /// The stops gathered into windows, oldest window first.
@@ -309,7 +398,6 @@ pub mod Round.TimelineFeed {
             case (EventType.Of(_, CarEvent.FastestLap), Some(d)) => Some(fastestLap(beat, d))
             case (EventType.Of(carNumber, CarEvent.PitStop), _) =>
                 Some(Node.PitStop(stopBetween(f, carNumber, item#event#lap)))
-            case (EventType.Of(_, CarEvent.Battle(ahead, ms)), _) => Some(Node.Chasing(ahead, ms))
             case _ => None
         }
 
@@ -420,9 +508,7 @@ pub mod Round.TimelineFeed {
             case Node.Finish(finishers)     => component(id, "Finish", ("finishers", finishersJson(finishers)) :: Nil)
             case Node.PitStop(laps) =>
                 component(id, "PitStop", stopJson(laps))
-            case Node.Chasing(ahead, ms) =>
-                component(id, "Chasing", ("ahead", JString(ahead)) ::
-                    ("msPerLap", JNumber(Int32.toBigDecimal(ms))) :: Nil)
+            case Node.Battle(chases)        => component(id, "Battle", ("chases", chasesJson(chases)) :: Nil)
             case Node.FastestLap(driver, time, beat, segments) =>
                 let beaten = match beat {
                     case Some(record) => ("beat", ms(record)) :: Nil
@@ -440,6 +526,13 @@ pub mod Round.TimelineFeed {
             let (car, at, laps) = s;
             JObject(("carNumber", JString(car)) :: ("enteredAt", ms(at)) :: stopJson(laps))
         }) |> List.toVector)
+
+    /// A train's chases, front first, each with the chasing car's crossing that opened it,
+    /// which the app reads its clock against.
+    def chasesJson(chases: List[Chase]): Json =
+        JArray(chases |> List.map(match (chasing, ahead, rate, at) ->
+            JObject(("carNumber", JString(chasing)) :: ("ahead", JString(ahead)) ::
+                ("msPerLap", JNumber(Int32.toBigDecimal(rate))) :: ("crossedAt", ms(at)) :: Nil)) |> List.toVector)
 
     /// The cars that took the flag, each with the crossing that did it, which the app reads
     /// its clock against.

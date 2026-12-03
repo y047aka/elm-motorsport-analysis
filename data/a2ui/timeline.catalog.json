@@ -118,15 +118,27 @@
       },
       "required": ["component", "finishers"]
     },
-    "Chasing": {
+    "Battle": {
       "type": "object",
-      "description": "The post's car is closing on this one: the car ahead, named by its number, which the renderer draws as it draws any other car, and the rate the gap is going at.",
+      "description": "Cars of one class running nose to tail, each closing on the car ahead of it: every chase of the fight, the front one first, each at the chasing car's crossing that opened it. The renderer shows only the chases its race clock has reached, so a fight grows as cars join it. Each car is named by its number, which the renderer draws as it draws any other car.",
       "properties": {
-        "component": { "const": "Chasing" },
-        "ahead": { "type": "string", "description": "The car's number." },
-        "msPerLap": { "type": "integer", "minimum": 0, "description": "Milliseconds per lap the post's car is taking out of the gap." }
+        "component": { "const": "Battle" },
+        "chases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "carNumber": { "type": "string", "description": "The car chasing." },
+              "ahead": { "type": "string", "description": "The car it is closing on." },
+              "msPerLap": { "type": "integer", "minimum": 0, "description": "Milliseconds per lap the chasing car is taking out of the gap." },
+              "crossedAt": { "type": "integer", "minimum": 0, "description": "The chasing car's crossing that opened the chase, in race milliseconds." }
+            },
+            "required": ["carNumber", "ahead", "msPerLap", "crossedAt"],
+            "additionalProperties": false
+          }
+        }
       },
-      "required": ["component", "ahead", "msPerLap"]
+      "required": ["component", "chases"]
     }
   },
   "functions": {},
@@ -173,7 +185,7 @@
         { "$ref": "#/components/PitStop" },
         { "$ref": "#/components/PitWindow" },
         { "$ref": "#/components/Finish" },
-        { "$ref": "#/components/Chasing" }
+        { "$ref": "#/components/Battle" }
       ]
     },
     "anyFunction": {
