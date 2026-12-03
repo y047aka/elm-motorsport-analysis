@@ -22,8 +22,10 @@ import Motorsport.Class as Class exposing (Class)
 import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Instant as Instant exposing (Instant)
+import Motorsport.Lap exposing (Lap)
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Lap.SegmentStrip as SegmentStrip
+import Motorsport.Position as Position
 import Motorsport.Race.Car exposing (Car)
 import PersonName.Parse exposing (fromUppercasedSurname)
 import TimelineFeed exposing (Surface)
@@ -209,7 +211,7 @@ node compare cars carsByNumber clock n =
                 |> span []
 
         Catalog.Battle chases ->
-            battle compare cars carsByNumber clock chases
+            battle compare cars clock chases
 
         Catalog.FastestLap { driver, time, beat, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
@@ -382,24 +384,54 @@ badge car carNumber =
             span [ Attributes.class "flex h-[1.375rem] items-center text-xs font-bold tabular-nums" ] [ text ("#" ++ carNumber) ]
 
 
-{-| A battle's post: the train of cars the clock has reached, front first, each with who
-drove it on the lap and the rate it is closing on the car above it, and the press that opens
-them in a column of their own. A car closing on one the clock has not shown yet is drawn under the car it is chasing.
+{-| A battle's post: the train of cars the clock has reached, front first, each with its
+place in the class, who drove it on the lap and the rate it is closing on the car above it,
+and the press that opens them in a column of their own. A car closing on one the clock has
+not shown yet is drawn under the car it is chasing. Under the train, its gap chart.
 
-Under the train, the gap chart of its cars over the laps up to its latest chase the clock
-has reached. The chart stands still while the clock runs on, so it is drawn lazily: of the
-three it is drawn from, the field and the chases are held across renders and the count of
-chases reached is a number, so it is drawn again only when a car joins the train.
+The post stands still while the clock runs on, but for a car joining the train, so it is
+drawn lazily: the press, the field and the chases are held across renders and the count of
+chases reached is a number, so it is drawn again only when a car joins.
 
 -}
-battle : (List String -> msg) -> List Car -> Dict String Car -> Int -> List Catalog.Chase -> Html msg
-battle compare field cars clock chases =
+battle : (List String -> msg) -> List Car -> Int -> List Catalog.Chase -> Html msg
+battle compare field clock chases =
+    Html.Lazy.lazy4 battleView compare field chases (List.length (List.filter (\c -> c.crossedAt <= clock) chases))
+
+
+{-| The train as it stood at the latest of the first `reached` chases to have opened.
+
+Each car's place is its place in the class at that chase, as `classAt` orders it; the gap
+chart runs up to the lap of that chase. Neither reaches past the post's moment.
+
+-}
+battleView : (List String -> msg) -> List Car -> List Catalog.Chase -> Int -> Html msg
+battleView compare field chases reached =
     let
-        reached =
-            List.filter (\c -> c.crossedAt <= clock) chases
+        opened =
+            List.sortBy .crossedAt chases |> List.take reached
 
         rows =
-            train reached
+            train (List.filter (\c -> List.member c opened) chases)
+
+        carOf carNumber =
+            List.Extra.find (\car -> car.metadata.carNumber == carNumber) field
+
+        latest =
+            List.Extra.last opened
+
+        trainCars =
+            List.filterMap (.carNumber >> carOf) rows
+
+        class =
+            Maybe.map2 (\chase front -> classAt chase.crossedAt front.metadata.class field)
+                latest
+                (List.head trainCars)
+                |> Maybe.withDefault []
+
+        place car =
+            List.Extra.findIndex (\other -> other.metadata.carNumber == car.metadata.carNumber) class
+                |> Maybe.map ((+) 1)
 
         carNumbers =
             List.map .carNumber rows
@@ -415,10 +447,12 @@ battle compare field cars clock chases =
         row index { carNumber, driver, rate } =
             let
                 car =
-                    Dict.get carNumber cars
+                    carOf carNumber
             in
-            div [ Attributes.class "col-span-3 grid grid-cols-subgrid items-center" ]
-                [ badge car carNumber
+            div [ Attributes.class "col-span-4 grid grid-cols-subgrid items-center" ]
+                [ span [ Attributes.class "text-xs tabular-nums text-muted-foreground" ]
+                    [ text (car |> Maybe.andThen place |> Maybe.map Position.toOrdinal |> Maybe.withDefault "") ]
+                , badge car carNumber
                 , span [ Attributes.class "truncate" ] [ text (shortName driver) ]
                 , case ( rate, index ) of
                     ( Just ms, _ ) ->
@@ -432,10 +466,36 @@ battle compare field cars clock chases =
                 ]
     in
     div [ Attributes.class "grid gap-y-1.5" ]
-        [ div [ Attributes.class "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5" ]
+        [ div [ Attributes.class "grid grid-cols-[1.75rem_auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5" ]
             (List.indexedMap row rows)
-        , Html.Lazy.lazy3 battleGap field chases (List.length reached)
+        , latest
+            |> Maybe.andThen (\chase -> carOf chase.carNumber |> Maybe.andThen (lastLapBy chase.crossedAt))
+            |> Maybe.andThen (\lap -> battleGap class trainCars lap.lap)
+            |> Maybe.withDefault (text "")
         ]
+
+
+{-| The class as it ran at a moment: the cars that had completed the most laps by then
+first, and of those on one lap, the one that crossed the line first. The order is read off
+the crossings alone, so it holds nothing past the moment, and ranks a crossing the feed gave
+no place.
+-}
+classAt : Duration -> Class -> List Car -> List Car
+classAt at class field =
+    field
+        |> List.filter (\car -> car.metadata.class == class)
+        |> List.filterMap (\car -> lastLapBy at car |> Maybe.map (\lap -> ( ( negate lap.lap, Instant.toDuration lap.elapsed ), car )))
+        |> List.sortBy Tuple.first
+        |> List.map Tuple.second
+
+
+{-| The last lap the car had completed by the moment.
+-}
+lastLapBy : Duration -> Car -> Maybe Lap
+lastLapBy at car =
+    car.laps
+        |> List.filter (\lap -> Instant.toDuration lap.elapsed <= at)
+        |> List.Extra.last
 
 
 {-| A train's cars, front first, each with who drove it and the rate it is closing on the
@@ -460,53 +520,24 @@ train chases =
 
 {-| The gap chart of a train, as the battle's column of its own draws it: the train's cars
 measured against the mean of the class-mates from two ahead of its front car to two behind
-its last, over the `battleLaps` laps up to the one its latest chase reached was posted on.
-
-The chases reached are the first `reached` to have opened. The range ends on the lap of a
-chase the clock has reached, so the chart shows nothing past the post's moment, and nothing
-it is told changes while the clock runs on. The class-mates are placed as they ran on that
-lap, read off the positions the laps carry.
-
+its last in `class`, the class as it ran, over the `battleLaps` laps up to `lap`.
 -}
-battleGap : List Car -> List Catalog.Chase -> Int -> Html msg
-battleGap field chases reached =
-    let
-        opened =
-            List.sortBy .crossedAt chases |> List.take reached
-
-        trainCars =
-            train (List.filter (\c -> List.member c opened) chases)
-                |> List.filterMap (\row -> List.Extra.find (\car -> car.metadata.carNumber == row.carNumber) field)
-
-        lapOf latest =
-            List.Extra.find (\car -> car.metadata.carNumber == latest.carNumber) field
-                |> Maybe.andThen (.laps >> List.filter (\lap -> Instant.toDuration lap.elapsed <= latest.crossedAt) >> List.Extra.last)
-                |> Maybe.map .lap
-
-        chart lap =
-            let
-                range =
-                    { first = max 1 (lap - battleLaps + 1), last = lap }
-            in
-            GapChart.gapAmongLaps range
-                { drawn =
-                    List.map2
-                        (\car pattern ->
-                            { carNumber = car.metadata.carNumber
-                            , color = car.metadata.manufacturer.color
-                            , laps = car.laps
-                            , pattern = pattern
-                            }
-                        )
-                        trainCars
-                        (ChartCommon.patterns (List.map (.metadata >> .manufacturer >> .color) trainCars))
-                , among = List.map .laps (aroundOnLap lap field trainCars)
-                }
-    in
-    List.Extra.last opened
-        |> Maybe.andThen lapOf
-        |> Maybe.andThen chart
-        |> Maybe.withDefault (text "")
+battleGap : List Car -> List Car -> Int -> Maybe (Html msg)
+battleGap class trainCars lap =
+    GapChart.gapAmongLaps { first = max 1 (lap - battleLaps + 1), last = lap }
+        { drawn =
+            List.map2
+                (\car pattern ->
+                    { carNumber = car.metadata.carNumber
+                    , color = car.metadata.manufacturer.color
+                    , laps = car.laps
+                    , pattern = pattern
+                    }
+                )
+                trainCars
+                (ChartCommon.patterns (List.map (.metadata >> .manufacturer >> .color) trainCars))
+        , among = List.map .laps (around class trainCars)
+        }
 
 
 {-| How many laps a battle's gap chart reaches back: the laps the battle was read off and as
@@ -517,38 +548,20 @@ battleLaps =
     10
 
 
-{-| The class-mates from two ahead of the train's front car to two behind its last, as they
-ran on the lap: the group its gaps are measured against. A car that ran no such lap is in no
-place on it.
+{-| The class-mates from two ahead of the train's front car to two behind its last, the cars
+between them included: the group its gaps are measured against.
 -}
-aroundOnLap : Int -> List Car -> List Car -> List Car
-aroundOnLap lap field trainCars =
+around : List Car -> List Car -> List Car
+around class trainCars =
     let
-        placed =
-            List.head trainCars
-                |> Maybe.map
-                    (\front ->
-                        field
-                            |> List.filter (\car -> car.metadata.class == front.metadata.class)
-                            |> List.filterMap
-                                (\car ->
-                                    List.Extra.find (\l -> l.lap == lap) car.laps
-                                        |> Maybe.andThen .position
-                                        |> Maybe.map (\position -> ( position, car ))
-                                )
-                            |> List.sortBy Tuple.first
-                            |> List.map Tuple.second
-                    )
-                |> Maybe.withDefault []
-
         places =
             List.filterMap
-                (\car -> List.Extra.findIndex (\other -> other.metadata.carNumber == car.metadata.carNumber) placed)
+                (\car -> List.Extra.findIndex (\other -> other.metadata.carNumber == car.metadata.carNumber) class)
                 trainCars
     in
     case ( List.minimum places, List.maximum places ) of
         ( Just front, Just back ) ->
-            placed
+            class
                 |> List.drop (max 0 (front - 2))
                 |> List.take (back - max 0 (front - 2) + 3)
 
