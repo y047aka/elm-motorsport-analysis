@@ -143,27 +143,49 @@ post compare cars carsByNumber bucket p =
             Maybe.map (\carNumber -> subject carNumber (Dict.get carNumber carsByNumber)) p.car
                 |> Maybe.map List.singleton
                 |> Maybe.withDefault []
+
+        headline =
+            node compare cars carsByNumber clock (headlineAt clock p)
     in
     { key = p.key
     , headline =
         case ( carsReached clock p.body, classCar clock p |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
             ( Just n, _ ) ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
-                    [ node compare cars carsByNumber clock p.headline
+                    [ headline
                     , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ] [ text (carCount n) ]
                     ]
 
             ( Nothing, Just car ) ->
                 span [ Attributes.class "flex items-center gap-x-2" ]
-                    [ node compare cars carsByNumber clock p.headline
+                    [ headline
                     , ClassMark.name car.metadata.class
                     ]
 
             ( Nothing, Nothing ) ->
-                node compare cars carsByNumber clock p.headline
+                headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
     }
+
+
+{-| The headline a post stands under by the clock: the one it was written with, but for a
+window the clock has reached more than one stop of, which is headed as the window it has
+become. The backend heads every window as a stop, since it cannot know how far the clock
+has run; only here is it known how many of the window's stops have come.
+-}
+headlineAt : Int -> Catalog.Post -> Catalog.Node
+headlineAt clock p =
+    case p.body of
+        Just (Catalog.PitWindow stops) ->
+            if List.length (stopsReached clock stops) > 1 then
+                Catalog.Text "Pit Window"
+
+            else
+                p.headline
+
+        _ ->
+            p.headline
 
 
 {-| The car a car's post is about, at the head of its body: its maker's badge beside its
