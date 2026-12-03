@@ -71,7 +71,7 @@ pub mod Round.TestTimelineFeed {
             classes = Map.empty()
         };
         match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
-            case p :: Nil => Assert.assertTrue(p#body == Some(Node.PitStop((None, Some("Kamui KOBAYASHI"), "Kamui KOBAYASHI"))))
+            case p :: Nil => Assert.assertTrue(p#body == Some(Node.PitWindow(("7", Util.Duration.fromMillis(0), (None, Some("Kamui KOBAYASHI"), "Kamui KOBAYASHI")) :: Nil)))
             case _        => Assert.assertTrue(false)
         }
 
@@ -102,16 +102,16 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(List.map(p -> p#stamp, posts) == "10:00 · Lap 12" :: Nil);
         Assert.assertTrue(stopsOf(posts) == 3 :: Nil)
 
-    /// A stop beyond the gap opens its own window, and a window of one stop is that car's
-    /// own post.
+    /// A stop beyond the gap opens its own window, and a window of one stop is headed as the
+    /// stop it is.
     @Test
     def aStopBeyondTheGapIsTheCarsOwnPost(): Unit \ Assert =
         let posts = TimelineFeed.posts(driven(),
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(List.map(p -> p#stamp, posts) == "10:00 · Lap 12" :: "11:20 · Lap 12" :: Nil);
-        Assert.assertTrue(stopsOf(posts) == 2 :: 0 :: Nil);
+        Assert.assertTrue(stopsOf(posts) == 2 :: 1 :: Nil);
         Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
-            ("Pit Window", None) :: ("Pit Stop", Some("8")) :: Nil)
+            ("Pit Window", None) :: ("Pit Stop", None) :: Nil)
 
     /// A window closes ninety seconds after it opened, however steadily the stops keep
     /// arriving: past that the reader is watching the next wave.
@@ -120,10 +120,9 @@ pub mod Round.TestTimelineFeed {
         let posts = TimelineFeed.posts(driven(),
             stopAt(0, "5", 3) :: stopAt(29000, "6", 3) :: stopAt(58000, "7", 4) ::
             stopAt(87000, "8", 4) :: stopAt(95000, "9", 4) :: Nil);
-        Assert.assertTrue(stopsOf(posts) == 4 :: 0 :: Nil)
+        Assert.assertTrue(stopsOf(posts) == 4 :: 1 :: Nil)
 
-    /// A stop no window took is the car's own post, and the post carries the lane's time the
-    /// window spells beside its chips.
+    /// A lone stop carries the lane's time as any window's stop does.
     @Test
     def aLoneStopCarriesTheLanesTime(): Unit \ Assert =
         let f = {
@@ -132,7 +131,7 @@ pub mod Round.TestTimelineFeed {
             classes = Map.empty()
         };
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
-        Assert.assertTrue(List.map(p -> p#body, posts) == Some(Node.PitStop((Some(Util.Duration.fromMillis(41121)), None, "Antonio FUOCO"))) :: Nil)
+        Assert.assertTrue(List.map(p -> p#body, posts) == Some(Node.PitWindow(("8", Util.Duration.fromMillis(680000), (Some(Util.Duration.fromMillis(41121)), None, "Antonio FUOCO")) :: Nil)) :: Nil)
 
     /// A stop whose event names the out-lap -- the in-lap carried no mark of the pits -- is read
     /// a lap back, and so keeps its lane's time and both of its names.
@@ -146,7 +145,7 @@ pub mod Round.TestTimelineFeed {
         };
         let posts = TimelineFeed.posts(f, stopAt(95365, "12", 2) :: Nil);
         Assert.assertTrue(List.map(p -> p#body, posts) ==
-            Some(Node.PitStop((Some(Util.Duration.fromMillis(63000)), Some("Will STEVENS"), "Robin FRIJNS"))) :: Nil)
+            Some(Node.PitWindow(("12", Util.Duration.fromMillis(95365), (Some(Util.Duration.fromMillis(63000)), Some("Will STEVENS"), "Robin FRIJNS")) :: Nil)) :: Nil)
 
     /// Every stop of a window names the two drivers it ran between, the two one name where the
     /// stop kept its driver: the wave is drawn as one post, and a stop has nowhere else to say
@@ -190,15 +189,14 @@ pub mod Round.TestTimelineFeed {
             ("8", Util.Duration.fromMillis(21605000)) ::
             ("99", Util.Duration.fromMillis(21900000)) :: Nil))))
 
-    /// A lone finish is its car's own post, under the name of what happened: the car drawn
-    /// under it says the rest, so it has no body.
+    /// A lone finish is the chequered flag's post all the same, holding the one car that
+    /// took it.
     @Test
-    def aLoneFinishIsTheCarsOwnPost(): Unit \ Assert =
-        let f = { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty() };
-        match TimelineFeed.posts(f, finishAt(21600500, "7", 380) :: Nil) {
+    def aLoneFinishIsTheChequeredFlag(): Unit \ Assert =
+        match TimelineFeed.posts(noField(), finishAt(21600500, "7", 380) :: Nil) {
             case p :: Nil =>
-                Assert.assertTrue((p#headline, p#car) == ("Finished", Some("7")));
-                Assert.assertTrue(p#body == None)
+                Assert.assertTrue((p#headline, p#car) == ("Chequered Flag", None));
+                Assert.assertTrue(p#body == Some(Node.Finish(("7", Util.Duration.fromMillis(21600500)) :: Nil)))
             case _ => Assert.assertTrue(false)
         }
 
@@ -338,7 +336,7 @@ pub mod Round.TestTimelineFeed {
     @Test
     def aStopNamesTheDriversItHandedTheCarBetween(): Unit \ {Assert, IO} =
         let lines = eventsOf(sampleRawLaps());
-        Assert.assertTrue(lineHolding("\"component\": \"PitStop\"", lines));
+        Assert.assertTrue(lineHolding("\"component\": \"PitWindow\"", lines));
         Assert.assertTrue(lineHolding(
             "\"handedOver\": \"Will STEVENS\", \"driver\": \"Robin FRIJNS\"", lines))
 

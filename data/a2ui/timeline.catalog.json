@@ -63,21 +63,9 @@
       },
       "required": ["component", "driver", "time", "grain", "cells"]
     },
-    "PitStop": {
-      "type": "object",
-      "description": "One car's turn down the lane: how long the lane took where the round timed it, and the drivers it ran between. The post stands under the driver the car goes back out under, whoever that is, and names the driver it came in under where that was someone else. The renderer spells the time and shortens the names.",
-      "properties": {
-        "component": { "const": "PitStop" },
-        "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
-        "handedOver": { "type": "string", "description": "As the timing feed spells it. Present only where the stop changed driver." },
-        "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it." }
-      },
-      "required": ["component", "driver"],
-      "additionalProperties": false
-    },
     "PitWindow": {
       "type": "object",
-      "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time. A stop names the driver its car goes back out under, and the driver it came in under where that was someone else, since a wave is one post.",
+      "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. A lone stop is a window of one. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time. A stop names the driver its car goes back out under, and the driver it came in under where that was someone else, since a wave is one post.",
       "properties": {
         "component": { "const": "PitWindow" },
         "stops": {
@@ -100,7 +88,7 @@
     },
     "Finish": {
       "type": "object",
-      "description": "The cars that took the chequered flag, in the order they crossed the line, each at its own crossing. The renderer shows only the cars its race clock has reached, so the finish arrives one car at a time. The order is the line's, not the classification: a car laps down takes the flag wherever it crosses.",
+      "description": "The cars that took the chequered flag, in the order they crossed the line, each at its own crossing, however few took it. The renderer shows only the cars its race clock has reached, so the finish arrives one car at a time. The order is the line's, not the classification: a car laps down takes the flag wherever it crosses.",
       "properties": {
         "component": { "const": "Finish" },
         "finishers": {
@@ -184,7 +172,6 @@
         { "$ref": "#/components/CarPost" },
         { "$ref": "#/components/Text" },
         { "$ref": "#/components/FastestLap" },
-        { "$ref": "#/components/PitStop" },
         { "$ref": "#/components/PitWindow" },
         { "$ref": "#/components/Finish" },
         { "$ref": "#/components/Battle" }

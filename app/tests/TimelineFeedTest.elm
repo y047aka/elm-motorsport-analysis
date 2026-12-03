@@ -29,7 +29,7 @@ suite =
 -- THE BACKEND'S FILE
 
 
-{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car, a battle, a fastest lap, and a stop that changed driver.
+{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car, a battle, a fastest lap, and a lone stop that changed driver.
 -}
 cotaLines : String
 cotaLines =
@@ -38,7 +38,7 @@ cotaLines =
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "headline": "p1.headline" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "elapsed": 226693, "stamp": "3:46 · Lap 1", "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Battle", "chases": [{ "carNumber": "77", "driver": "Bernardo SOUSA", "ahead": "88", "aheadDriver": "Stefano GATTUSO", "msPerLap": 1041, "crossedAt": 226693 }] }] } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "headline": "p3.headline", "carNumber": "83", "body": "p3.body" }, { "id": "p3.headline", "component": "Text", "text": "Class Fastest Lap" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "headline": "p40.headline", "carNumber": "87", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitStop", "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "Post", "elapsed": 796461, "stamp": "13:16 · Lap 4", "headline": "p40.headline", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitWindow", "stops": [{ "carNumber": "87", "enteredAt": 796461, "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] }] } }"""
     ]
         |> String.join "\n"
 
@@ -71,8 +71,8 @@ backend =
                                 )
                           )
                         , ( ( "p40", 796461, "13:16 · Lap 4" )
-                          , ( Text "Pit Stop", Just "87" )
-                          , Just (PitStop { laneTime = Just 67461, seat = { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } })
+                          , ( Text "Pit Stop", Nothing )
+                          , Just (PitWindow [ { carNumber = "87", enteredAt = 796461, laneTime = Just 67461, seat = { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } } ])
                           )
                         ]
                     )
@@ -94,9 +94,6 @@ type alias Shapes =
     { posts : Int
     , carPosts : Int
     , headlinesAlone : Int
-    , stops : Int
-    , stopsLaneTime : Int
-    , stopsHandedOver : Int
     , windows : Int
     , windowStops : Int
     , windowStopsLaneTime : Int
@@ -124,22 +121,6 @@ shapes f =
         oneOr : Maybe a -> Int
         oneOr =
             Maybe.map (always 1) >> Maybe.withDefault 0
-
-        laneTimeOf p =
-            case p.body of
-                Just (PitStop { laneTime }) ->
-                    laneTime
-
-                _ ->
-                    Nothing
-
-        seatOf p =
-            case p.body of
-                Just (PitStop { seat }) ->
-                    Just seat
-
-                _ ->
-                    Nothing
 
         stopsOf p =
             case p.body of
@@ -181,18 +162,6 @@ shapes f =
     { posts = each (\_ -> 1)
     , carPosts = each (\p -> oneOr p.car)
     , headlinesAlone = each (\p -> 1 - oneOr p.body)
-    , stops =
-        each
-            (\p ->
-                case p.body of
-                    Just (PitStop _) ->
-                        1
-
-                    _ ->
-                        0
-            )
-    , stopsLaneTime = each (\p -> oneOr (laneTimeOf p))
-    , stopsHandedOver = each (\p -> seatOf p |> Maybe.andThen .handedOver |> oneOr)
     , windows =
         each
             (\p ->
@@ -261,15 +230,12 @@ shapes f =
 leMans : Shapes
 leMans =
     { posts = 970
-    , carPosts = 457
+    , carPosts = 53
     , headlinesAlone = 48
-    , stops = 404
-    , stopsLaneTime = 404
-    , stopsHandedOver = 129
-    , windows = 426
-    , windowStops = 1492
-    , windowStopsLaneTime = 1492
-    , windowStopsHandedOver = 482
+    , windows = 830
+    , windowStops = 1896
+    , windowStopsLaneTime = 1896
+    , windowStopsHandedOver = 611
     , finishes = 1
     , finishers = 49
     , battles = 61
@@ -284,15 +250,12 @@ leMans =
 cota : Shapes
 cota =
     { posts = 225
-    , carPosts = 171
+    , carPosts = 131
     , headlinesAlone = 28
-    , stops = 40
-    , stopsLaneTime = 40
-    , stopsHandedOver = 5
-    , windows = 29
-    , windowStops = 139
-    , windowStopsLaneTime = 139
-    , windowStopsHandedOver = 62
+    , windows = 69
+    , windowStops = 179
+    , windowStopsLaneTime = 179
+    , windowStopsHandedOver = 67
     , finishes = 1
     , finishers = 29
     , battles = 7
@@ -402,7 +365,16 @@ handBuiltTests =
         , refused "another catalog's surface is refused" (handBuilt { twoPosts | catalogId = "urn:another" } [ 1, 2 ] [])
         , refused "a component the catalog has none of is refused" (handBuilt twoPosts [ 1, 2 ] unknown)
         , refused "a stop that names no driver is refused"
-            (handBuilt twoPosts [ 1, 2 ] [ { id = "p0.body", component = "PitStop", properties = Dict.fromList [ ( "laneTime", Encode.int 1 ) ] } ])
+            (handBuilt twoPosts
+                [ 1, 2 ]
+                [ { id = "p0.body"
+                  , component = "PitWindow"
+                  , properties =
+                        Dict.fromList
+                            [ ( "stops", Encode.list identity [ Encode.object [ ( "carNumber", Encode.string "7" ), ( "enteredAt", Encode.int 1 ), ( "laneTime", Encode.int 1 ) ] ] ) ]
+                  }
+                ]
+            )
         , refused "a binding is refused, not read as the text it points at"
             (handBuilt { twoPosts | text = Encode.object [ ( "@path", Encode.string "/text" ) ] } [ 1, 2 ] [])
         , refused "a template is refused, not read as the posts it would make"

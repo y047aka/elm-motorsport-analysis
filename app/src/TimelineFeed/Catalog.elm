@@ -71,7 +71,6 @@ type alias Post =
 
 type Node
     = Text String
-    | PitStop { laneTime : Maybe Duration, seat : Seat }
     | Battle (List Chase)
     | FastestLap { driver : String, time : Duration, beat : Maybe Duration, segments : Segments }
     | PitWindow (List Stop)
@@ -200,11 +199,6 @@ node c =
             A2ui.required (Decode.list finisherDecoder) c "finishers"
                 |> Result.map Finish
 
-        "PitStop" ->
-            Result.map2 (\lane seat -> PitStop { laneTime = lane, seat = seat })
-                (A2ui.optional Decode.int c "laneTime")
-                (seatFrom c)
-
         "Battle" ->
             A2ui.required (Decode.list chaseDecoder) c "chases"
                 |> Result.map Battle
@@ -255,15 +249,6 @@ seatDecoder =
     Decode.map2 Seat
         (Decode.field "driver" Decode.string)
         (optionalNullableField "handedOver" Decode.string)
-
-
-{-| The same seat read off the properties of a component rather than out of a JSON object.
--}
-seatFrom : Component -> Result String Seat
-seatFrom c =
-    Result.map2 Seat
-        (string c "driver")
-        (A2ui.optional Decode.string c "handedOver")
 
 
 segments : Component -> Result String Segments

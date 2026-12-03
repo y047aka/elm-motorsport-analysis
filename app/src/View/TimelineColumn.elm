@@ -193,22 +193,14 @@ node compare cars carsByNumber clock n =
                 crossed =
                     List.filter (\f -> f.crossedAt <= clock) finishers
             in
-            byClass carsByNumber .carNumber finishRows carFinish crossed
+            byClass carsByNumber .carNumber (lone finishers) finishRows carFinish crossed
 
         Catalog.PitWindow stops ->
             let
                 reached =
                     List.filter (\s -> s.enteredAt <= clock) stops
             in
-            byClass carsByNumber .carNumber stopRows carStop reached
-
-        Catalog.PitStop { laneTime, seat } ->
-            [ Maybe.map (\t -> span [ Attributes.class "tabular-nums" ] [ text (Duration.toString t) ]) laneTime
-            , Just (text (seatText seat))
-            ]
-                |> List.filterMap identity
-                |> List.intersperse (text " · ")
-                |> span []
+            byClass carsByNumber .carNumber (lone stops) stopRows carStop reached
 
         Catalog.Battle chases ->
             battle compare cars clock chases
@@ -249,17 +241,25 @@ carsReached : Int -> Maybe Catalog.Node -> Maybe Int
 carsReached clock body =
     case body of
         Just (Catalog.PitWindow stops) ->
-            Just (List.length (List.filter (\s -> s.enteredAt <= clock) stops))
+            if lone stops then
+                Nothing
+
+            else
+                Just (List.length (List.filter (\s -> s.enteredAt <= clock) stops))
 
         Just (Catalog.Finish finishers) ->
-            Just (List.length (List.filter (\f -> f.crossedAt <= clock) finishers))
+            if lone finishers then
+                Nothing
+
+            else
+                Just (List.length (List.filter (\f -> f.crossedAt <= clock) finishers))
 
         _ ->
             Nothing
 
 
-{-| The car whose class stands beside a post's headline: the post's own car, or a battle's
-front car, as a fight is within one class.
+{-| The car whose class stands beside a post's headline: the post's own car, a battle's
+front car, as a fight is within one class, or the one car a lone stop or finish holds.
 -}
 classCar : Catalog.Post -> Maybe String
 classCar p =
@@ -270,8 +270,22 @@ classCar p =
         ( Nothing, Just (Catalog.Battle chases) ) ->
             List.head chases |> Maybe.map .ahead
 
+        ( Nothing, Just (Catalog.PitWindow [ stop ]) ) ->
+            Just stop.carNumber
+
+        ( Nothing, Just (Catalog.Finish [ finisher ]) ) ->
+            Just finisher.carNumber
+
         _ ->
             Nothing
+
+
+{-| Whether a post about the field holds a single car: a lone stop, or a flag one car took.
+It is drawn as that car's, with no count beside its headline and its class beside it instead.
+-}
+lone : List a -> Bool
+lone items =
+    List.length items == 1
 
 
 {-| The count beside a headline.
@@ -289,9 +303,12 @@ carCount n =
 each class named once above its cars, which `arrange` lays out. Within a class the cars keep
 the order the post lists them in, which is the order the clock reached them. A car the field
 has no row for stands in the last group, under no name.
+
+A post that holds one car `alone` names no class above it: its headline names it.
+
 -}
-byClass : Dict String Car -> (a -> String) -> String -> (Maybe Car -> a -> Html msg) -> List a -> Html msg
-byClass carsByNumber carNumberOf arrange draw items =
+byClass : Dict String Car -> (a -> String) -> Bool -> String -> (Maybe Car -> a -> Html msg) -> List a -> Html msg
+byClass carsByNumber carNumberOf alone arrange draw items =
     let
         carOf item =
             Dict.get (carNumberOf item) carsByNumber
@@ -303,7 +320,7 @@ byClass carsByNumber carNumberOf arrange draw items =
 
         group class_ =
             div [ Attributes.class "grid gap-y-0.5" ]
-                [ if class_ == Class.none then
+                [ if alone || class_ == Class.none then
                     text ""
 
                   else
