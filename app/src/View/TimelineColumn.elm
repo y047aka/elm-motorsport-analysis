@@ -205,7 +205,7 @@ node compare cars carsByNumber clock n =
                 reached =
                     stopsReached clock stops
             in
-            byClass carsByNumber .carNumber (lone reached) stopRows carStop reached
+            byClass carsByNumber .carNumber (lone reached) stopRows (carStop clock) reached
 
         Catalog.Battle chases ->
             battle compare cars clock chases
@@ -381,17 +381,38 @@ carFinish car f =
 {-| A stop of the window, a row of `stopRows`: its car's badge, the lap it came in on, how long
 the lane took, and to its right the driver it goes back out under -- with the one it came
 in under, where the stop changed driver. Its class is the group it stands in.
+
+How long the lane took and who took the car back out are known once the car leaves the lane,
+so until the clock reaches that the row says the car is in the lane, under the driver it came
+in under.
+
 -}
-carStop : Maybe Car -> Catalog.Stop -> Html msg
-carStop car s =
+carStop : Int -> Maybe Car -> Catalog.Stop -> Html msg
+carStop clock car s =
+    let
+        out =
+            s.enteredAt + s.laneTime <= clock
+    in
     div [ Attributes.class "col-span-4 grid grid-cols-subgrid items-center" ]
         [ badge car s.carNumber
         , span [ Attributes.class "text-right tabular-nums text-muted-foreground" ]
             [ text (lapShort s.lap) ]
-        , span [ Attributes.class "tabular-nums text-muted-foreground" ]
-            [ text (minutesAndSeconds s.laneTime) ]
+        , if out then
+            span [ Attributes.class "tabular-nums text-muted-foreground" ]
+                [ text (minutesAndSeconds s.laneTime) ]
+
+          else
+            span [ Attributes.class "text-[11px] italic text-muted-foreground" ]
+                [ text "In lane" ]
         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
-            [ text (seatText s.seat) ]
+            [ text
+                (if out then
+                    seatText s.seat
+
+                 else
+                    shortName (Maybe.withDefault s.seat.driver s.seat.handedOver)
+                )
+            ]
         ]
 
 
