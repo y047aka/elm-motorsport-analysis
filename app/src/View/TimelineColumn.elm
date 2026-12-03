@@ -188,6 +188,9 @@ node compare cars carsByNumber clock n =
         Catalog.Text string ->
             text string
 
+        Catalog.Lap lap ->
+            span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (lapName lap) ]
+
         Catalog.Finish finishers ->
             let
                 crossed =
@@ -205,11 +208,12 @@ node compare cars carsByNumber clock n =
         Catalog.Battle chases ->
             battle compare cars clock chases
 
-        Catalog.FastestLap { driver, time, beat, segments } ->
+        Catalog.FastestLap { driver, time, lap, beat, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
                 [ span []
                     (List.intersperse (text " · ") [ driverName driver, fastestTime time ]
                         ++ (beat |> Maybe.map (\record -> [ text " ", gain (time - record) ]) |> Maybe.withDefault [])
+                        ++ [ span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (" · " ++ lapName lap) ] ]
                     )
                 , case segments of
                     Catalog.ByMiniSectors miniSectors ->
@@ -338,12 +342,12 @@ finishRows =
     "flex flex-wrap gap-x-2.5 gap-y-0.5"
 
 
-{-| A window's stops stand one to a row, in three columns every row of the class shares: the
-car, the lane's time, and the driver.
+{-| A window's stops stand one to a row, in four columns every row of the class shares: the
+car, the lap it came in on, the lane's time, and the driver.
 -}
 stopRows : String
 stopRows =
-    "grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5"
+    "grid grid-cols-[auto_auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5"
 
 
 {-| A car that took the flag: its maker's badge beside its number. Its class is the group it
@@ -354,19 +358,28 @@ carFinish car f =
     badge car f.carNumber
 
 
-{-| A stop of the window, a row of `stopRows`: its car's badge, how long the lane took where
-the round timed it, and to its right the driver it goes back out under -- with the one it came
+{-| A stop of the window, a row of `stopRows`: its car's badge, the lap it came in on, how long
+the lane took, and to its right the driver it goes back out under -- with the one it came
 in under, where the stop changed driver. Its class is the group it stands in.
 -}
 carStop : Maybe Car -> Catalog.Stop -> Html msg
 carStop car s =
-    div [ Attributes.class "col-span-3 grid grid-cols-subgrid items-center" ]
+    div [ Attributes.class "col-span-4 grid grid-cols-subgrid items-center" ]
         [ badge car s.carNumber
+        , span [ Attributes.class "text-right tabular-nums text-muted-foreground" ]
+            [ text (lapName s.lap) ]
         , span [ Attributes.class "tabular-nums text-muted-foreground" ]
             [ text (laneClock s.laneTime) ]
         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
             [ text (seatText s.seat) ]
         ]
+
+
+{-| A lap as a post names it: `Lap 23`.
+-}
+lapName : Int -> String
+lapName lap =
+    "Lap " ++ String.fromInt lap
 
 
 {-| A lane's time to the second, with the minutes always written so every row of a window

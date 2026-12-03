@@ -71,8 +71,9 @@ type alias Post =
 
 type Node
     = Text String
+    | Lap Int
     | Battle (List Chase)
-    | FastestLap { driver : String, time : Duration, beat : Maybe Duration, segments : Segments }
+    | FastestLap { driver : String, time : Duration, lap : Int, beat : Maybe Duration, segments : Segments }
     | PitWindow (List Stop)
     | Finish (List Finisher)
 
@@ -87,13 +88,14 @@ type alias Seat =
     }
 
 
-{-| One car's turn down the lane, when, and how long the lane took: the app shows the stops
+{-| One car's turn down the lane, when, the lap it came in on, and how long the lane took: the app shows the stops
 of a window its own clock has reached. The round times every stop. A stop names the driver
 its car goes back out under, since a wave is drawn as one post.
 -}
 type alias Stop =
     { carNumber : CarNumber
     , enteredAt : Duration
+    , lap : Int
     , laneTime : Duration
     , seat : Seat
     }
@@ -191,6 +193,9 @@ node c =
         "Text" ->
             Result.map Text (string c "text")
 
+        "Lap" ->
+            Result.map Lap (int_ c "lap")
+
         "PitWindow" ->
             A2ui.required (Decode.list stopDecoder) c "stops"
                 |> Result.map PitWindow
@@ -204,9 +209,10 @@ node c =
                 |> Result.map Battle
 
         "FastestLap" ->
-            Result.map4 (\driver time beat segments_ -> FastestLap { driver = driver, time = time, beat = beat, segments = segments_ })
+            Result.map5 (\driver time lap beat segments_ -> FastestLap { driver = driver, time = time, lap = lap, beat = beat, segments = segments_ })
                 (string c "driver")
                 (int_ c "time")
+                (int_ c "lap")
                 (A2ui.optional Decode.int c "beat")
                 (segments c)
 
@@ -216,9 +222,10 @@ node c =
 
 stopDecoder : Decoder Stop
 stopDecoder =
-    Decode.map4 Stop
+    Decode.map5 Stop
         (Decode.field "carNumber" Decode.string)
         (Decode.field "enteredAt" Decode.int)
+        (Decode.field "lap" Decode.int)
         (Decode.field "laneTime" Decode.int)
         seatDecoder
 
