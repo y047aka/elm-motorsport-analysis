@@ -16,6 +16,8 @@ import Html.Attributes as Attributes exposing (attribute)
 import Html.Events exposing (onClick)
 import Html.Lazy
 import List.Extra
+import Motorsport.Chart.Common as ChartCommon
+import Motorsport.Chart.GapChart as GapChart
 import Motorsport.Class as Class exposing (Class)
 import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
@@ -121,18 +123,18 @@ posts earlier compare model cars feed occurred bucket =
         (Array.slice 0 occurred feed.posts
             |> Array.toList
             |> List.reverse
-            |> List.map (post compare carsByNumber bucket)
+            |> List.map (post compare cars carsByNumber bucket)
         )
 
 
-post : (List String -> msg) -> Dict String Car -> Int -> Catalog.Post -> Feed.Post msg
-post compare carsByNumber bucket p =
+post : (List String -> msg) -> List Car -> Dict String Car -> Int -> Catalog.Post -> Feed.Post msg
+post compare cars carsByNumber bucket p =
     let
         clock =
             bucket * Feed.step
 
         body =
-            Maybe.map (node compare carsByNumber clock >> List.singleton) p.body
+            Maybe.map (node compare cars carsByNumber clock >> List.singleton) p.body
                 |> Maybe.withDefault []
 
         about =
@@ -145,18 +147,18 @@ post compare carsByNumber bucket p =
         case ( carsReached clock p.body, classCar p |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
             ( Just n, _ ) ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
-                    [ node compare carsByNumber clock p.headline
+                    [ node compare cars carsByNumber clock p.headline
                     , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ] [ text (carCount n) ]
                     ]
 
             ( Nothing, Just car ) ->
                 span [ Attributes.class "flex items-center gap-x-2" ]
-                    [ node compare carsByNumber clock p.headline
+                    [ node compare cars carsByNumber clock p.headline
                     , ClassMark.name car.metadata.class
                     ]
 
             ( Nothing, Nothing ) ->
-                node compare carsByNumber clock p.headline
+                node compare cars carsByNumber clock p.headline
     , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
     , stamp = p.stamp
@@ -178,8 +180,8 @@ subject carNumber car =
 {-| A post's body, or its headline.
 Cars are looked up in the field, so a body naming a second car is drawn with its badge.
 -}
-node : (List String -> msg) -> Dict String Car -> Int -> Catalog.Node -> Html msg
-node compare carsByNumber clock n =
+node : (List String -> msg) -> List Car -> Dict String Car -> Int -> Catalog.Node -> Html msg
+node compare cars carsByNumber clock n =
     case n of
         Catalog.Text string ->
             text string
@@ -207,7 +209,7 @@ node compare carsByNumber clock n =
                 |> span []
 
         Catalog.Battle chases ->
-            battle compare carsByNumber clock chases
+            battle compare cars carsByNumber clock chases
 
         Catalog.FastestLap { driver, time, beat, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
@@ -383,25 +385,21 @@ badge car carNumber =
 {-| A battle's post: the train of cars the clock has reached, front first, each with who
 drove it on the lap and the rate it is closing on the car above it, and the press that opens
 them in a column of their own. A car closing on one the clock has not shown yet is drawn under the car it is chasing.
--}
-battle : (List String -> msg) -> Dict String Car -> Int -> List Catalog.Chase -> Html msg
-battle compare cars clock chases =
-    let
-        rows =
-            chases
-                |> List.filter (\c -> c.crossedAt <= clock)
-                |> List.foldl
-                    (\c acc ->
-                        if List.head acc |> Maybe.map .carNumber |> (==) (Just c.ahead) then
-                            { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap } :: acc
 
-                        else
-                            { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap }
-                                :: { carNumber = c.ahead, driver = c.aheadDriver, rate = Nothing }
-                                :: acc
-                    )
-                    []
-                |> List.reverse
+Under the train, the gap chart of its cars over the laps up to its latest chase the clock
+has reached. The chart stands still while the clock runs on, so it is drawn lazily: of the
+three it is drawn from, the field and the chases are held across renders and the count of
+chases reached is a number, so it is drawn again only when a car joins the train.
+
+-}
+battle : (List String -> msg) -> List Car -> Dict String Car -> Int -> List Catalog.Chase -> Html msg
+battle compare field cars clock chases =
+    let
+        reached =
+            List.filter (\c -> c.crossedAt <= clock) chases
+
+        rows =
+            train reached
 
         carNumbers =
             List.map .carNumber rows
@@ -433,8 +431,129 @@ battle compare cars clock chases =
                         text ""
                 ]
     in
-    div [ Attributes.class "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5" ]
-        (List.indexedMap row rows)
+    div [ Attributes.class "grid gap-y-1.5" ]
+        [ div [ Attributes.class "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5" ]
+            (List.indexedMap row rows)
+        , Html.Lazy.lazy3 battleGap field chases (List.length reached)
+        ]
+
+
+{-| A train's cars, front first, each with who drove it and the rate it is closing on the
+car above it; the front car closes on nobody shown.
+-}
+train : List Catalog.Chase -> List { carNumber : String, driver : String, rate : Maybe Int }
+train chases =
+    chases
+        |> List.foldl
+            (\c acc ->
+                if List.head acc |> Maybe.map .carNumber |> (==) (Just c.ahead) then
+                    { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap } :: acc
+
+                else
+                    { carNumber = c.carNumber, driver = c.driver, rate = Just c.msPerLap }
+                        :: { carNumber = c.ahead, driver = c.aheadDriver, rate = Nothing }
+                        :: acc
+            )
+            []
+        |> List.reverse
+
+
+{-| The gap chart of a train, as the battle's column of its own draws it: the train's cars
+measured against the mean of the class-mates from two ahead of its front car to two behind
+its last, over the `battleLaps` laps up to the one its latest chase reached was posted on.
+
+The chases reached are the first `reached` to have opened. The range ends on the lap of a
+chase the clock has reached, so the chart shows nothing past the post's moment, and nothing
+it is told changes while the clock runs on. The class-mates are placed as they ran on that
+lap, read off the positions the laps carry.
+
+-}
+battleGap : List Car -> List Catalog.Chase -> Int -> Html msg
+battleGap field chases reached =
+    let
+        opened =
+            List.sortBy .crossedAt chases |> List.take reached
+
+        trainCars =
+            train (List.filter (\c -> List.member c opened) chases)
+                |> List.filterMap (\row -> List.Extra.find (\car -> car.metadata.carNumber == row.carNumber) field)
+
+        lapOf latest =
+            List.Extra.find (\car -> car.metadata.carNumber == latest.carNumber) field
+                |> Maybe.andThen (.laps >> List.filter (\lap -> Instant.toDuration lap.elapsed <= latest.crossedAt) >> List.Extra.last)
+                |> Maybe.map .lap
+
+        chart lap =
+            let
+                range =
+                    { first = max 1 (lap - battleLaps + 1), last = lap }
+            in
+            GapChart.gapAmongLaps range
+                { drawn =
+                    List.map2
+                        (\car pattern ->
+                            { carNumber = car.metadata.carNumber
+                            , color = car.metadata.manufacturer.color
+                            , laps = car.laps
+                            , pattern = pattern
+                            }
+                        )
+                        trainCars
+                        (ChartCommon.patterns (List.map (.metadata >> .manufacturer >> .color) trainCars))
+                , among = List.map .laps (aroundOnLap lap field trainCars)
+                }
+    in
+    List.Extra.last opened
+        |> Maybe.andThen lapOf
+        |> Maybe.andThen chart
+        |> Maybe.withDefault (text "")
+
+
+{-| How many laps a battle's gap chart reaches back: the laps the battle was read off and as
+many again before them.
+-}
+battleLaps : Int
+battleLaps =
+    10
+
+
+{-| The class-mates from two ahead of the train's front car to two behind its last, as they
+ran on the lap: the group its gaps are measured against. A car that ran no such lap is in no
+place on it.
+-}
+aroundOnLap : Int -> List Car -> List Car -> List Car
+aroundOnLap lap field trainCars =
+    let
+        placed =
+            List.head trainCars
+                |> Maybe.map
+                    (\front ->
+                        field
+                            |> List.filter (\car -> car.metadata.class == front.metadata.class)
+                            |> List.filterMap
+                                (\car ->
+                                    List.Extra.find (\l -> l.lap == lap) car.laps
+                                        |> Maybe.andThen .position
+                                        |> Maybe.map (\position -> ( position, car ))
+                                )
+                            |> List.sortBy Tuple.first
+                            |> List.map Tuple.second
+                    )
+                |> Maybe.withDefault []
+
+        places =
+            List.filterMap
+                (\car -> List.Extra.findIndex (\other -> other.metadata.carNumber == car.metadata.carNumber) placed)
+                trainCars
+    in
+    case ( List.minimum places, List.maximum places ) of
+        ( Just front, Just back ) ->
+            placed
+                |> List.drop (max 0 (front - 2))
+                |> List.take (back - max 0 (front - 2) + 3)
+
+        _ ->
+            trainCars
 
 
 {-| How much a fastest lap took off the record it beat, signed as the time it moved the

@@ -1,4 +1,4 @@
-module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline, gapAmongView)
+module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline, gapAmongView, gapAmongLaps)
 
 {-| The relative-gap chart: [`RelativeGap`](Motorsport-Analysis-RelativeGap)
 drawn full-width with axes ([`gapChartView`](#gapChartView)) or at card size
@@ -8,9 +8,9 @@ Both are given the cars as [`Rivals`](Motorsport-Analysis-Rivals) and take a
 wider ring of it to baseline on than they draw; how much wider, and why, is
 [`drawnRivals`](#drawnRivals).
 
-[`gapAmongView`](#gapAmongView) draws a set of cars the caller names, measured against a group the caller names too.
+[`gapAmongView`](#gapAmongView) draws a set of cars the caller names, measured against a group the caller names too; [`gapAmongLaps`](#gapAmongLaps) draws the same off laps the caller hands over.
 
-@docs gapChartView, gapSparkline, gapAmongView
+@docs gapChartView, gapSparkline, gapAmongView, gapAmongLaps
 
 -}
 
@@ -151,16 +151,48 @@ gapAmongView range snapshot { drawn, among } =
     let
         lapHistory =
             Snapshot.lapHistory snapshot
+    in
+    gapAmongLaps range
+        { drawn =
+            List.map
+                (\{ car, pattern } ->
+                    { carNumber = car.metadata.carNumber
+                    , color = car.metadata.manufacturer.color
+                    , laps = historyOf lapHistory car
+                    , pattern = pattern
+                    }
+                )
+                drawn
+        , among = List.map (historyOf lapHistory) among
+        }
 
+
+{-| [`gapAmongView`](#gapAmongView) read off each car's laps rather than a snapshot: each car drawn as its number, its colour, its laps and its pattern, and `among` as the laps of each car of the group.
+
+The laps are taken as they are given, so a chart of a moment past is drawn from laps cut off at it, or from a range that ends there.
+
+-}
+gapAmongLaps : LapRange -> { drawn : List { carNumber : String, color : String, laps : List Lap, pattern : Pattern }, among : List (List Lap) } -> Maybe (Html msg)
+gapAmongLaps range { drawn, among } =
+    let
         plotted =
             among
-                |> List.concatMap (historyOf lapHistory)
+                |> List.concat
                 |> RelativeGap.baseline range
                 |> Maybe.map
                     (\baseline ->
                         plotGaps
                             { baseline = baseline
-                            , display = List.map (.car >> carLine range lapHistory Focused) drawn
+                            , display =
+                                List.map
+                                    (\car ->
+                                        { color = car.color
+                                        , emphasis = Focused
+                                        , carNumber = car.carNumber
+                                        , laps = LapRange.within range car.laps
+                                        }
+                                    )
+                                    drawn
                             }
                     )
                 |> Maybe.withDefault []
