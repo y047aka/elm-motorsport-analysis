@@ -77,7 +77,7 @@
         circuitData = circuit-maps-3d.packages.${system}.default;
 
         codegen = import ./nix/codegen.nix { inherit circuitData; };
-        inherit (codegen) syncCircuitData generateElm generateBenchmarks;
+        inherit (codegen) syncCircuitData generateElm generateTestFixtures generateBenchmarks;
 
         # Where the CLI and the server compute when the caller names nowhere
         # else. The file is in the working copy rather than under /tmp, so the
@@ -213,7 +213,7 @@
         apps = {
           dev                  = { type = "app"; program = "${mkNodeApp "dev"                  "${syncCircuitData}\n${generateElm}\ncd app && pnpm start"}/bin/dev";                                     meta.description = "Start Vite dev server (localhost:1234)"; };
           build                = { type = "app"; program = "${mkNodeApp "build"                "${syncCircuitData}\n${generateElm}\ncd app && pnpm run build"}/bin/build";                               meta.description = "Production build"; };
-          test                 = { type = "app"; program = "${mkNodeApp "test"                 "${syncCircuitData}\n${generateElm}\ncd app && elm-test && cd ../package && elm-verify-examples && elm-test"}/bin/test";           meta.description = "Run Elm tests: the app's, then the package's (on the served geometry bytes, via elm-verify-examples + elm-test)"; };
+          test                 = { type = "app"; program = "${mkNodeApp "test"                 "${syncCircuitData}\n${generateElm}\n${generateTestFixtures}\ncd app && elm-test && cd ../package && elm-verify-examples && elm-test"}/bin/test";           meta.description = "Run Elm tests: the app's, then the package's (on the served geometry bytes, via elm-verify-examples + elm-test)"; };
           test-vrt             = { type = "app"; program = "${vrt.mkApp "test-vrt" vrtTestCmd}/bin/test-vrt";                     meta.description = "Run Playwright VRT tests"; };
           update-snapshots-vrt = { type = "app"; program = "${vrt.mkApp "update-snapshots-vrt" vrtUpdateCmd}/bin/update-snapshots-vrt"; meta.description = "Update Playwright VRT snapshots"; };
           update-snapshots-ci  = { type = "app"; program = "${vrt.updateSnapshotsCiApp}/bin/update-snapshots-ci";                                                             meta.description = "Re-render the VRT baselines on CI's Linux and push them onto this branch"; };

@@ -105,13 +105,19 @@ rec {
     done
   '';
 
-  # `app/codegen`'s output — `app/generated/`, and the package's `TestHelpers/Survey/` and `TestHelpers/Map/` — is not committed, so every command that compiles the app or its tests writes it first; elm-codegen comes from `app/node_modules`.
+  # `app/codegen`'s output is not committed, so every command that compiles the app writes it first; elm-codegen comes from `app/node_modules`.
   # elm-codegen 0.6 exits 0 when the generator itself does not compile, so the old output is removed first: a broken generator then fails the app's compile by module name instead of leaving last run's table in place.
-  # Both fixtures generators read the pinned input, so no caller runs `syncCircuitData` for them, and the helper modules are removed with `app/generated/` so a circuit dropped upstream leaves none behind.
+  # One elm-codegen run costs about a second whatever its flags hold, so a command pays for the generators it runs, not for the bytes they read.
   generateElm = ''
-    rm -rf app/generated package/tests/Motorsport/TestHelpers/Survey package/tests/Motorsport/TestHelpers/Map app/tests/TestHelpers
+    rm -rf app/generated
     (cd app && pnpm exec elm-codegen run --flags-from ../data/wec/manufacturers.json --output generated)
     (cd app && pnpm exec elm-codegen run codegen/Calendar.elm --flags-from ../data/wec/calendar.json --output generated)
+  '';
+
+  # The fixtures are read by `.#test` alone: `app/elm.json`'s source directories are `src`, `../package/src` and `generated`, so no build reaches them, and `generateElm` reading a kept round's `_timeline.jsonl` would fail `.#build` over a round a checkout does not keep.
+  # Both generators read the pinned input, so no caller runs `syncCircuitData` for them, and the helper modules are removed so a circuit dropped upstream leaves none behind.
+  generateTestFixtures = ''
+    rm -rf package/tests/Motorsport/TestHelpers/Survey package/tests/Motorsport/TestHelpers/Map app/tests/TestHelpers
     (cd app && pnpm exec elm-codegen run codegen/TestFixtures.elm --flags-from ${testFixtureFlags} --output ../package/tests)
     (cd app && pnpm exec elm-codegen run codegen/ServedFeed.elm --flags-from ${servedFeedFlags} --output ../app/tests)
   '';
