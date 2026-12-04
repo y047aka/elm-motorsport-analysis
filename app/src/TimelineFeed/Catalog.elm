@@ -10,8 +10,8 @@ The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their p
 `TimelineFeedTest` reads both kept rounds' own `_timeline.jsonl` -- the bytes `app/codegen/ServedFeed.elm` puts into the app's tests -- back through this reading, so a property the two sides spell differently fails there. A component no kept round writes is still read here by hand.
 
 A component whose properties are not what the catalog says is refused, and so is a driver
-named by nothing a name can be read from: a driver is read into a `Driver` here, as the laps
-are, so every name the timeline draws is spelled by `Motorsport.Driver`.
+named by nothing a name can be read from: drivers are read with `Decode.Driver.decoder`, as
+the laps are.
 
 @docs catalogId
 @docs Feed, Post, Node, Stop, Seat, Finisher, Chase, Segments, Rating

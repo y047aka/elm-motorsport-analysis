@@ -1,8 +1,6 @@
-/// The round's timeline as the feed says it: each event beside the lap it fell on, where
-/// that lap is drawn -- who drove it and how each of its times read against the records as
-/// they stood the moment the event fell.
-///
-/// Which events happened is `Round.Timeline`'s; what is read here is the laps they fell on.
+/// What the laps the timeline's events fell on say beside them: who drove each, and how its
+/// times read against the records as they stood the moment the event fell. Which events
+/// happened is `Round.Timeline`'s.
 pub mod Round.TimelineDetail {
     use Sqlitefx.DbErr
     use Sqlitefx.DbError.DbErrorKind
@@ -37,8 +35,6 @@ pub mod Round.TimelineDetail {
         let happening = Round.Timeline.read(entry);
         let cells = lapCells(entry, List.filterMap(lapOf, happening));
         happening |> List.map(beside(seats, index, cells))
-
-    // -------------------------------------------------- the laps events fell on
 
     /// One time of the lap an event fell on, beside the two baselines it reads
     /// against: `fastest`, the field's record as it stood the moment the event fell,

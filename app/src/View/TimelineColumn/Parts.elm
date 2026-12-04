@@ -1,7 +1,7 @@
 module View.TimelineColumn.Parts exposing (badge, byNumber, lapName, minutesAndSeconds)
 
 {-| What the timeline's posts are drawn from whatever they are about: a car's badge, and a lap
-and a span of time as the posts write them. A driver is spelled by `Motorsport.Driver`.
+and a span of time as the posts write them.
 -}
 
 import Dict exposing (Dict)

@@ -583,8 +583,7 @@ pub mod Round.TimelineFeed {
         let (name, properties) = nodeParts(node);
         component(id, name, properties)
 
-    /// A node as it is written: the component it is and its properties. Two nodes are the
-    /// same where they write the same.
+    /// A node as it is written: the component it is and its properties.
     pub def nodeJson(node: Node): Json =
         let (name, properties) = nodeParts(node);
         JObject(("component", JString(name)) :: properties)

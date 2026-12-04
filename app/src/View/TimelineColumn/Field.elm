@@ -32,7 +32,7 @@ finish carsByNumber finishers =
 
 
 {-| The driver the stop's post stands under, and the one it came in under where that was
-someone else, spelled the way the app spells a driver.
+someone else.
 -}
 seatText : Catalog.Seat -> String
 seatText { driver, handedOver } =
@@ -45,7 +45,6 @@ seatText { driver, handedOver } =
 
 
 {-| Whether a window holds a single stop by the clock.
-It is drawn as that car's, with no class above its row: the headline names it.
 -}
 lone : List a -> Bool
 lone items =
@@ -118,8 +117,7 @@ carFinish car f =
 the lane took, and to its right the driver it goes back out under -- with the one it came
 in under, where the stop changed driver. Its class is the group it stands in.
 
-A car still in the lane is in the lane, beside the same driver or change of driver: the
-driver it goes back out under is waiting in the box as it comes in.
+A car still in the lane reads "In lane" where the lane's time will stand.
 
 -}
 carStop : Maybe Car -> AsOf.Stop -> Html msg

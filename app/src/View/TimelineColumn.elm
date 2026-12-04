@@ -122,8 +122,6 @@ posts earlier compare model cars feed occurred bucket =
         )
 
 
-{-| A post as `AsOf` hands it over: what of it the clock has reached, and nothing else.
--}
 post : (List String -> msg) -> List Car -> Dict String Car -> AsOf.Post -> Feed.Post msg
 post compare cars carsByNumber p =
     let

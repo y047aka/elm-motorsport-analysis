@@ -53,8 +53,7 @@ type alias Post =
 
 
 {-| What stands beside a post's headline: how many cars a post about the field holds by then,
-which its headline counts; or the class of the car the post is about; or nothing. A post
-counts its cars or names a class, never both.
+which its headline counts; or the class of the car the post is about; or nothing.
 -}
 type Beside
     = CarCount Int

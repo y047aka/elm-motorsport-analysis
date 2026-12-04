@@ -47,8 +47,8 @@ pub mod Motorsport.Timeline {
         lapTime   = Duration
     }
 
-    /// One car's event, at the crossing it fell at, on the lap that crossing made. A car's
-    /// event always names its lap, and these are what `Round.Timeline` reads off the laps.
+    /// One car's event, at the crossing it fell at, on the lap that crossing made: a car's
+    /// event always names its lap.
     pub def ofCar(carNumber: String, carEvent: CarEvent, elapsed: Duration, lap: Int32): Event =
         { elapsed = elapsed, eventType = EventType.Of(carNumber, carEvent), lap = Some(lap) }
 

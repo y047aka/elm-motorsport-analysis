@@ -19,8 +19,7 @@ pub mod Round.TestTimelineFeed {
 
     def noField(): TimelineFeed.Field = { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty() }
 
-    /// A post's body as it is written: `Node` derives no `Eq`, and two bodies are the same
-    /// where they write the same.
+    /// A post's body as it is written, which is what two bodies are compared by: see `Node`.
     def written(body: Option[Node]): Option[Json] =
         Option.map(TimelineFeed.nodeJson, body)
 
