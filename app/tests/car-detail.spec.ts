@@ -290,8 +290,24 @@ test.describe('Car Detail Visual Tests', () => {
     await selectOnlyCar(page, '83');
   });
 
+  // One test rather than three: each costs the page and `selectOnlyCar` over again, and what follows the screenshot reads the same panel without redrawing it first.
   test('should render the selected car with its rivals ahead and behind', async ({ page }) => {
     await expect(page.locator(DETAIL)).toHaveScreenshot('selected-car-with-rivals.png');
+
+    await test.step('the panel sections stand in their order', async () => {
+      const sections = await page.locator(DETAIL).locator('h3').allTextContents();
+      expect(sections.map((s) => s.replace(/[^A-Za-z ]/g, '').trim()))
+        .toEqual(['Rivals', 'Lap times', 'Comparison', 'Stints', 'Log']);
+    });
+
+    await test.step('the car is kept when its own row is clicked again', async () => {
+      // Forced: the row is marked and carries no handler, and what is being
+      // tested is the press rather than whether it is offered.
+      await standingsRow(page, '83').click({ force: true });
+      await expect(standingsRow(page, '83')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator(DETAIL)).toHaveCount(1);
+      await expect(page.locator(DETAIL)).toContainText('AF Corse');
+    });
   });
 
   test('should render the position progression chart', async ({ page }) => {
@@ -307,21 +323,6 @@ test.describe('Car Detail Visual Tests', () => {
   test('should draw the car\'s own curve over its rivals\' in the distribution', async ({ page }) => {
     await page.locator(DETAIL).getByRole('button', { name: 'Lap time' }).click();
     await expect(section(page, 'Comparison')).toHaveScreenshot('distribution-tab.png');
-  });
-
-  test('should hold the panel sections in their order', async ({ page }) => {
-    const sections = await page.locator(DETAIL).locator('h3').allTextContents();
-    expect(sections.map((s) => s.replace(/[^A-Za-z ]/g, '').trim()))
-      .toEqual(['Rivals', 'Lap times', 'Comparison', 'Stints', 'Log']);
-  });
-
-  test('should keep the car it was given when its own row is clicked again', async ({ page }) => {
-    // Forced: the row is marked and carries no handler, and what is being
-    // tested is the press rather than whether it is offered.
-    await standingsRow(page, '83').click({ force: true });
-    await expect(standingsRow(page, '83')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator(DETAIL)).toHaveCount(1);
-    await expect(page.locator(DETAIL)).toContainText('AF Corse');
   });
 
   test('should read the legend down the order, not out from the picked car', async ({ page }) => {
