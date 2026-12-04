@@ -119,13 +119,13 @@ pub mod Round.TimelineFeed {
 
     /// What a post reads off the round beside its event: who drove each of a car's laps,
     /// how long the lane took on each of a car's out-laps, and which class each car runs in.
-    pub type alias Field = {
+    pub type alias LapFacts = {
         drivers = Map[(String, Int32), String],
         lanes   = Map[(String, Int32), Duration],
         classes = Map[String, String]
     }
 
-    pub def field(laps: List[Placed]): Field =
+    pub def lapFacts(laps: List[Placed]): LapFacts =
         {
             drivers = laps
                 |> List.foldLeft((acc, placed) ->
@@ -157,7 +157,7 @@ pub mod Round.TimelineFeed {
     /// time, the same way. The finishes are one post, the chequered flag's, standing at the
     /// first car's crossing and holding every car that took the flag. Which of them the app
     /// shows, its race clock decides.
-    pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
+    pub def posts(f: LapFacts, timeline: List[Detailed]): List[Post] =
         let items = List.zipWithIndex(timeline);
         let postings = List.map(postingOf(f), items);
         let asides = asidesOf(f, items);
@@ -178,7 +178,7 @@ pub mod Round.TimelineFeed {
         case AtFlag(Int32, Finisher)
     }
 
-    def postingOf(f: Field, item: (Int32, Detailed)): Posting =
+    def postingOf(f: LapFacts, item: (Int32, Detailed)): Posting =
         let (seq, detailed) = item;
         let event = detailed#event;
         match event#eventType {
@@ -232,7 +232,7 @@ pub mod Round.TimelineFeed {
 
     /// The asides, by the `seq` of the event each is about. A fastest lap and a flag are
     /// never the same event, so the two never share a `seq`.
-    def asidesOf(f: Field, items: List[(Int32, Detailed)]): Map[Int32, Aside] =
+    def asidesOf(f: LapFacts, items: List[(Int32, Detailed)]): Map[Int32, Aside] =
         Map.union(
             Map.map(Aside.Beat, beaten(f, items)),
             Map.map(Aside.Lifted, liftedAt(items)))
@@ -242,7 +242,7 @@ pub mod Round.TimelineFeed {
     /// an event, so the one before is the record as it stood. The class's first timed lap
     /// beat nothing, and is absent. The classes are read off the same laps as the fastest laps
     /// are, so a fastest lap of a car with no class is a bug.
-    def beaten(f: Field, items: List[(Int32, Detailed)]): Map[Int32, Duration] =
+    def beaten(f: LapFacts, items: List[(Int32, Detailed)]): Map[Int32, Duration] =
         let step = (acc, item) -> {
             let (standing, beat) = acc;
             let timed = snd(item)#detail |> Option.flatMap(d -> d#lap#time);
@@ -319,7 +319,7 @@ pub mod Round.TimelineFeed {
     /// a car a lap back is in no battle with it. A battle names the lap it fell on, and the
     /// feed names the driver of every lap, so a battle with no lap or a lap nobody drove is a
     /// bug.
-    def battleDriver(f: Field, carNumber: String, lap: Option[Int32]): String =
+    def battleDriver(f: LapFacts, carNumber: String, lap: Option[Int32]): String =
         match lap {
             case None    => bug!("a battle with no lap: a car's event names the lap it fell on")
             case Some(n) =>
@@ -415,7 +415,7 @@ pub mod Round.TimelineFeed {
     /// The post a window is: its first stop's instant, and the whole wave. Every window is
     /// headed alike, however many stops it holds: the app reveals the stops one by one, and a
     /// headline that said how many were coming would say it before they came.
-    def windowPost(f: Field, window: List[StopEvent]): Option[(Int32, Post)] =
+    def windowPost(f: LapFacts, window: List[StopEvent]): Option[(Int32, Post)] =
         groupPost("Pit Stop", stop -> stop#seq, stop -> stop#enteredAt,
             stops -> Node.PitWindow(List.map(stop ->
                 { carNumber = stop#carNumber, enteredAt = stop#enteredAt, laps = stopBetween(f, stop#carNumber, stop#lap) }, stops)),
@@ -429,7 +429,7 @@ pub mod Round.TimelineFeed {
     /// A car's event names the lap it fell on, the round times every stop, and the feed names
     /// the driver of every lap the car drove, so a stop with no lap, no lane time or an out-lap
     /// nobody drove is a bug.
-    def stopBetween(f: Field, carNumber: String, lap: Option[Int32]): StopLaps =
+    def stopBetween(f: LapFacts, carNumber: String, lap: Option[Int32]): StopLaps =
         match lap {
             case None    => bug!("a stop with no lap: a car's event names the lap it fell on")
             case Some(n) =>
@@ -444,7 +444,7 @@ pub mod Round.TimelineFeed {
     /// feed wrote on it as `pit_time`. The out-lap is `lap` itself where `lap` carries that time
     /// and the lap after it does not -- the event named the out-lap -- and the lap after `lap`
     /// otherwise. The round times every stop, so a stop with neither is a bug.
-    def outLapOf(f: Field, carNumber: String, lap: Int32): (Int32, Duration) =
+    def outLapOf(f: LapFacts, carNumber: String, lap: Int32): (Int32, Duration) =
         match (Map.get((carNumber, lap + 1), f#lanes), Map.get((carNumber, lap), f#lanes)) {
             case (Some(t), _)    => (lap + 1, t)
             case (None, Some(t)) => (lap, t)
@@ -502,7 +502,7 @@ pub mod Round.TimelineFeed {
 
     /// Who drove the lap. A lap the car never drove -- the one before its first -- names
     /// nobody, and so does a name left empty.
-    def drivenBy(f: Field, carNumber: String, lap: Int32): Option[String] =
+    def drivenBy(f: LapFacts, carNumber: String, lap: Int32): Option[String] =
         Map.get((carNumber, lap), f#drivers) |> Option.filter(name -> not String.isEmpty(name))
 
     /// The segments are rated against the records as they stood when the lap was set, not as they stand at the app's clock: a post two hours old would otherwise be recoloured by a sector beaten since.

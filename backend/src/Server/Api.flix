@@ -124,8 +124,8 @@ pub mod Server.Api {
         answer(calendar, season, id, e ->
             let seats = Round.Drivers.read(e);
             let index = Index.read(e, seats);
-            let field = Round.TimelineFeed.field(Laps.read(e, seats));
-            Render.renderTimelineJsonl(Round.TimelineFeed.posts(field, TimelineDetail.detailed(e, seats, index))))
+            let facts = Round.TimelineFeed.lapFacts(Laps.read(e, seats));
+            Render.renderTimelineJsonl(Round.TimelineFeed.posts(facts, TimelineDetail.detailed(e, seats, index))))
 
     def laps(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
         answer(calendar, season, id, e -> Render.renderJsonl(Laps.read(e, Round.Drivers.read(e))))

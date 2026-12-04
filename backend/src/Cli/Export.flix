@@ -89,7 +89,7 @@ pub mod Cli.Export {
             lapCount      = List.length(laps),
             metadataJson  = Render.renderSummary(metadata, index),
             lapsJsonl     = Render.renderJsonl(laps),
-            timelineJsonl = Render.renderTimelineJsonl(Round.TimelineFeed.posts(Round.TimelineFeed.field(laps), timeline))
+            timelineJsonl = Render.renderTimelineJsonl(Round.TimelineFeed.posts(Round.TimelineFeed.lapFacts(laps), timeline))
         }
 
     def writeRound(task: FileTask.Output, rendered: Rendered): Result[CliError, Unit] \ IO =

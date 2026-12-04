@@ -29,8 +29,8 @@ The train as it stood at the latest of the first `reached` chases to have opened
 being `AsOf`'s count of them.
 
 The post stands still while the clock runs on, but for a car joining the train, so it is
-drawn lazily: the press, the field and the chases are held across renders and the count of
-chases reached is a number, so it is drawn again only when a car joins. The field arrives
+drawn lazily: the press, the cars and the chases are held across renders and the count of
+chases reached is a number, so it is drawn again only when a car joins. The cars arrive
 as the list the strip holds, not as the column's lookup by number, which is made afresh
 each time the posts are drawn; the lookup is made here, once a drawing.
 
@@ -39,7 +39,7 @@ chart runs up to the lap of that chase. Neither reaches past the post's moment.
 
 -}
 view : (List String -> msg) -> List Car -> List Catalog.Chase -> Int -> Html msg
-view compare field chases reached =
+view compare cars chases reached =
     let
         opened =
             List.sortBy .crossedAt chases |> List.take reached
@@ -48,7 +48,7 @@ view compare field chases reached =
             train (List.filter (\c -> List.member c opened) chases)
 
         carsByNumber =
-            byNumber field
+            byNumber cars
 
         carOf carNumber =
             Dict.get carNumber carsByNumber
@@ -60,7 +60,7 @@ view compare field chases reached =
             List.filterMap (.carNumber >> carOf) rows
 
         class =
-            Maybe.map2 (\chase front -> classAt chase.crossedAt front.metadata.class field)
+            Maybe.map2 (\chase front -> classAt chase.crossedAt front.metadata.class cars)
                 latest
                 (List.head trainCars)
                 |> Maybe.withDefault []
@@ -114,8 +114,8 @@ the crossings alone, so it holds nothing past the moment, and ranks a crossing t
 no place.
 -}
 classAt : Duration -> Class -> List Car -> List Car
-classAt at class field =
-    field
+classAt at class cars =
+    cars
         |> List.filter (\car -> car.metadata.class == class)
         |> List.filterMap (\car -> lastLapBy at car |> Maybe.map (\lap -> ( ( negate lap.lap, Instant.toDuration lap.elapsed ), car )))
         |> List.sortBy Tuple.first

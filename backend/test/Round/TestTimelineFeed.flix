@@ -17,7 +17,7 @@ pub mod Round.TestTimelineFeed {
     use Round.TimelineDetail
     use Util.Duration.Duration
 
-    def noField(): TimelineFeed.Field = { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty() }
+    def noField(): TimelineFeed.LapFacts = { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty() }
 
     /// A post's body as it is written, which is what two bodies are compared by: see `Node`.
     def written(body: Option[Node]): Option[Json] =
@@ -118,7 +118,7 @@ pub mod Round.TestTimelineFeed {
     /// A field whose cars 5 to 9 name a driver and a lane's time on every lap up to the
     /// twentieth, as the feed names the driver of every lap and the round times every stop: a
     /// stop reads its out-lap.
-    def driven(): TimelineFeed.Field =
+    def driven(): TimelineFeed.LapFacts =
         let laps = List.range(5, 10) |> List.flatMap(car -> List.range(1, 21) |> List.map(lap -> ("${car}", lap)));
         {
             drivers = laps |> List.map(at -> (at, "Driver ${fst(at)}")) |> List.toMap,
@@ -239,7 +239,7 @@ pub mod Round.TestTimelineFeed {
     def driverOf(carNumber: String): String = "Driver ${carNumber}"
 
     /// The battles' cars, each with a driver on lap 1, the lap every battle here falls on.
-    def racing(): TimelineFeed.Field =
+    def racing(): TimelineFeed.LapFacts =
         let cars = "7" :: "8" :: "9" :: "46" :: "50" :: "51" :: "54" :: "81" :: Nil;
         { drivers = cars |> List.map(c -> ((c, 1), driverOf(c))) |> List.toMap, lanes = Map.empty(), classes = Map.empty() }
 
@@ -333,8 +333,8 @@ pub mod Round.TestTimelineFeed {
     def eventsOf(laps: List[RawLap]): List[String] \ IO =
         TestSupport.onRound(leMans(), laps, () ->
             let seats = Drivers.read(leMans());
-            let field = TimelineFeed.field(Laps.read(leMans(), seats));
-            Render.renderTimelineJsonl(TimelineFeed.posts(field, TimelineDetail.detailed(leMans(), seats, Index.read(leMans(), seats)))))
+            let facts = TimelineFeed.lapFacts(Laps.read(leMans(), seats));
+            Render.renderTimelineJsonl(TimelineFeed.posts(facts, TimelineDetail.detailed(leMans(), seats, Index.read(leMans(), seats)))))
             |> String.splitOn({substr = "\n"})
             |> List.filter(l -> l != "")
 

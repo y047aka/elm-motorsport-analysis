@@ -157,7 +157,7 @@ pub mod Server.TestApi {
                 ),
                 laps     = Render.renderJsonl(Round.Laps.read(fuji(), Round.Drivers.read(fuji()))),
                 timeline = Render.renderTimelineJsonl(Round.TimelineFeed.posts(
-                    Round.TimelineFeed.field(Round.Laps.read(fuji(), Round.Drivers.read(fuji()))),
+                    Round.TimelineFeed.lapFacts(Round.Laps.read(fuji(), Round.Drivers.read(fuji()))),
                     Round.TimelineDetail.detailed(
                         fuji(),
                         Round.Drivers.read(fuji()),

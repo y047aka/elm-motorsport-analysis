@@ -1,4 +1,4 @@
-module View.TimelineColumn.Field exposing (finish, pitWindow)
+module View.TimelineColumn.ByClass exposing (finish, pitWindow)
 
 {-| The posts about the field: a pit window's stops and the cars that took the flag, each
 grouped by class.

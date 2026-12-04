@@ -23,9 +23,9 @@ import TimelineFeed.Catalog as Catalog
 import View.ClassMark as ClassMark
 import View.Feed as Feed
 import View.TimelineColumn.Battle as Battle
+import View.TimelineColumn.ByClass as ByClass
 import View.TimelineColumn.Common exposing (badge, byNumber, lapName, minutesAndSeconds)
 import View.TimelineColumn.FastestLap as FastestLap
-import View.TimelineColumn.Field as Field
 
 
 type alias Model =
@@ -199,10 +199,10 @@ node compare cars carsByNumber n =
             span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (spellText spell) ]
 
         AsOf.Finish finishers ->
-            Field.finish carsByNumber finishers
+            ByClass.finish carsByNumber finishers
 
         AsOf.PitWindow stops ->
-            Field.pitWindow carsByNumber stops
+            ByClass.pitWindow carsByNumber stops
 
         AsOf.Battle { chases, reached } ->
             Html.Lazy.lazy4 Battle.view compare cars chases reached
