@@ -224,7 +224,7 @@ pub mod Round.TestTimelineFeed {
             finishAt(21605000, "8", 380) :: finishAt(21900000, "99", 300) :: Nil);
         Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(21600500) :: Util.Duration.fromMillis(21601000) :: Nil);
         Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
-            ("Chequered Flag", None) :: ("Class Fastest Lap", Some("8")) :: Nil);
+            ("Chequered Flag", None) :: ("Fastest Lap", Some("8")) :: Nil);
         Assert.assertTrue(List.map(p -> written(p#body), posts) |> List.head == Some(written(Some(Node.Finish(
             { carNumber = "7", crossedAt = ms(21600500) } ::
             { carNumber = "8", crossedAt = ms(21605000) } ::

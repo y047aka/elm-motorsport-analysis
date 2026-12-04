@@ -544,7 +544,7 @@ pub mod Round.TimelineFeed {
             case EventType.Of(_, CarEvent.OvertakeForLead(_)) => "Overtake for Lead"
             case EventType.Of(_, CarEvent.PitStop)            => "Pit Stop"
             case EventType.Of(_, CarEvent.Battle(_, _))       => "Battle"
-            case EventType.Of(_, CarEvent.FastestLap)         => "Class Fastest Lap"
+            case EventType.Of(_, CarEvent.FastestLap)         => "Fastest Lap"
             case EventType.Of(_, CarEvent.Retired)            => "Retired"
             case EventType.Of(_, CarEvent.Finished)           => "Finished"
         }
