@@ -194,7 +194,7 @@ pub mod Motorsport.Timeline {
             case EventType.Of(carNumber, carEvent) =>
                 let named = { event = carName(carKindOf(carEvent)), carNumber = Some(carNumber) | none };
                 match carEvent {
-                    case CarEvent.OvertakeForLead(lostBy) => { otherCar = Some(lostBy) | named }
+                    case CarEvent.OvertakeForLead(takenFrom) => { otherCar = Some(takenFrom) | named }
                     case CarEvent.Battle(ahead, ms)       => { otherCar = Some(ahead), closingMs = Some(ms) | named }
                     case _                                => named
                 }
@@ -215,7 +215,7 @@ pub mod Motorsport.Timeline {
 
     def carEventOf(kind: CarKind, otherCar: Option[String], closingMs: Option[Int32]): Option[CarEvent] =
         match (kind, otherCar, closingMs) {
-            case (CarKind.OvertakeForLead, Some(lostBy), _) => Some(CarEvent.OvertakeForLead(lostBy))
+            case (CarKind.OvertakeForLead, Some(takenFrom), _) => Some(CarEvent.OvertakeForLead(takenFrom))
             case (CarKind.OvertakeForLead, None, _)         => None
             case (CarKind.PitStop, _, _)                    => Some(CarEvent.PitStop)
             case (CarKind.Battle, Some(ahead), Some(ms))    => Some(CarEvent.Battle(ahead, ms))

@@ -161,8 +161,8 @@ pub mod Round.Timeline {
             "ORDER BY ${led#elapsedMs}" :: Nil,
             Map#{ "scope" => Laps.scope(entry, Nil) },
             (led#carNumber, held, led#elapsedMs, led#lapNumber))
-            |> Sql.reading(match (carNumber, lostBy, elapsed, lapNumber) ->
-                Timeline.ofCar(carNumber, CarEvent.OvertakeForLead(lostBy), Util.Duration.fromMillis(elapsed), lapNumber))
+            |> Sql.reading(match (carNumber, takenFrom, elapsed, lapNumber) ->
+                Timeline.ofCar(carNumber, CarEvent.OvertakeForLead(takenFrom), Util.Duration.fromMillis(elapsed), lapNumber))
             |> Sql.selectAll
 
     // --------------------------------------------------------------- battles

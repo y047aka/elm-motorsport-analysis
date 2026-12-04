@@ -58,9 +58,9 @@ pub mod Round.TestTimelineFeed {
             at(3000, EventType.Flag(Flag.SafetyCar), None) ::
             at(9000, EventType.Flag(Flag.GreenFlag), None) :: Nil);
         Assert.assertTrue(writtenAll(List.map(p -> p#body, posts)) == writtenAll(
-            Some(Node.Neutralisation({ since = ms(1000), lifted = Some(ms(3000)) })) ::
+            Some(Node.Neutralisation({ since = ms(1000), until = Some(ms(3000)) })) ::
             None ::
-            Some(Node.Neutralisation({ since = ms(3000), lifted = Some(ms(9000)) })) ::
+            Some(Node.Neutralisation({ since = ms(3000), until = Some(ms(9000)) })) ::
             None :: Nil))
 
     /// A flag the race ended under was never lifted.
@@ -68,7 +68,7 @@ pub mod Round.TestTimelineFeed {
     def aNeutralisationTheRaceEndedUnderHasNoEnd(): Unit \ Assert =
         let posts = TimelineFeed.posts(noField(), at(1000, EventType.Flag(Flag.RedFlag), None) :: Nil);
         Assert.assertTrue(writtenAll(List.map(p -> p#body, posts)) ==
-            writtenAll(Some(Node.Neutralisation({ since = ms(1000), lifted = None })) :: Nil))
+            writtenAll(Some(Node.Neutralisation({ since = ms(1000), until = None })) :: Nil))
 
     /// A retirement is its car's post, and says the lap the car got no further than: how far
     /// it got is the news.
@@ -88,7 +88,7 @@ pub mod Round.TestTimelineFeed {
         match TimelineFeed.posts(noField(), at(0, EventType.Of("7", CarEvent.OvertakeForLead("8")), Some(41)) :: Nil) {
             case p :: Nil =>
                 Assert.assertTrue((p#headline, p#car) == ("Overtake for Lead", Some("7")));
-                Assert.assertTrue(written(p#body) == written(Some(Node.LeadTaken({ lostBy = "8", lap = 41 }))))
+                Assert.assertTrue(written(p#body) == written(Some(Node.LeadTaken({ takenFrom = "8", lap = 41 }))))
             case _ => Assert.assertTrue(false)
         }
 
@@ -103,7 +103,7 @@ pub mod Round.TestTimelineFeed {
         };
         match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
             case p :: Nil => Assert.assertTrue(written(p#body) == written(Some(Node.PitWindow(
-                stop("7", 0, { lap = 1, laneTime = ms(30000), cameIn = Some("Kamui KOBAYASHI"), driver = "Kamui KOBAYASHI" }) :: Nil))))
+                stop("7", 0, { lap = 1, laneTime = ms(30000), cameInUnder = Some("Kamui KOBAYASHI"), driver = "Kamui KOBAYASHI" }) :: Nil))))
             case _        => Assert.assertTrue(false)
         }
 
@@ -172,7 +172,7 @@ pub mod Round.TestTimelineFeed {
         };
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(writtenAll(List.map(p -> p#body, posts)) == writtenAll(Some(Node.PitWindow(
-            stop("8", 680000, { lap = 12, laneTime = ms(41121), cameIn = None, driver = "Antonio FUOCO" }) :: Nil)) :: Nil))
+            stop("8", 680000, { lap = 12, laneTime = ms(41121), cameInUnder = None, driver = "Antonio FUOCO" }) :: Nil)) :: Nil))
 
     /// A stop whose event names the out-lap -- the in-lap carried no mark of the pits -- is read
     /// a lap back, and so keeps its in-lap, its lane's time and both of its names.
@@ -186,7 +186,7 @@ pub mod Round.TestTimelineFeed {
         };
         let posts = TimelineFeed.posts(f, stopAt(95365, "12", 2) :: Nil);
         Assert.assertTrue(writtenAll(List.map(p -> p#body, posts)) == writtenAll(Some(Node.PitWindow(
-            stop("12", 95365, { lap = 1, laneTime = ms(63000), cameIn = Some("Will STEVENS"), driver = "Robin FRIJNS" }) :: Nil)) :: Nil))
+            stop("12", 95365, { lap = 1, laneTime = ms(63000), cameInUnder = Some("Will STEVENS"), driver = "Robin FRIJNS" }) :: Nil)) :: Nil))
 
     /// Every stop of a window names the two drivers it ran between, the two one name where the
     /// stop kept its driver: the wave is drawn as one post, and a stop has nowhere else to say
@@ -205,7 +205,7 @@ pub mod Round.TestTimelineFeed {
                 case Some(Node.PitWindow(s)) => s
                 case _                       => Nil
             });
-        Assert.assertTrue(List.map(s -> (s#laps#lap, s#laps#laneTime, s#laps#cameIn, s#laps#driver), stops) ==
+        Assert.assertTrue(List.map(s -> (s#laps#lap, s#laps#laneTime, s#laps#cameInUnder, s#laps#driver), stops) ==
             (12, ms(41000), Some("Tom VAN ROMPUY"), "Rui ANDRADE") ::
             (12, ms(42000), Some("Norman NATO"), "Norman NATO") :: Nil)
 

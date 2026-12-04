@@ -43,15 +43,15 @@ pub mod Round.TimelineFeed {
 
     /// The lead a car took: the car it took it from, and the lap it was taken on.
     pub type alias LeadTaken = {
-        lostBy = String,
-        lap    = Int32
+        takenFrom = String,
+        lap       = Int32
     }
 
     /// A flag that neutralised the race: when it was shown, and when the next flag lifted it.
     /// A flag the race ended under was never lifted.
     pub type alias Neutralisation = {
-        since  = Duration,
-        lifted = Option[Duration]
+        since = Duration,
+        until = Option[Duration]
     }
 
     /// A lap faster than its class had run: who drove it, its time, which lap it was, the
@@ -87,10 +87,10 @@ pub mod Round.TimelineFeed {
     /// and who drove the lap it went back out on. The name before is absent where there was no
     /// lap before; the round times every stop and the feed names the driver of every lap.
     pub type alias StopLaps = {
-        lap      = Int32,
-        laneTime = Duration,
-        cameIn   = Option[String],
-        driver   = String
+        lap         = Int32,
+        laneTime    = Duration,
+        cameInUnder = Option[String],
+        driver      = String
     }
 
     /// One car's turn down the pit lane: which car, the crossing that did it, and what its
@@ -435,7 +435,7 @@ pub mod Round.TimelineFeed {
             case Some(n) =>
                 let (out, lane) = outLapOf(f, carNumber, n);
                 match drivenBy(f, carNumber, out) {
-                    case Some(driver) => { lap = out - 1, laneTime = lane, cameIn = drivenBy(f, carNumber, out - 1), driver = driver }
+                    case Some(driver) => { lap = out - 1, laneTime = lane, cameInUnder = drivenBy(f, carNumber, out - 1), driver = driver }
                     case None         => bug!("car ${carNumber}'s out-lap ${out} names no driver: the feed names the driver of every lap")
                 }
         }
@@ -474,12 +474,12 @@ pub mod Round.TimelineFeed {
         match (item#event#eventType, item#detail) {
             case (EventType.Flag(Flag.GreenFlag), _)               => None
             case (EventType.Flag(_), _)                            =>
-                let lifted = match aside {
+                let until = match aside {
                     case None                    => None
                     case Some(Aside.Lifted(t))   => Some(t)
                     case Some(Aside.Beat(_))     => bug!("a flag holds a record beaten: a record is a fastest lap's")
                 };
-                Some(Node.Neutralisation({ since = item#event#elapsed, lifted = lifted }))
+                Some(Node.Neutralisation({ since = item#event#elapsed, until = until }))
             case (EventType.Of(_, CarEvent.FastestLap), Some(d))   =>
                 let beat = match aside {
                     case None                    => None
@@ -488,7 +488,7 @@ pub mod Round.TimelineFeed {
                 };
                 Some(fastestLap(beat, lapOf(item), d))
             case (EventType.Of(_, CarEvent.Retired), _)            => Some(Node.Lap(lapOf(item)))
-            case (EventType.Of(_, CarEvent.OvertakeForLead(lostBy)), _) => Some(Node.LeadTaken({ lostBy = lostBy, lap = lapOf(item) }))
+            case (EventType.Of(_, CarEvent.OvertakeForLead(takenFrom)), _) => Some(Node.LeadTaken({ takenFrom = takenFrom, lap = lapOf(item) }))
             case _ => None
         }
 
@@ -592,9 +592,9 @@ pub mod Round.TimelineFeed {
         match node {
             case Node.Text(s)               => ("Text", ("text", JString(s)) :: Nil)
             case Node.Lap(n)                => ("Lap", ("lap", lapJson(n)) :: Nil)
-            case Node.LeadTaken(taken)      => ("LeadTaken", ("from", JString(taken#lostBy)) :: ("lap", lapJson(taken#lap)) :: Nil)
+            case Node.LeadTaken(taken)      => ("LeadTaken", ("from", JString(taken#takenFrom)) :: ("lap", lapJson(taken#lap)) :: Nil)
             case Node.Neutralisation(n)     =>
-                let until = match n#lifted {
+                let until = match n#until {
                     case Some(t) => ("until", ms(t)) :: Nil
                     case None    => Nil
                 };
@@ -636,7 +636,7 @@ pub mod Round.TimelineFeed {
     /// that was someone else.
     def stopJson(laps: StopLaps): List[(String, Json)] =
         let time = ("lap", lapJson(laps#lap)) :: ("laneTime", ms(laps#laneTime)) :: Nil;
-        let handed = match laps#cameIn {
+        let handed = match laps#cameInUnder {
             case Some(before) if (before != laps#driver) => ("handedOver", JString(before)) :: Nil
             case _                                       => Nil
         };
