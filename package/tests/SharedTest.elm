@@ -89,8 +89,8 @@ timelineJsonl : String
 timelineJsonl =
     """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }
 { "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p0", "p1"] }] } }
-{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p0", "component": "Post", "elapsed": 0, "stamp": "0", "headline": "p0.headline" }, { "id": "p0.headline", "component": "Text", "text": "Race Start" }] } }
-{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "CarPost", "elapsed": 113000, "stamp": "1:53 · Lap 1", "headline": "p1.headline", "carNumber": "7" }, { "id": "p1.headline", "component": "Text", "text": "Retired" }] } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p0", "component": "Post", "elapsed": 0, "headline": "p0.headline" }, { "id": "p0.headline", "component": "Text", "text": "Race Start" }] } }
+{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "CarPost", "elapsed": 113000, "headline": "p1.headline", "carNumber": "7" }, { "id": "p1.headline", "component": "Text", "text": "Retired" }] } }
 """
 
 
