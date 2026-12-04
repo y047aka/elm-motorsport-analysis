@@ -38,40 +38,6 @@ pub mod Motorsport.Timeline {
         lap       = Option[Int32]
     }
 
-    /// A car that took the lead by overtaking on track, the car it took it from, the lap
-    /// it was taken on, and the crossing that took it -- which is one of the car's own laps.
-    pub type alias Overtake = {
-        carNumber = String,
-        lostBy    = String,
-        elapsed   = Duration,
-        lapNumber = Int32
-    }
-
-    /// A car's crossing into the pit lane, and whose it was -- the in-lap, which
-    /// is one of the car's own laps.
-    pub type alias PitStop = {
-        carNumber = String,
-        elapsed   = Duration,
-        lapNumber = Int32
-    }
-
-    /// A battle at the lap it was posted at, and `carNumber`'s own crossing of it.
-    pub type alias Battle = {
-        carNumber       = String,
-        closingOn       = String,
-        closingMsPerLap = Int32,
-        elapsed         = Duration,
-        lapNumber       = Int32
-    }
-
-    /// A lap faster than any its class had run before it, the crossing that
-    /// completed it, and which lap that was.
-    pub type alias FastestLap = {
-        carNumber = String,
-        elapsed   = Duration,
-        lapNumber = Int32
-    }
-
     /// A car's last crossing of the line, the lap that made it, and how long a lap of it
     /// took then.
     pub type alias LastCrossing = {
@@ -81,18 +47,24 @@ pub mod Motorsport.Timeline {
         lapTime   = Duration
     }
 
-    /// What the events of one round are gathered from, `cars` being each car's last
-    /// crossing. A change of the lead the leader's stop
+    /// One car's event, at the crossing it fell at, on the lap that crossing made. A car's
+    /// event always names its lap, and these are what `Round.Timeline` reads off the laps.
+    pub def ofCar(carNumber: String, carEvent: CarEvent, elapsed: Duration, lap: Int32): Event =
+        { elapsed = elapsed, eventType = EventType.Of(carNumber, carEvent), lap = Some(lap) }
+
+    /// What the events of one round are gathered from: each kind of a car's event as it was
+    /// counted, and `cars`, each car's last crossing, which the flag and the retirements are
+    /// weighed from. A change of the lead the leader's stop
     /// settled is no overtake: the stop is the event, and the car that stayed out in
     /// front is in none.
     pub type alias Readings = {
         timeLimit     = Duration,
         cars          = List[LastCrossing],
         flags         = List[FlagShown],
-        overtakes     = List[Overtake],
-        pitStops      = List[PitStop],
-        battles       = List[Battle],
-        fastestLaps   = List[FastestLap]
+        overtakes     = List[Event],
+        pitStops      = List[Event],
+        battles       = List[Event],
+        fastestLaps   = List[Event]
     }
 
     /// Every event the readings make, in time order.
@@ -105,10 +77,10 @@ pub mod Motorsport.Timeline {
         List.flatten(
             (raceStart() :: Nil) ::
             flagsShown(readings#flags) ::
-            overtakesForLead(readings#overtakes) ::
-            pitStops(readings#pitStops) ::
-            battles(readings#battles) ::
-            fastestLaps(readings#fastestLaps) ::
+            readings#overtakes ::
+            readings#pitStops ::
+            readings#battles ::
+            readings#fastestLaps ::
             terminals(readings#timeLimit, readings#cars) ::
             Nil
         )
@@ -119,43 +91,9 @@ pub mod Motorsport.Timeline {
     def raceStart(): Event =
         { elapsed = Util.Duration.zero(), eventType = EventType.RaceStart, lap = None }
 
-    def overtakesForLead(overtakes: List[Overtake]): List[Event] =
-        overtakes |> List.map(overtake ->
-            {
-                elapsed = overtake#elapsed,
-                eventType = EventType.Of(overtake#carNumber, CarEvent.OvertakeForLead(overtake#lostBy)),
-                lap = Some(overtake#lapNumber)
-            })
-
-    def pitStops(stops: List[PitStop]): List[Event] =
-        stops |> List.map(stop ->
-            {
-                elapsed = stop#elapsed,
-                eventType = EventType.Of(stop#carNumber, CarEvent.PitStop),
-                lap = Some(stop#lapNumber)
-            })
-
-    def battles(battles: List[Battle]): List[Event] =
-        battles |> List.map(battle ->
-            {
-                elapsed = battle#elapsed,
-                eventType = EventType.Of(
-                    battle#carNumber,
-                    CarEvent.Battle(battle#closingOn, battle#closingMsPerLap)),
-                lap = Some(battle#lapNumber)
-            })
-
     def flagsShown(flags: List[FlagShown]): List[Event] =
         flags |> List.map(shown ->
             { elapsed = shown#elapsed, eventType = EventType.Flag(shown#flag), lap = None })
-
-    def fastestLaps(laps: List[FastestLap]): List[Event] =
-        laps |> List.map(lap ->
-            {
-                elapsed = lap#elapsed,
-                eventType = EventType.Of(lap#carNumber, CarEvent.FastestLap),
-                lap = Some(lap#lapNumber)
-            })
 
     /// A car still running when the race was scheduled to end took the flag;
     /// one whose last lap fell short of it retired. The rows say when each car
@@ -175,13 +113,10 @@ pub mod Motorsport.Timeline {
         cars |> List.map(car ->
             let ms = Util.Duration.millis(car#elapsed);
             if (car#elapsed < timeLimit)
-                { elapsed = Util.Duration.fromMillis(Int32.min(ms + overdue() * Util.Duration.millis(car#lapTime), over)),
-                  eventType = EventType.Of(car#carNumber, CarEvent.Retired),
-                  lap = Some(car#lapNumber) }
+                ofCar(car#carNumber, CarEvent.Retired,
+                    Util.Duration.fromMillis(Int32.min(ms + overdue() * Util.Duration.millis(car#lapTime), over)), car#lapNumber)
             else
-                { elapsed = car#elapsed,
-                  eventType = EventType.Of(car#carNumber, CarEvent.Finished),
-                  lap = Some(car#lapNumber) })
+                ofCar(car#carNumber, CarEvent.Finished, car#elapsed, car#lapNumber))
 
     /// How many of its last lap's time a car has to be gone before it is missed:
     /// twice, so a lap slowed behind a safety car that came out after it is not taken

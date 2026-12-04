@@ -20,6 +20,7 @@ pub mod Round.Timeline {
     use Db.TimelineEvents.EventRow
     use Motorsport.Calendar.Entry
     use Motorsport.Timeline
+    use Motorsport.Timeline.CarEvent
     use Motorsport.Wec
     use Sql.Sel
     use Util.Duration.Duration
@@ -98,7 +99,7 @@ pub mod Round.Timeline {
     ///
     /// Not lap 1, for the reason `Round.Index` leaves it out of the fastest lap. A
     /// lap the feed did not time is written `0.000` and is no lap at all.
-    def fastestLaps(entry: Entry): List[Timeline.FastestLap] \ DbRead + RawSql =
+    def fastestLaps(entry: Entry): List[Timeline.Event] \ DbRead + RawSql =
         let c = Laps.columns();
         Sql.statement(
             "WITH timed AS (SELECT ${Laps.table()}.car_number, elapsed_ms, lap_number, lap_time_ms," ::
@@ -112,11 +113,7 @@ pub mod Round.Timeline {
             Map#{ "scope" => Laps.scope(entry, Nil) },
             (c#carNumber, c#elapsedMs, c#lapNumber))
             |> Sql.reading(match (carNumber, elapsed, lapNumber) ->
-                {
-                    carNumber = carNumber,
-                    elapsed = Util.Duration.fromMillis(elapsed),
-                    lapNumber = lapNumber
-                })
+                Timeline.ofCar(carNumber, CarEvent.FastestLap, Util.Duration.fromMillis(elapsed), lapNumber))
             |> Sql.selectAll
 
     // ------------------------------------------------------------ overtakes
@@ -143,7 +140,7 @@ pub mod Round.Timeline {
     /// clock only to fill in what the new leader's crossing leaves open -- whether the
     /// lead was lost on track or to a stop -- and not to say anything still to come.
     /// The overtake stands at the new leader's crossing, where the lead changed hands.
-    def overtakes(entry: Entry): List[Timeline.Overtake] \ DbRead + RawSql =
+    def overtakes(entry: Entry): List[Timeline.Event] \ DbRead + RawSql =
         let x = crossings();
         let l = seen("l", x);
         let led = seen("led", x);
@@ -165,12 +162,7 @@ pub mod Round.Timeline {
             Map#{ "scope" => Laps.scope(entry, Nil) },
             (led#carNumber, held, led#elapsedMs, led#lapNumber))
             |> Sql.reading(match (carNumber, lostBy, elapsed, lapNumber) ->
-                {
-                    carNumber = carNumber,
-                    lostBy = lostBy,
-                    elapsed = Util.Duration.fromMillis(elapsed),
-                    lapNumber = lapNumber
-                })
+                Timeline.ofCar(carNumber, CarEvent.OvertakeForLead(lostBy), Util.Duration.fromMillis(elapsed), lapNumber))
             |> Sql.selectAll
 
     // --------------------------------------------------------------- battles
@@ -185,7 +177,7 @@ pub mod Round.Timeline {
     /// The event is the chasing car's, at its own crossing of the lap, and it is one post per bout: the pair had no closing lap in the `calm()` laps before it.
     ///
     /// The gap is two crossings of one lap apart, the way `Motorsport.Gap` measures one, so a car a lap back is never in a battle with the car ahead of it.
-    def battles(entry: Entry): List[Timeline.Battle] \ DbRead + RawSql =
+    def battles(entry: Entry): List[Timeline.Event] \ DbRead + RawSql =
         let x = crossings();
         let l = seen("l", x);
         let ahead = seen("ahead", x);
@@ -257,13 +249,7 @@ pub mod Round.Timeline {
             (d#carNumber, d#elapsedMs, d#lapNumber, d#aheadCar,
                 Schema.qualified(d#table, closingRate())))
             |> Sql.reading(match (carNumber, elapsed, lapNumber, closingOn, msPerLap) ->
-                {
-                    carNumber = carNumber,
-                    closingOn = closingOn,
-                    closingMsPerLap = msPerLap,
-                    elapsed = Util.Duration.fromMillis(elapsed),
-                    lapNumber = lapNumber
-                })
+                Timeline.ofCar(carNumber, CarEvent.Battle(closingOn, msPerLap), Util.Duration.fromMillis(elapsed), lapNumber))
             |> Sql.selectAll
 
     /// The whole number nearest `value`, a half rounded up, as Elm's `round` takes it on the side that reads the same rate, where SQLite's `ROUND` takes a half away from zero.
@@ -373,7 +359,7 @@ pub mod Round.Timeline {
     /// a car turned down the pit lane.
     /// A stop is counted at its out-lap, for `Db.Laps.pitOutLap`'s reason, and timed
     /// at its in-lap.
-    def pitStops(entry: Entry): List[Timeline.PitStop] \ DbRead + RawSql =
+    def pitStops(entry: Entry): List[Timeline.Event] \ DbRead + RawSql =
         let x = crossings();
         let l = seen("l", x);
         let stop = seen("stop", x);
@@ -385,11 +371,7 @@ pub mod Round.Timeline {
             Map#{ "scope" => Laps.scope(entry, Nil) },
             (stop#carNumber, cameInAt(stop), cameInOn(stop)))
             |> Sql.reading(match (carNumber, elapsed, lapNumber) ->
-                {
-                    carNumber = carNumber,
-                    elapsed = Util.Duration.fromMillis(elapsed),
-                    lapNumber = lapNumber
-                })
+                Timeline.ofCar(carNumber, CarEvent.PitStop, Util.Duration.fromMillis(elapsed), lapNumber))
             |> Sql.selectAll
 
     /// One crossing of the round, with its car's class and its place in its class's
