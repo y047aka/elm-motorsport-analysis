@@ -14,7 +14,7 @@ import Motorsport.Race.Car exposing (Car)
 import TimelineFeed.AsOf as AsOf
 import TimelineFeed.Catalog as Catalog
 import View.ClassMark as ClassMark
-import View.TimelineColumn.Parts exposing (badge, minutesAndSeconds)
+import View.TimelineColumn.Common exposing (badge, minutesAndSeconds)
 
 
 {-| A window's stops, a row each.

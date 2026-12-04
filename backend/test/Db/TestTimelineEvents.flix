@@ -29,7 +29,7 @@ pub mod Db.TestTimelineEvents {
 
     /// What an event is written as, comparable where the record is not.
     def line(event: Event): (Int32, String, Option[String], Option[String], Option[Int32], Option[Int32]) =
-        let p = Timeline.parts(event);
+        let p = Timeline.spelling(event);
         (Util.Duration.millis(event#elapsed), p#event, p#carNumber, p#otherCar, p#closingMs, p#lap)
 
     // ------------------------------------------------------------ the rows
@@ -40,7 +40,7 @@ pub mod Db.TestTimelineEvents {
         Assert.assertTrue(rows |> List.map(r -> r#seq) == List.range(0, 11));
         Assert.assertTrue(rows |> List.forAll(r -> r#roundId == 3))
 
-    /// Compared as the parts the event is written out as.
+    /// Compared as the spelling the event is written out as.
     @Test
     def aRowReadsBackAsTheEventItWasMadeFrom(): Unit \ Assert =
         let readBack = TimelineEvents.fromEvents(1, oneOfEach())
@@ -70,7 +70,7 @@ pub mod Db.TestTimelineEvents {
         Assert.assertTrue(Option.isEmpty(TimelineEvents.toEvent(row)));
         Assert.assertTrue(not List.memberOf("slowZone", Timeline.names()))
 
-    /// The lap an event fell on, written into the row by `parts` and read back
+    /// The lap an event fell on, written into the row by `spelling` and read back
     /// by `toEvent`.
     @Test
     def theLapAnEventFellOnSurvivesTheRow(): Unit \ Assert =

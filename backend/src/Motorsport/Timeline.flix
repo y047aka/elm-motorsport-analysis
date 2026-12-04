@@ -128,7 +128,7 @@ pub mod Motorsport.Timeline {
     /// this, so which fields an event carries is settled here rather than
     /// beside either of them. `otherCar` is the car a `Battle` closes on or an
     /// `OvertakeForLead` took the lead from; `closingMs` is a `Battle`'s alone.
-    pub type alias Parts = {
+    pub type alias Spelling = {
         event     = String,
         carNumber = Option[String],
         otherCar  = Option[String],
@@ -186,7 +186,7 @@ pub mod Motorsport.Timeline {
         (raceStartName() :: List.map(Motorsport.Flag.toString, Motorsport.Flag.all())) ++
             List.map(carName, carKinds())
 
-    pub def parts(event: Event): Parts =
+    pub def spelling(event: Event): Spelling =
         let none = { event = "", carNumber = None, otherCar = None, closingMs = None, lap = event#lap };
         match event#eventType {
             case EventType.RaceStart  => { event = raceStartName() | none }
@@ -200,10 +200,10 @@ pub mod Motorsport.Timeline {
                 }
         }
 
-    /// The event the parts make, the lap aside. A `battle` missing either the car it is
+    /// The event a spelling makes, the lap aside. A `battle` missing either the car it is
     /// closing on or the rate is no event, and nor is an `overtakeForLead` missing the
     /// car it took the lead from, nor a name no event goes by.
-    pub def eventTypeOf(p: Parts): Option[EventType] =
+    pub def eventTypeOf(p: Spelling): Option[EventType] =
         match p#carNumber {
             case None if (p#event == raceStartName()) => Some(EventType.RaceStart)
             case None                                 => Motorsport.Flag.fromString(p#event) |> Option.map(EventType.Flag)

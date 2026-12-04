@@ -11,7 +11,7 @@ import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Lap.SegmentStrip as SegmentStrip
 import TimelineFeed.Catalog as Catalog
-import View.TimelineColumn.Parts exposing (lapName)
+import View.TimelineColumn.Common exposing (lapName)
 
 
 view : { driver : Driver, time : Duration, lap : Int, beat : Maybe Duration, segments : Catalog.Segments } -> Html msg

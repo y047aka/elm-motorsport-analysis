@@ -55,7 +55,7 @@ pub mod Db.TimelineEvents {
             |> List.map(match (seq, event) -> row(roundId, seq, event))
 
     def row(roundId: Int32, seq: Int32, event: Event): EventRow =
-        let p = Timeline.parts(event);
+        let p = Timeline.spelling(event);
         {
             roundId = roundId,
             seq = seq,

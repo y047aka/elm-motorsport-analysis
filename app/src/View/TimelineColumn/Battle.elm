@@ -18,7 +18,7 @@ import Motorsport.Lap exposing (Lap)
 import Motorsport.Position as Position
 import Motorsport.Race.Car exposing (Car)
 import TimelineFeed.Catalog as Catalog
-import View.TimelineColumn.Parts exposing (badge, byNumber)
+import View.TimelineColumn.Common exposing (badge, byNumber)
 
 
 {-| A battle's post: the train of cars the clock has reached, front first, each with its

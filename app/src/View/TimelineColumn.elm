@@ -23,9 +23,9 @@ import TimelineFeed.Catalog as Catalog
 import View.ClassMark as ClassMark
 import View.Feed as Feed
 import View.TimelineColumn.Battle as Battle
+import View.TimelineColumn.Common exposing (badge, byNumber, lapName, minutesAndSeconds)
 import View.TimelineColumn.FastestLap as FastestLap
 import View.TimelineColumn.Field as Field
-import View.TimelineColumn.Parts exposing (badge, byNumber, lapName, minutesAndSeconds)
 
 
 type alias Model =

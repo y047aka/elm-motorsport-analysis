@@ -159,33 +159,33 @@ pub mod Round.TimelineFeed {
     /// shows, its race clock decides.
     pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
         let items = List.zipWithIndex(timeline);
-        let parts = List.map(partOf(f), items);
+        let postings = List.map(postingOf(f), items);
         let asides = asidesOf(f, items);
         let posted =
-            List.filterMap(windowPost(f), groupStops(List.filterMap(stopPart, parts))) :::
-            List.filterMap(trainPost, groupChases(List.filterMap(chasePart, parts))) :::
-            Option.toList(chequeredFlag(List.filterMap(finishPart, parts))) :::
-            List.filterMap(ownPost(asides), parts);
+            List.filterMap(windowPost(f), groupStops(List.filterMap(inWindow, postings))) :::
+            List.filterMap(trainPost, groupChases(List.filterMap(inTrain, postings))) :::
+            Option.toList(chequeredFlag(List.filterMap(atFlag, postings))) :::
+            List.filterMap(alonePost(asides), postings);
         List.map(snd, List.sortBy(fst, posted))
 
     /// Which post an event is part of, decided once for every event: a stop is its window's,
     /// a battle its train's and a finish the chequered flag's, and every other event is a post
     /// of its own. Each is read off the event here, beside its `seq`, the order it holds in the timeline.
-    enum Part {
-        case Own(Int32, Detailed)
-        case Stop(StopEvent)
-        case Chase(ChaseEvent)
-        case Finish(Int32, Finisher)
+    enum Posting {
+        case Alone(Int32, Detailed)
+        case InWindow(StopEvent)
+        case InTrain(ChaseEvent)
+        case AtFlag(Int32, Finisher)
     }
 
-    def partOf(f: Field, item: (Int32, Detailed)): Part =
+    def postingOf(f: Field, item: (Int32, Detailed)): Posting =
         let (seq, detailed) = item;
         let event = detailed#event;
         match event#eventType {
             case EventType.Of(carNumber, CarEvent.PitStop) =>
-                Part.Stop({ seq = seq, carNumber = carNumber, enteredAt = event#elapsed, lap = event#lap })
+                Posting.InWindow({ seq = seq, carNumber = carNumber, enteredAt = event#elapsed, lap = event#lap })
             case EventType.Of(chasing, CarEvent.Battle(ahead, ms)) =>
-                Part.Chase({ seq = seq, chase = {
+                Posting.InTrain({ seq = seq, chase = {
                     carNumber   = chasing,
                     ahead       = ahead,
                     msPerLap    = ms,
@@ -194,31 +194,31 @@ pub mod Round.TimelineFeed {
                     aheadDriver = battleDriver(f, ahead, event#lap)
                 } })
             case EventType.Of(carNumber, CarEvent.Finished) =>
-                Part.Finish(seq, { carNumber = carNumber, crossedAt = event#elapsed })
-            case _ => Part.Own(seq, detailed)
+                Posting.AtFlag(seq, { carNumber = carNumber, crossedAt = event#elapsed })
+            case _ => Posting.Alone(seq, detailed)
         }
 
-    def stopPart(part: Part): Option[StopEvent] =
-        match part {
-            case Part.Stop(stop) => Some(stop)
+    def inWindow(posting: Posting): Option[StopEvent] =
+        match posting {
+            case Posting.InWindow(stop) => Some(stop)
             case _               => None
         }
 
-    def chasePart(part: Part): Option[ChaseEvent] =
-        match part {
-            case Part.Chase(chase) => Some(chase)
+    def inTrain(posting: Posting): Option[ChaseEvent] =
+        match posting {
+            case Posting.InTrain(chase) => Some(chase)
             case _                 => None
         }
 
-    def finishPart(part: Part): Option[(Int32, Finisher)] =
-        match part {
-            case Part.Finish(seq, finisher) => Some((seq, finisher))
+    def atFlag(posting: Posting): Option[(Int32, Finisher)] =
+        match posting {
+            case Posting.AtFlag(seq, finisher) => Some((seq, finisher))
             case _                            => None
         }
 
-    def ownPost(asides: Map[Int32, Aside], part: Part): Option[(Int32, Post)] =
-        match part {
-            case Part.Own(seq, item) => Some((seq, post(Map.get(seq, asides), item)))
+    def alonePost(asides: Map[Int32, Aside], posting: Posting): Option[(Int32, Post)] =
+        match posting {
+            case Posting.Alone(seq, item) => Some((seq, post(Map.get(seq, asides), item)))
             case _                     => None
         }
 
