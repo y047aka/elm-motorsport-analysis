@@ -141,20 +141,25 @@ post compare cars carsByNumber p =
     in
     { key = p.key
     , headline =
-        case ( p.count, p.classCar |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
-            ( Just n, _ ) ->
+        case p.beside of
+            AsOf.CarCount n ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
                     [ text p.headline
                     , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ] [ text (carCount n) ]
                     ]
 
-            ( Nothing, Just car ) ->
-                span [ Attributes.class "flex items-center gap-x-2" ]
-                    [ text p.headline
-                    , ClassMark.name car.metadata.class
-                    ]
+            AsOf.ClassOf carNumber ->
+                case Dict.get carNumber carsByNumber of
+                    Just car ->
+                        span [ Attributes.class "flex items-center gap-x-2" ]
+                            [ text p.headline
+                            , ClassMark.name car.metadata.class
+                            ]
 
-            ( Nothing, Nothing ) ->
+                    Nothing ->
+                        text p.headline
+
+            AsOf.Plain ->
                 text p.headline
     , time = Feed.ago { now = p.now, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)

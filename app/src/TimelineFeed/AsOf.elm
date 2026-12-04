@@ -1,5 +1,5 @@
 module TimelineFeed.AsOf exposing
-    ( Post, Body(..), Stop, Lane(..), Spell(..)
+    ( Post, Beside(..), Body(..), Stop, Lane(..), Spell(..)
     , asOf
     )
 
@@ -27,7 +27,7 @@ what comes -- whether a lead was lost on track or to a stop, the lap a stop came
 brought the car in, the class of a fight's front car, a fight being within one class -- and is
 shown as written.
 
-@docs Post, Body, Stop, Lane, Spell
+@docs Post, Beside, Body, Stop, Lane, Spell
 @docs asOf
 
 -}
@@ -38,20 +38,27 @@ import Motorsport.Race.Car exposing (CarNumber)
 import TimelineFeed.Catalog as Catalog
 
 
-{-| `now` is the moment the post stands at. `count` is how many cars a post about the field
-holds by then, which its headline counts; `classCar` is the car whose class stands beside the
-headline instead.
+{-| `now` is the moment the post stands at, and `beside` what stands beside its headline.
 -}
 type alias Post =
     { key : String
     , now : Int
     , elapsed : Duration
     , headline : String
-    , count : Maybe Int
-    , classCar : Maybe CarNumber
+    , beside : Beside
     , car : Maybe CarNumber
     , body : Maybe Body
     }
+
+
+{-| What stands beside a post's headline: how many cars a post about the field holds by then,
+which its headline counts; or the class of the car the post is about; or nothing. A post
+counts its cars or names a class, never both.
+-}
+type Beside
+    = CarCount Int
+    | ClassOf CarNumber
+    | Plain
 
 
 {-| A post's part as it stands. `Battle` holds every chase of the fight and how many of them
@@ -106,14 +113,18 @@ asOf clock p =
     , now = clock
     , elapsed = p.elapsed
     , headline = headlineAt body p.headline
-    , count = countOf body
-    , classCar =
-        case p.car of
-            Just carNumber ->
-                Just carNumber
+    , beside =
+        case ( countOf body, p.car ) of
+            ( Just n, _ ) ->
+                CarCount n
 
-            Nothing ->
+            ( Nothing, Just carNumber ) ->
+                ClassOf carNumber
+
+            ( Nothing, Nothing ) ->
                 Maybe.andThen classCarOf body
+                    |> Maybe.map ClassOf
+                    |> Maybe.withDefault Plain
     , car = p.car
     , body = body
     }

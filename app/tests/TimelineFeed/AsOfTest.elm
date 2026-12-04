@@ -3,7 +3,7 @@ module TimelineFeed.AsOfTest exposing (suite)
 import Expect
 import Test exposing (Test, describe, test)
 import TestDriver exposing (named)
-import TimelineFeed.AsOf as AsOf exposing (Body(..), Lane(..), Spell(..), asOf)
+import TimelineFeed.AsOf as AsOf exposing (Beside(..), Body(..), Lane(..), Spell(..), asOf)
 import TimelineFeed.Catalog as Catalog
 
 
@@ -33,13 +33,13 @@ suite =
             , test "a window of one stop by the clock is headed as that car's, whatever is still to come" <|
                 \_ ->
                     asOf 1000 window
-                        |> (\p -> ( p.headline, p.count, p.classCar ))
-                        |> Expect.equal ( "Pit Stop", Nothing, Just "7" )
+                        |> (\p -> ( p.headline, p.beside ))
+                        |> Expect.equal ( "Pit Stop", ClassOf "7" )
             , test "a window is headed as one once its second stop has come" <|
                 \_ ->
                     asOf 20000 window
-                        |> (\p -> ( p.headline, p.count, p.classCar ))
-                        |> Expect.equal ( "Pit Window", Just 2, Nothing )
+                        |> (\p -> ( p.headline, p.beside ))
+                        |> Expect.equal ( "Pit Window", CarCount 2 )
             , test "a neutralisation holds so far until the clock reaches its end" <|
                 \_ ->
                     (asOf 60000 yellow).body
@@ -55,12 +55,22 @@ suite =
             , test "the flag's cars arrive as they cross, and the headline counts them" <|
                 \_ ->
                     asOf 1500 finish
-                        |> (\p -> ( p.count, p.body ))
-                        |> Expect.equal ( Just 1, Just (Finish [ { carNumber = "7", crossedAt = 1000 } ]) )
+                        |> (\p -> ( p.beside, p.body ))
+                        |> Expect.equal ( CarCount 1, Just (Finish [ { carNumber = "7", crossedAt = 1000 } ]) )
             , test "a fight counts the chases opened by the clock, and keeps the list it was written with" <|
                 \_ ->
                     (asOf 2500 fight).body
                         |> Expect.equal (Just (Battle { chases = chases, reached = 2 }))
+            ]
+        , describe "what stands beside the headline"
+            [ test "a car's post names its car's class" <|
+                \_ ->
+                    (asOf 5000 (post 5000 (Just "8") "Retired" (Catalog.Lap 41))).beside
+                        |> Expect.equal (ClassOf "8")
+            , test "a post about no car and no cars of the field has nothing beside its headline" <|
+                \_ ->
+                    (asOf 200000 yellow).beside
+                        |> Expect.equal Plain
             ]
         , describe "what was read ahead to settle the present is shown as written"
             [ test "a lead taken names whom it was taken from as soon as it is posted" <|
@@ -69,8 +79,8 @@ suite =
                         |> Expect.equal (Just (LeadTaken { from = "7", lap = 41 }))
             , test "a fight's class is its front car's before the front chase has opened" <|
                 \_ ->
-                    (asOf 2500 fight).classCar
-                        |> Expect.equal (Just "50")
+                    (asOf 2500 fight).beside
+                        |> Expect.equal (ClassOf "50")
             ]
         ]
 
