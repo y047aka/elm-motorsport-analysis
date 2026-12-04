@@ -14,6 +14,7 @@ pub mod Cli.Export {
     use Round.Render
     use Round.Summary
     use Round.Timeline
+    use Round.TimelineDetail
 
     type alias RunSummary = {
         exported = Int32,
@@ -74,14 +75,14 @@ pub mod Cli.Export {
             Ok(render(
                 metadata,
                 index,
-                Timeline.detailed(task#entry, seats, index),
+                TimelineDetail.detailed(task#entry, seats, index),
                 Laps.read(task#entry, seats)
             ))
 
     def render(
         metadata: Motorsport.Metadata.Metadata,
         index: Motorsport.Index.Index,
-        timeline: List[Round.Timeline.Detailed],
+        timeline: List[Round.TimelineDetail.Detailed],
         laps: List[Laps.Placed]
     ): Rendered =
         {

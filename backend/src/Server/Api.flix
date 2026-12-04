@@ -15,6 +15,7 @@ pub mod Server.Api {
     use Round.Render
     use Round.Summary
     use Round.Timeline
+    use Round.TimelineDetail
     use Motorsport.Calendar
     use Motorsport.Calendar.Calendar
     use Motorsport.Calendar.Entry
@@ -124,7 +125,7 @@ pub mod Server.Api {
             let seats = Round.Drivers.read(e);
             let index = Index.read(e, seats);
             let field = Round.TimelineFeed.field(Laps.read(e, seats));
-            Render.renderTimelineJsonl(Round.TimelineFeed.posts(field, Timeline.detailed(e, seats, index))))
+            Render.renderTimelineJsonl(Round.TimelineFeed.posts(field, TimelineDetail.detailed(e, seats, index))))
 
     def laps(calendar: Calendar, season: Int32, id: String): Option[String] \ DbRead + RawSql =
         answer(calendar, season, id, e -> Render.renderJsonl(Laps.read(e, Round.Drivers.read(e))))

@@ -14,6 +14,7 @@ pub mod Round.TestTimelineFeed {
     use Round.TestSupport
     use Round.TestRows
     use Round.Timeline
+    use Round.TimelineDetail
     use Util.Duration.Duration
 
     def noField(): TimelineFeed.Field = { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty() }
@@ -28,7 +29,7 @@ pub mod Round.TestTimelineFeed {
 
     def ms(n: Int32): Duration = Util.Duration.fromMillis(n)
 
-    def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Timeline.Detailed =
+    def at(ms: Int32, eventType: EventType, lap: Option[Int32]): TimelineDetail.Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
 
     /// A post's id is its place among the posts, so it is the same however far the clock has run.
@@ -109,7 +110,7 @@ pub mod Round.TestTimelineFeed {
 
     // ------------------------------------------------------------ pit windows
 
-    def stopAt(ms: Int32, car: String, lap: Int32): Timeline.Detailed =
+    def stopAt(ms: Int32, car: String, lap: Int32): TimelineDetail.Detailed =
         at(ms, EventType.Of(car, CarEvent.PitStop), Some(lap))
 
     def stop(carNumber: String, enteredAt: Int32, laps: TimelineFeed.StopLaps): TimelineFeed.Stop =
@@ -211,7 +212,7 @@ pub mod Round.TestTimelineFeed {
 
     // -------------------------------------------------------- chequered flag
 
-    def finishAt(ms: Int32, car: String, lap: Int32): Timeline.Detailed =
+    def finishAt(ms: Int32, car: String, lap: Int32): TimelineDetail.Detailed =
         at(ms, EventType.Of(car, CarEvent.Finished), Some(lap))
 
     /// The field's finishes are one post, standing at the first car's crossing and holding
@@ -230,7 +231,7 @@ pub mod Round.TestTimelineFeed {
             { carNumber = "8", crossedAt = ms(21605000) } ::
             { carNumber = "99", crossedAt = ms(21900000) } :: Nil)))))
 
-    def battle(ms: Int32, chasing: String, ahead: String, rate: Int32): Timeline.Detailed =
+    def battle(ms: Int32, chasing: String, ahead: String, rate: Int32): TimelineDetail.Detailed =
         at(ms, EventType.Of(chasing, CarEvent.Battle(ahead, rate)), Some(1))
 
     def chase(ms: Int32, chasing: String, ahead: String, rate: Int32): TimelineFeed.Chase =
@@ -243,7 +244,7 @@ pub mod Round.TestTimelineFeed {
         let cars = "7" :: "8" :: "9" :: "46" :: "50" :: "51" :: "54" :: "81" :: Nil;
         { drivers = cars |> List.map(c -> ((c, 1), driverOf(c))) |> List.toMap, lanes = Map.empty(), classes = Map.empty() }
 
-    def bodies(events: List[Timeline.Detailed]): List[Option[Json]] =
+    def bodies(events: List[TimelineDetail.Detailed]): List[Option[Json]] =
         TimelineFeed.posts(racing(), events) |> List.map(p -> written(p#body))
 
     /// A battle is between two cars and the post says which, who drove each on the lap, and
@@ -304,7 +305,7 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(beats ==
             None :: None :: Some(Util.Duration.fromMillis(90000)) :: Some(Util.Duration.fromMillis(89500)) :: Nil)
 
-    def timedFastestLap(ms: Int32, carNumber: String, time: Int32): Timeline.Detailed =
+    def timedFastestLap(ms: Int32, carNumber: String, time: Int32): TimelineDetail.Detailed =
         let rated = t -> { time = Some(Util.Duration.fromMillis(t)), fastest = Some(Util.Duration.fromMillis(t)), personalBest = Some(Util.Duration.fromMillis(t)) };
         {
             event  = { elapsed = Util.Duration.fromMillis(ms), eventType = EventType.Of(carNumber, CarEvent.FastestLap), lap = Some(2) },
@@ -334,7 +335,7 @@ pub mod Round.TestTimelineFeed {
         TestSupport.onRound(leMans(), laps, () ->
             let seats = Drivers.read(leMans());
             let field = TimelineFeed.field(Laps.read(leMans(), seats));
-            Render.renderTimelineJsonl(TimelineFeed.posts(field, Timeline.detailed(leMans(), seats, Index.read(leMans(), seats)))))
+            Render.renderTimelineJsonl(TimelineFeed.posts(field, TimelineDetail.detailed(leMans(), seats, Index.read(leMans(), seats)))))
             |> String.splitOn({substr = "\n"})
             |> List.filter(l -> l != "")
 

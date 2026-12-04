@@ -11,7 +11,7 @@ pub mod Round.TestTimelineCatalog {
     use Motorsport.Sector.Sector
     use Motorsport.Timeline.{CarEvent, EventType}
     use Round.Render
-    use Round.Timeline.{Detail, Detailed, Rated}
+    use Round.TimelineDetail.{Detail, Detailed, Rated}
     use Round.TimelineFeed
     use Util.Files
     use Util.Json.Json

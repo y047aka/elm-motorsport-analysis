@@ -59,7 +59,7 @@ pub mod Round.TestReadersResolve {
             discard Round.Laps.loaded(entry());
             discard Round.Summary.read(entry(), seats);
             discard Round.Summary.particulars(entry());
-            discard Round.Timeline.detailed(entry(), seats, index);
+            discard Round.TimelineDetail.detailed(entry(), seats, index);
             discard Cli.Load.Validation.detect(entry());
             {
                 cars   = Map.size(Round.Cars.read(entry())),

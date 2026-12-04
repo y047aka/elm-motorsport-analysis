@@ -11,7 +11,7 @@ pub mod Round.TimelineFeed {
     use Motorsport.Flag.Flag
     use Motorsport.Timeline.{CarEvent, EventType}
     use Round.Laps.Placed
-    use Round.Timeline.{Detail, Detailed, Rated}
+    use Round.TimelineDetail.{Detail, Detailed, Rated}
     use Util.A2ui
     use Util.A2ui.Component
     use Util.Duration.Duration
