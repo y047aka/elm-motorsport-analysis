@@ -6,18 +6,19 @@ and its segments as they rated.
 
 import Html exposing (Html, div, span, text)
 import Html.Attributes as Attributes
+import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Lap.SegmentStrip as SegmentStrip
 import TimelineFeed.Catalog as Catalog
-import View.TimelineColumn.Parts exposing (driverName, lapName)
+import View.TimelineColumn.Parts exposing (lapName)
 
 
-view : { driver : String, time : Duration, lap : Int, beat : Maybe Duration, segments : Catalog.Segments } -> Html msg
+view : { driver : Driver, time : Duration, lap : Int, beat : Maybe Duration, segments : Catalog.Segments } -> Html msg
 view { driver, time, lap, beat, segments } =
     div [ Attributes.class "grid gap-y-1" ]
         [ span []
-            (List.intersperse (text " · ") [ driverName driver, fastestTime time ]
+            (List.intersperse (text " · ") [ text (Driver.initialsAndSurname driver), fastestTime time ]
                 ++ (beat |> Maybe.map (\record -> [ text " ", gain (time - record) ]) |> Maybe.withDefault [])
                 ++ [ span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (" · " ++ lapName lap) ] ]
             )

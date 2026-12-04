@@ -1,15 +1,13 @@
-module View.TimelineColumn.Parts exposing (badge, driverName, driverNamed, lapName, minutesAndSeconds, shortName)
+module View.TimelineColumn.Parts exposing (badge, lapName, minutesAndSeconds)
 
-{-| What the timeline's posts are drawn from whatever they are about: a car's badge, a driver's
-name as the feed spells it, and a lap and a span of time as the posts write them.
+{-| What the timeline's posts are drawn from whatever they are about: a car's badge, and a lap
+and a span of time as the posts write them. A driver is spelled by `Motorsport.Driver`.
 -}
 
 import Html exposing (Html, span, text)
 import Html.Attributes as Attributes
-import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Race.Car exposing (Car)
-import PersonName.Parse exposing (fromUppercasedSurname)
 import View.CarNumberBadge as CarNumberBadge
 
 
@@ -24,23 +22,6 @@ badge car carNumber =
 
         Nothing ->
             span [ Attributes.class "flex h-[1.375rem] items-center text-xs font-bold tabular-nums" ] [ text ("#" ++ carNumber) ]
-
-
-{-| A name the feed spelled with no surname in it is drawn as it was spelled.
--}
-shortName : String -> String
-shortName name =
-    Maybe.withDefault name (Maybe.map Driver.initialsAndSurname (driverNamed name))
-
-
-driverName : String -> Html msg
-driverName name =
-    text (shortName name)
-
-
-driverNamed : String -> Maybe Driver
-driverNamed =
-    fromUppercasedSurname >> Maybe.map Driver.fromName
 
 
 {-| A lap as a post names it: `Lap 23`.

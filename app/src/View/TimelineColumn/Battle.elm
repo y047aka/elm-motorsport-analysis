@@ -10,13 +10,14 @@ import List.Extra
 import Motorsport.Chart.Common as ChartCommon
 import Motorsport.Chart.GapChart as GapChart
 import Motorsport.Class exposing (Class)
+import Motorsport.Driver as Driver exposing (Driver)
 import Motorsport.Duration exposing (Duration)
 import Motorsport.Instant as Instant
 import Motorsport.Lap exposing (Lap)
 import Motorsport.Position as Position
 import Motorsport.Race.Car exposing (Car)
 import TimelineFeed.Catalog as Catalog
-import View.TimelineColumn.Parts exposing (badge, shortName)
+import View.TimelineColumn.Parts exposing (badge)
 
 
 {-| A battle's post: the train of cars the clock has reached, front first, each with its
@@ -82,7 +83,7 @@ view compare field chases reached =
                 [ span [ Attributes.class "text-xs tabular-nums text-muted-foreground" ]
                     [ text (car |> Maybe.andThen place |> Maybe.map Position.toOrdinal |> Maybe.withDefault "") ]
                 , badge car carNumber
-                , span [ Attributes.class "truncate" ] [ text (shortName driver) ]
+                , span [ Attributes.class "truncate" ] [ text (Driver.initialsAndSurname driver) ]
                 , case rate of
                     Just ms ->
                         span [ Attributes.class "justify-self-end tabular-nums" ] [ text ("↑ " ++ closingRate ms) ]
@@ -133,7 +134,7 @@ lengthens a train a car at either end, chase by chase as they open, so the first
 open are cars next to one another.
 
 -}
-train : List Catalog.Chase -> List { carNumber : String, driver : String, rate : Maybe Int }
+train : List Catalog.Chase -> List { carNumber : String, driver : Driver, rate : Maybe Int }
 train chases =
     case chases of
         [] ->

@@ -14,7 +14,7 @@ import Motorsport.Race.Car exposing (Car)
 import TimelineFeed.AsOf as AsOf
 import TimelineFeed.Catalog as Catalog
 import View.ClassMark as ClassMark
-import View.TimelineColumn.Parts exposing (badge, driverNamed, minutesAndSeconds, shortName)
+import View.TimelineColumn.Parts exposing (badge, minutesAndSeconds)
 
 
 {-| A window's stops, a row each.
@@ -32,17 +32,16 @@ finish carsByNumber finishers =
 
 
 {-| The driver the stop's post stands under, and the one it came in under where that was
-someone else. Each name is shortened the way the app spells a driver.
+someone else, spelled the way the app spells a driver.
 -}
 seatText : Catalog.Seat -> String
 seatText { driver, handedOver } =
     case handedOver of
         Just before ->
-            Maybe.map2 Driver.handover (driverNamed before) (driverNamed driver)
-                |> Maybe.withDefault (before ++ " → " ++ driver)
+            Driver.handover before driver
 
         Nothing ->
-            shortName driver
+            Driver.initialsAndSurname driver
 
 
 {-| Whether a window holds a single stop by the clock.
@@ -140,7 +139,7 @@ carStop car s =
                         [ span [ Attributes.class "text-[11px] italic text-muted-foreground" ]
                             [ text "In lane" ]
                         , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
-                            [ text (shortName cameInUnder) ]
+                            [ text (Driver.initialsAndSurname cameInUnder) ]
                         ]
                )
         )

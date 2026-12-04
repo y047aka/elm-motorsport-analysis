@@ -9,6 +9,7 @@ import Internal.Jsonl as Jsonl
 import Json.Encode as Encode
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector as MiniSector
+import TestDriver exposing (named)
 import Test exposing (Test, describe, test)
 import TestHelpers.ServedFeed.Cota6h
 import TestHelpers.ServedFeed.LeMans24h
@@ -53,12 +54,12 @@ backend =
                 |> Expect.equal
                     (Ok
                         [ ( ( "p1", 199104 ), ( Text "Safety Car", Nothing ), Just (Neutralisation { since = 199104, until = Just 3620613 }) )
-                        , ( ( "p2", 226693 ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = "Bernardo SOUSA", ahead = "88", aheadDriver = "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
+                        , ( ( "p2", 226693 ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = named "Bernardo SOUSA", ahead = "88", aheadDriver = named "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
                         , ( ( "p3", 387414 )
                           , ( Text "Class Fastest Lap", Just "83" )
                           , Just
                                 (FastestLap
-                                    { driver = "Philip HANSON"
+                                    { driver = named "Philip HANSON"
                                     , time = 188310
                                     , lap = 2
                                     , beat = Nothing
@@ -73,7 +74,7 @@ backend =
                           )
                         , ( ( "p40", 796461 )
                           , ( Text "Pit Stop", Nothing )
-                          , Just (PitWindow [ { carNumber = "87", enteredAt = 796461, lap = 4, laneTime = 67461, seat = { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } } ])
+                          , Just (PitWindow [ { carNumber = "87", enteredAt = 796461, lap = 4, laneTime = 67461, seat = { driver = named "Petru UMBRARESCU", handedOver = Just (named "Clemens SCHMID") } } ])
                           )
                         ]
                     )
@@ -420,6 +421,17 @@ handBuiltTests =
                   , properties =
                         Dict.fromList
                             [ ( "stops", Encode.list identity [ Encode.object [ ( "carNumber", Encode.string "7" ), ( "enteredAt", Encode.int 1 ), ( "lap", Encode.int 1 ), ( "laneTime", Encode.int 1 ) ] ] ) ]
+                  }
+                ]
+            )
+        , refused "a stop whose driver is named by nothing a name can be read from is refused, not drawn as spelled"
+            (handBuilt twoPosts
+                [ 1, 2 ]
+                [ { id = "p0.body"
+                  , component = "PitWindow"
+                  , properties =
+                        Dict.fromList
+                            [ ( "stops", Encode.list identity [ Encode.object [ ( "carNumber", Encode.string "7" ), ( "enteredAt", Encode.int 1 ), ( "lap", Encode.int 1 ), ( "laneTime", Encode.int 1 ), ( "driver", Encode.string " " ) ] ] ) ]
                   }
                 ]
             )

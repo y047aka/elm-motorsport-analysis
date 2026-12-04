@@ -2,6 +2,7 @@ module TimelineFeed.AsOfTest exposing (suite)
 
 import Expect
 import Test exposing (Test, describe, test)
+import TestDriver exposing (named)
 import TimelineFeed.AsOf as AsOf exposing (Body(..), Lane(..), Spell(..), asOf)
 import TimelineFeed.Catalog as Catalog
 
@@ -17,15 +18,15 @@ suite =
             , test "a car in the lane is under the driver who brought it in, with no lane time" <|
                 \_ ->
                     (asOf 1000 window).body
-                        |> Expect.equal (Just (PitWindow [ { carNumber = "7", lap = 12, lane = InLane { cameInUnder = "Kamui KOBAYASHI" } } ]))
+                        |> Expect.equal (Just (PitWindow [ { carNumber = "7", lap = 12, lane = InLane { cameInUnder = (named "Kamui KOBAYASHI") } } ]))
             , test "the lane time and who took the car out arrive once the car leaves the lane" <|
                 \_ ->
                     (asOf 31000 window).body
                         |> Expect.equal
                             (Just
                                 (PitWindow
-                                    [ { carNumber = "7", lap = 12, lane = Out { laneTime = 30000, seat = { driver = "Mike CONWAY", handedOver = Just "Kamui KOBAYASHI" } } }
-                                    , { carNumber = "8", lap = 12, lane = InLane { cameInUnder = "Kévin ESTRE" } }
+                                    [ { carNumber = "7", lap = 12, lane = Out { laneTime = 30000, seat = { driver = (named "Mike CONWAY"), handedOver = Just (named "Kamui KOBAYASHI") } } }
+                                    , { carNumber = "8", lap = 12, lane = InLane { cameInUnder = (named "Kévin ESTRE") } }
                                     ]
                                 )
                             )
@@ -85,8 +86,8 @@ window =
         Nothing
         "Pit Stop"
         (Catalog.PitWindow
-            [ { carNumber = "7", enteredAt = 1000, lap = 12, laneTime = 30000, seat = { driver = "Mike CONWAY", handedOver = Just "Kamui KOBAYASHI" } }
-            , { carNumber = "8", enteredAt = 20000, lap = 12, laneTime = 40000, seat = { driver = "Kévin ESTRE", handedOver = Nothing } }
+            [ { carNumber = "7", enteredAt = 1000, lap = 12, laneTime = 30000, seat = { driver = (named "Mike CONWAY"), handedOver = Just (named "Kamui KOBAYASHI") } }
+            , { carNumber = "8", enteredAt = 20000, lap = 12, laneTime = 40000, seat = { driver = (named "Kévin ESTRE"), handedOver = Nothing } }
             ]
         )
 
@@ -110,9 +111,9 @@ finish =
 -}
 chases : List Catalog.Chase
 chases =
-    [ { carNumber = "46", driver = "A", ahead = "50", aheadDriver = "B", msPerLap = 300, crossedAt = 3000 }
-    , { carNumber = "81", driver = "C", ahead = "46", aheadDriver = "A", msPerLap = 980, crossedAt = 1000 }
-    , { carNumber = "54", driver = "D", ahead = "81", aheadDriver = "C", msPerLap = 590, crossedAt = 2000 }
+    [ { carNumber = "46", driver = named "Driver A", ahead = "50", aheadDriver = named "Driver B", msPerLap = 300, crossedAt = 3000 }
+    , { carNumber = "81", driver = named "Driver C", ahead = "46", aheadDriver = named "Driver A", msPerLap = 980, crossedAt = 1000 }
+    , { carNumber = "54", driver = named "Driver D", ahead = "81", aheadDriver = named "Driver C", msPerLap = 590, crossedAt = 2000 }
     ]
 
 

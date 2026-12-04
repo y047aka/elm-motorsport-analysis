@@ -32,6 +32,7 @@ shown as written.
 
 -}
 
+import Motorsport.Driver exposing (Driver)
 import Motorsport.Duration exposing (Duration)
 import Motorsport.Race.Car exposing (CarNumber)
 import TimelineFeed.Catalog as Catalog
@@ -63,7 +64,7 @@ type Body
     | LeadTaken { from : CarNumber, lap : Int }
     | Neutralisation Spell
     | Battle { chases : List Catalog.Chase, reached : Int }
-    | FastestLap { driver : String, time : Duration, lap : Int, beat : Maybe Duration, segments : Catalog.Segments }
+    | FastestLap { driver : Driver, time : Duration, lap : Int, beat : Maybe Duration, segments : Catalog.Segments }
     | PitWindow (List Stop)
     | Finish (List Catalog.Finisher)
 
@@ -89,7 +90,7 @@ type alias Stop =
 the lane took and under whom.
 -}
 type Lane
-    = InLane { cameInUnder : String }
+    = InLane { cameInUnder : Driver }
     | Out { laneTime : Duration, seat : Catalog.Seat }
 
 

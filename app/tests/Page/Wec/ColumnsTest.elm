@@ -19,7 +19,7 @@ import Motorsport.Sector as Sector
 import Motorsport.Wec.Class as WecClass
 import Motorsport.Wec.Era as Era
 import Page.Wec.Columns as Columns exposing (Msg(..), Placement(..), StripKey(..))
-import PersonName.Parse exposing (fromUppercasedSurname)
+import TestDriver exposing (named)
 import Test exposing (Test, describe, test)
 
 
@@ -350,7 +350,7 @@ lapOf : String -> Int -> Duration -> Lap
 lapOf carNumber lapNumber elapsed =
     { emptyLap
         | carNumber = carNumber
-        , driver = driverNamed ("Driver " ++ carNumber)
+        , driver = named ("Driver " ++ carNumber)
         , lap = lapNumber
         , position = Just lapNumber
         , time = Just 5000
@@ -361,7 +361,7 @@ lapOf carNumber lapNumber elapsed =
 emptyLap : Lap
 emptyLap =
     { carNumber = ""
-    , driver = driverNamed "Test Driver"
+    , driver = named "Test Driver"
     , lap = 0
     , position = Nothing
     , time = Nothing
@@ -372,18 +372,6 @@ emptyLap =
     , flag = Lap.Green
     , miniSectors = Nothing
     }
-
-
-{-| A driver named the way the source data spells a name. Fails the test when the string has no surname in it.
--}
-driverNamed : String -> Driver
-driverNamed fullName =
-    case fromUppercasedSurname fullName of
-        Just person ->
-            Driver.fromName person
-
-        Nothing ->
-            Debug.todo ("no driver named " ++ fullName)
 
 
 {-| The records a round arrives with, which nothing here reads.
@@ -404,7 +392,7 @@ classOf =
 metadataOf : String -> Class -> Car.Metadata
 metadataOf carNumber class =
     { carNumber = carNumber
-    , drivers = [ driverNamed ("Driver " ++ carNumber) ]
+    , drivers = [ named ("Driver " ++ carNumber) ]
     , class = class
     , group = "H"
     , team = "Team " ++ carNumber

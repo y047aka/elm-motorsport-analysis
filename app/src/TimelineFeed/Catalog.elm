@@ -9,7 +9,9 @@ module TimelineFeed.Catalog exposing
 The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their properties and what each means are its, and the backend's tests hold what `Round.TimelineFeed` writes to it.
 `TimelineFeedTest` reads both kept rounds' own `_timeline.jsonl` -- the bytes `app/codegen/ServedFeed.elm` puts into the app's tests -- back through this reading, so a property the two sides spell differently fails there. A component no kept round writes is still read here by hand.
 
-A component whose properties are not what the catalog says is refused.
+A component whose properties are not what the catalog says is refused, and so is a driver
+named by nothing a name can be read from: a driver is read into a `Driver` here, as the laps
+are, so every name the timeline draws is spelled by `Motorsport.Driver`.
 
 @docs catalogId
 @docs Feed, Post, Node, Stop, Seat, Finisher, Chase, Segments, Rating
@@ -19,9 +21,11 @@ A component whose properties are not what the catalog says is refused.
 
 import A2ui exposing (Component, Surface)
 import Array exposing (Array)
+import Decode.Driver
 import Dict
 import Json.Decode as Decode exposing (Decoder)
 import Json.Decode.Extra exposing (optionalNullableField)
+import Motorsport.Driver exposing (Driver)
 import Motorsport.Duration exposing (Duration)
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector exposing (MiniSectors)
@@ -74,18 +78,17 @@ type Node
     | LeadTaken { from : CarNumber, lap : Int }
     | Neutralisation { since : Duration, until : Maybe Duration }
     | Battle (List Chase)
-    | FastestLap { driver : String, time : Duration, lap : Int, beat : Maybe Duration, segments : Segments }
+    | FastestLap { driver : Driver, time : Duration, lap : Int, beat : Maybe Duration, segments : Segments }
     | PitWindow (List Stop)
     | Finish (List Finisher)
 
 
 {-| Whom a stop's post stands under: the driver the car goes back out under, and the
-name the driver came in under where that was someone else. Both are spelled as the timing
-feed spells them.
+driver it came in under where that was someone else.
 -}
 type alias Seat =
-    { driver : String
-    , handedOver : Maybe String
+    { driver : Driver
+    , handedOver : Maybe Driver
     }
 
 
@@ -113,13 +116,13 @@ type alias Finisher =
 
 {-| One car closing on the car ahead of it, at milliseconds a lap, and the chasing car's
 crossing that opened the chase: the app shows the chases of a fight its own clock has
-reached. Each car comes with who drove it on that lap, spelled as the timing feed spells it.
+reached. Each car comes with who drove it on that lap.
 -}
 type alias Chase =
     { carNumber : CarNumber
-    , driver : String
+    , driver : Driver
     , ahead : CarNumber
-    , aheadDriver : String
+    , aheadDriver : Driver
     , msPerLap : Int
     , crossedAt : Duration
     }
@@ -220,7 +223,7 @@ node c =
 
         "FastestLap" ->
             Result.map5 (\driver time lap beat segments_ -> FastestLap { driver = driver, time = time, lap = lap, beat = beat, segments = segments_ })
-                (string c "driver")
+                (A2ui.required Decode.Driver.decoder c "driver")
                 (int_ c "time")
                 (int_ c "lap")
                 (A2ui.optional Decode.int c "beat")
@@ -244,9 +247,9 @@ chaseDecoder : Decoder Chase
 chaseDecoder =
     Decode.map6 Chase
         (Decode.field "carNumber" Decode.string)
-        (Decode.field "driver" Decode.string)
+        (Decode.field "driver" Decode.Driver.decoder)
         (Decode.field "ahead" Decode.string)
-        (Decode.field "aheadDriver" Decode.string)
+        (Decode.field "aheadDriver" Decode.Driver.decoder)
         (Decode.field "msPerLap" Decode.int)
         (Decode.field "crossedAt" Decode.int)
 
@@ -264,8 +267,8 @@ of every lap.
 seatDecoder : Decoder Seat
 seatDecoder =
     Decode.map2 Seat
-        (Decode.field "driver" Decode.string)
-        (optionalNullableField "handedOver" Decode.string)
+        (Decode.field "driver" Decode.Driver.decoder)
+        (optionalNullableField "handedOver" Decode.Driver.decoder)
 
 
 segments : Component -> Result String Segments
