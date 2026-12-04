@@ -188,20 +188,11 @@ pub mod Motorsport.Timeline {
     /// for a car that stopped.
     def overdue(): Int32 = 2
 
-    /// What an event is called, and whose it is.
-    /// `otherCar` is the car a `Battle` closes on or an `OvertakeForLead` took the
-    /// lead from; `closingMs` is a `Battle`'s alone.
-    pub type alias Kind = {
-        event     = String,
-        carNumber = Option[String],
-        otherCar  = Option[String],
-        closingMs = Option[Int32]
-    }
-
     /// What an event is made of, in the words the file spells it in. The line
     /// written out and the row `Db.TimelineEvents` holds are two writings of
     /// this, so which fields an event carries is settled here rather than
-    /// beside either of them.
+    /// beside either of them. `otherCar` is the car a `Battle` closes on or an
+    /// `OvertakeForLead` took the lead from; `closingMs` is a `Battle`'s alone.
     pub type alias Parts = {
         event     = String,
         carNumber = Option[String],
@@ -210,67 +201,93 @@ pub mod Motorsport.Timeline {
         lap       = Option[Int32]
     }
 
+    /// Which of the things a car did an event is, whatever it carries: what its
+    /// name is the name of.
+    enum CarKind with Eq {
+        case OvertakeForLead
+        case PitStop
+        case Battle
+        case FastestLap
+        case Retired
+        case Finished
+    }
+
+    def carKinds(): List[CarKind] =
+        CarKind.OvertakeForLead ::
+        CarKind.PitStop ::
+        CarKind.Battle ::
+        CarKind.FastestLap ::
+        CarKind.Retired ::
+        CarKind.Finished ::
+        Nil
+
+    /// The name a car's event goes by, written here and nowhere else: the names
+    /// checked, written and read back are all this one's.
+    def carName(kind: CarKind): String =
+        match kind {
+            case CarKind.OvertakeForLead => "overtakeForLead"
+            case CarKind.PitStop         => "pitStop"
+            case CarKind.Battle          => "battle"
+            case CarKind.FastestLap      => "fastestLap"
+            case CarKind.Retired         => "retired"
+            case CarKind.Finished        => "finished"
+        }
+
+    def carKindOf(carEvent: CarEvent): CarKind =
+        match carEvent {
+            case CarEvent.OvertakeForLead(_) => CarKind.OvertakeForLead
+            case CarEvent.PitStop            => CarKind.PitStop
+            case CarEvent.Battle(_, _)       => CarKind.Battle
+            case CarEvent.FastestLap         => CarKind.FastestLap
+            case CarEvent.Retired            => CarKind.Retired
+            case CarEvent.Finished           => CarKind.Finished
+        }
+
+    def raceStartName(): String = "raceStart"
+
     /// The names an event goes by, which is what the column holding one is
     /// checked against.
     pub def names(): List[String] =
-        ("raceStart" :: List.map(Motorsport.Flag.toString, Motorsport.Flag.all())) ++ (
-            "overtakeForLead" ::
-            "pitStop" ::
-            "battle" ::
-            "fastestLap" ::
-            "retired" ::
-            "finished" ::
-            Nil
-        )
+        (raceStartName() :: List.map(Motorsport.Flag.toString, Motorsport.Flag.all())) ++
+            List.map(carName, carKinds())
 
     pub def parts(event: Event): Parts =
-        let kind = kindOf(event#eventType);
-        { +lap = event#lap | kind }
-
-    def kindOf(eventType: EventType): Kind =
-        match eventType {
-            case EventType.RaceStart               => named("raceStart")
-            case EventType.Flag(flag)              => named(Motorsport.Flag.toString(flag))
+        let none = { event = "", carNumber = None, otherCar = None, closingMs = None, lap = event#lap };
+        match event#eventType {
+            case EventType.RaceStart  => { event = raceStartName() | none }
+            case EventType.Flag(flag) => { event = Motorsport.Flag.toString(flag) | none }
             case EventType.Of(carNumber, carEvent) =>
-                { carNumber = Some(carNumber) | carParts(carEvent) }
+                let named = { event = carName(carKindOf(carEvent)), carNumber = Some(carNumber) | none };
+                match carEvent {
+                    case CarEvent.OvertakeForLead(lostBy) => { otherCar = Some(lostBy) | named }
+                    case CarEvent.Battle(ahead, ms)       => { otherCar = Some(ahead), closingMs = Some(ms) | named }
+                    case _                                => named
+                }
         }
 
-    def carParts(carEvent: CarEvent): Kind =
-        match carEvent {
-            case CarEvent.OvertakeForLead(lostBy) => { otherCar = Some(lostBy) | named("overtakeForLead") }
-            case CarEvent.PitStop             => named("pitStop")
-            case CarEvent.Battle(ahead, ms)   => {
-                otherCar = Some(ahead),
-                closingMs = Some(ms) | named("battle")
-            }
-            case CarEvent.FastestLap          => named("fastestLap")
-            case CarEvent.Retired             => named("retired")
-            case CarEvent.Finished            => named("finished")
-        }
-
-    def named(event: String): Kind =
-        { event = event, carNumber = None, otherCar = None, closingMs = None }
-
-    pub def eventTypeOf(p: Kind): Option[EventType] =
-        match (p#event, p#carNumber, p#otherCar, p#closingMs) {
-            case ("raceStart", None, _, _)              => Some(EventType.RaceStart)
-            case (_, None, _, _)                        => Motorsport.Flag.fromString(p#event) |> Option.map(EventType.Flag)
-            case (_, Some(carNumber), other, closingMs) =>
-                carEventOf(p#event, other, closingMs)
+    /// The event the parts make, the lap aside. A `battle` missing either the car it is
+    /// closing on or the rate is no event, and nor is an `overtakeForLead` missing the
+    /// car it took the lead from, nor a name no event goes by.
+    pub def eventTypeOf(p: Parts): Option[EventType] =
+        match p#carNumber {
+            case None if (p#event == raceStartName()) => Some(EventType.RaceStart)
+            case None                                 => Motorsport.Flag.fromString(p#event) |> Option.map(EventType.Flag)
+            case Some(carNumber)                      =>
+                List.find(kind -> carName(kind) == p#event, carKinds())
+                    |> Option.flatMap(kind -> carEventOf(kind, p#otherCar, p#closingMs))
                     |> Option.map(carEvent -> EventType.Of(carNumber, carEvent))
         }
 
-    /// A `battle` missing either the car it is closing on or the rate is no event, and
-    /// nor is an `overtakeForLead` missing the car it took the lead from.
-    def carEventOf(event: String, otherCar: Option[String], closingMs: Option[Int32]): Option[CarEvent] =
-        match (event, otherCar, closingMs) {
-            case ("overtakeForLead", Some(lostBy), _)  => Some(CarEvent.OvertakeForLead(lostBy))
-            case ("pitStop", _, _)                     => Some(CarEvent.PitStop)
-            case ("battle", Some(ahead), Some(ms))     => Some(CarEvent.Battle(ahead, ms))
-            case ("fastestLap", _, _)                  => Some(CarEvent.FastestLap)
-            case ("retired", _, _)                     => Some(CarEvent.Retired)
-            case ("finished", _, _)                    => Some(CarEvent.Finished)
-            case _                                     => None
+    def carEventOf(kind: CarKind, otherCar: Option[String], closingMs: Option[Int32]): Option[CarEvent] =
+        match (kind, otherCar, closingMs) {
+            case (CarKind.OvertakeForLead, Some(lostBy), _) => Some(CarEvent.OvertakeForLead(lostBy))
+            case (CarKind.OvertakeForLead, None, _)         => None
+            case (CarKind.PitStop, _, _)                    => Some(CarEvent.PitStop)
+            case (CarKind.Battle, Some(ahead), Some(ms))    => Some(CarEvent.Battle(ahead, ms))
+            case (CarKind.Battle, _, _)                     => None
+            case (CarKind.FastestLap, _, _)                 => Some(CarEvent.FastestLap)
+            case (CarKind.Retired, _, _)                    => Some(CarEvent.Retired)
+            case (CarKind.Finished, _, _)                   => Some(CarEvent.Finished)
         }
 
 }

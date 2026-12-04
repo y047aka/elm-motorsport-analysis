@@ -72,7 +72,8 @@ pub mod Db.TimelineEvents {
             event = r#event,
             carNumber = r#carNumber,
             otherCar = r#otherCar,
-            closingMs = r#closingMs
+            closingMs = r#closingMs,
+            lap = r#lapNumber
         })
             |> Option.map(eventType -> {
                 elapsed = Util.Duration.fromMillis(r#elapsedMs),
