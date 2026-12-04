@@ -23,7 +23,7 @@
       "properties": {
         "component": { "const": "Post" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
-        "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened." },
+        "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened: a Text, its name." },
         "body": { "$ref": "common_types.json#/$defs/Child", "description": "What the headline leaves unsaid." }
       },
       "required": ["component", "elapsed", "headline"]
@@ -34,7 +34,7 @@
       "properties": {
         "component": { "const": "CarPost" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
-        "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened." },
+        "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened: a Text, its name." },
         "carNumber": { "type": "string" },
         "body": { "$ref": "common_types.json#/$defs/Child", "description": "What the headline leaves unsaid." }
       },

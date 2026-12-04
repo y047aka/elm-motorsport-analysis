@@ -144,18 +144,18 @@ post compare cars carsByNumber p =
         case ( p.count, p.classCar |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
             ( Just n, _ ) ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
-                    [ draw p.headline
+                    [ text p.headline
                     , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ] [ text (carCount n) ]
                     ]
 
             ( Nothing, Just car ) ->
                 span [ Attributes.class "flex items-center gap-x-2" ]
-                    [ draw p.headline
+                    [ text p.headline
                     , ClassMark.name car.metadata.class
                     ]
 
             ( Nothing, Nothing ) ->
-                draw p.headline
+                text p.headline
     , time = Feed.ago { now = p.now, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
     }
@@ -173,7 +173,7 @@ subject carNumber car =
         ]
 
 
-{-| A post's body, or its headline.
+{-| A post's body.
 Cars are looked up in the field, so a body naming a second car is drawn with its badge.
 -}
 node : (List String -> msg) -> List Car -> Dict String Car -> AsOf.Body -> Html msg

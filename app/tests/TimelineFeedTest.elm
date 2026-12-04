@@ -53,10 +53,10 @@ backend =
                 |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed ), ( p.headline, p.car ), p.body )))
                 |> Expect.equal
                     (Ok
-                        [ ( ( "p1", 199104 ), ( Text "Safety Car", Nothing ), Just (Neutralisation { since = 199104, until = Just 3620613 }) )
-                        , ( ( "p2", 226693 ), ( Text "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = named "Bernardo SOUSA", ahead = "88", aheadDriver = named "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
+                        [ ( ( "p1", 199104 ), ( "Safety Car", Nothing ), Just (Neutralisation { since = 199104, until = Just 3620613 }) )
+                        , ( ( "p2", 226693 ), ( "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = named "Bernardo SOUSA", ahead = "88", aheadDriver = named "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
                         , ( ( "p3", 387414 )
-                          , ( Text "Class Fastest Lap", Just "83" )
+                          , ( "Class Fastest Lap", Just "83" )
                           , Just
                                 (FastestLap
                                     { driver = named "Philip HANSON"
@@ -73,7 +73,7 @@ backend =
                                 )
                           )
                         , ( ( "p40", 796461 )
-                          , ( Text "Pit Stop", Nothing )
+                          , ( "Pit Stop", Nothing )
                           , Just (PitWindow [ { carNumber = "87", enteredAt = 796461, lap = 4, laneTime = 67461, seat = { driver = named "Petru UMBRARESCU", handedOver = Just (named "Clemens SCHMID") } } ])
                           )
                         ]
@@ -413,6 +413,15 @@ handBuiltTests =
         , refused "posts out of the clock's order are refused" (handBuilt twoPosts [ 2, 1 ] [])
         , refused "another catalog's surface is refused" (handBuilt { twoPosts | catalogId = "urn:another" } [ 1, 2 ] [])
         , refused "a component the catalog has none of is refused" (handBuilt twoPosts [ 1, 2 ] unknown)
+        , refused "a headline that is not a Text is refused"
+            (handBuilt twoPosts
+                [ 1, 2 ]
+                [ { id = "p0.headline"
+                  , component = "Lap"
+                  , properties = Dict.fromList [ ( "lap", Encode.int 1 ) ]
+                  }
+                ]
+            )
         , refused "a stop that names no driver is refused"
             (handBuilt twoPosts
                 [ 1, 2 ]

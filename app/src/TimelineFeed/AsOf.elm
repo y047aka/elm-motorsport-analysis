@@ -46,7 +46,7 @@ type alias Post =
     { key : String
     , now : Int
     , elapsed : Duration
-    , headline : Body
+    , headline : String
     , count : Maybe Int
     , classCar : Maybe CarNumber
     , car : Maybe CarNumber
@@ -105,7 +105,7 @@ asOf clock p =
     { key = p.key
     , now = clock
     , elapsed = p.elapsed
-    , headline = headlineAt body (bodyAt clock p.headline)
+    , headline = headlineAt body p.headline
     , count = countOf body
     , classCar =
         case p.car of
@@ -180,11 +180,11 @@ stopAt clock s =
 how far the clock has run; a window the clock has reached more than one stop of is headed as
 the window it has become.
 -}
-headlineAt : Maybe Body -> Body -> Body
+headlineAt : Maybe Body -> String -> String
 headlineAt body headline =
     case body of
         Just (PitWindow (_ :: _ :: _)) ->
-            Text "Pit Window"
+            "Pit Window"
 
         _ ->
             headline

@@ -60,13 +60,14 @@ type alias Feed =
     }
 
 
-{-| `key` is the post's component id. `car` is the car a `CarPost` is about, and
+{-| `key` is the post's component id. `headline` is the name of what happened, which the
+backend writes as a `Text` and nothing else. `car` is the car a `CarPost` is about, and
 `body` is absent where the headline says all there is.
 -}
 type alias Post =
     { key : String
     , elapsed : Duration
-    , headline : Node
+    , headline : String
     , car : Maybe CarNumber
     , body : Maybe Node
     }
@@ -182,7 +183,12 @@ post s c =
     in
     Ok (Post c.id)
         |> andMap (int_ c "elapsed")
-        |> andMap (string c "headline" |> Result.andThen child)
+        |> andMap
+            (string c "headline"
+                |> Result.andThen (A2ui.component s)
+                |> Result.andThen (A2ui.ofType "Text")
+                |> Result.andThen (\t -> string t "text")
+            )
         |> andMap car
         |> andMap
             (A2ui.optional Decode.string c "body"

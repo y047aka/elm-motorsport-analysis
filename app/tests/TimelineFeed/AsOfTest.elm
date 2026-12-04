@@ -34,12 +34,12 @@ suite =
                 \_ ->
                     asOf 1000 window
                         |> (\p -> ( p.headline, p.count, p.classCar ))
-                        |> Expect.equal ( Text "Pit Stop", Nothing, Just "7" )
+                        |> Expect.equal ( "Pit Stop", Nothing, Just "7" )
             , test "a window is headed as one once its second stop has come" <|
                 \_ ->
                     asOf 20000 window
                         |> (\p -> ( p.headline, p.count, p.classCar ))
-                        |> Expect.equal ( Text "Pit Window", Just 2, Nothing )
+                        |> Expect.equal ( "Pit Window", Just 2, Nothing )
             , test "a neutralisation holds so far until the clock reaches its end" <|
                 \_ ->
                     (asOf 60000 yellow).body
@@ -77,7 +77,7 @@ suite =
 
 post : Int -> Maybe String -> String -> Catalog.Node -> Catalog.Post
 post elapsed car headline body =
-    { key = "p0", elapsed = elapsed, headline = Catalog.Text headline, car = car, body = Just body }
+    { key = "p0", elapsed = elapsed, headline = headline, car = car, body = Just body }
 
 
 window : Catalog.Post
