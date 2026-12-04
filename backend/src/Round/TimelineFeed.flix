@@ -170,7 +170,7 @@ pub mod Round.TimelineFeed {
 
     /// Which post an event is part of, decided once for every event: a stop is its window's,
     /// a battle its train's and a finish the chequered flag's, and every other event is a post
-    /// of its own. Each is read off the event here, beside the place it holds in the timeline.
+    /// of its own. Each is read off the event here, beside its `seq`, the order it holds in the timeline.
     enum Part {
         case Own(Int32, Detailed)
         case Stop(StopEvent)
@@ -179,13 +179,13 @@ pub mod Round.TimelineFeed {
     }
 
     def partOf(f: Field, item: (Int32, Detailed)): Part =
-        let (place, detailed) = item;
+        let (seq, detailed) = item;
         let event = detailed#event;
         match event#eventType {
             case EventType.Of(carNumber, CarEvent.PitStop) =>
-                Part.Stop({ place = place, carNumber = carNumber, enteredAt = event#elapsed, lap = event#lap })
+                Part.Stop({ seq = seq, carNumber = carNumber, enteredAt = event#elapsed, lap = event#lap })
             case EventType.Of(chasing, CarEvent.Battle(ahead, ms)) =>
-                Part.Chase({ place = place, chase = {
+                Part.Chase({ seq = seq, chase = {
                     carNumber   = chasing,
                     ahead       = ahead,
                     msPerLap    = ms,
@@ -194,8 +194,8 @@ pub mod Round.TimelineFeed {
                     aheadDriver = battleDriver(f, ahead, event#lap)
                 } })
             case EventType.Of(carNumber, CarEvent.Finished) =>
-                Part.Finish(place, { carNumber = carNumber, crossedAt = event#elapsed })
-            case _ => Part.Own(place, detailed)
+                Part.Finish(seq, { carNumber = carNumber, crossedAt = event#elapsed })
+            case _ => Part.Own(seq, detailed)
         }
 
     def stopPart(part: Part): Option[StopEvent] =
@@ -212,13 +212,13 @@ pub mod Round.TimelineFeed {
 
     def finishPart(part: Part): Option[(Int32, Finisher)] =
         match part {
-            case Part.Finish(place, finisher) => Some((place, finisher))
+            case Part.Finish(seq, finisher) => Some((seq, finisher))
             case _                            => None
         }
 
     def ownPost(asides: Map[Int32, Aside], part: Part): Option[(Int32, Post)] =
         match part {
-            case Part.Own(place, item) => Some((place, post(Map.get(place, asides), item)))
+            case Part.Own(seq, item) => Some((seq, post(Map.get(seq, asides), item)))
             case _                     => None
         }
 
@@ -230,14 +230,14 @@ pub mod Round.TimelineFeed {
         case Lifted(Duration)
     }
 
-    /// The asides, by the place of the event each is about. A fastest lap and a flag are
-    /// never the same event, so the two never stand at one place.
+    /// The asides, by the `seq` of the event each is about. A fastest lap and a flag are
+    /// never the same event, so the two never share a `seq`.
     def asidesOf(f: Field, items: List[(Int32, Detailed)]): Map[Int32, Aside] =
         Map.union(
             Map.map(Aside.Beat, beaten(f, items)),
             Map.map(Aside.Lifted, liftedAt(items)))
 
-    /// The record each class's fastest lap beat, by the lap's place in the timeline: the
+    /// The record each class's fastest lap beat, by the lap's `seq` in the timeline: the
     /// time of the class's fastest lap before it. Every lap faster than its class had run is
     /// an event, so the one before is the record as it stood. The class's first timed lap
     /// beat nothing, and is absent. The classes are read off the same laps as the fastest laps
@@ -262,7 +262,7 @@ pub mod Round.TimelineFeed {
         };
         snd(List.foldLeft(step, (Map.empty(), Map.empty()), items))
 
-    /// When each flag that neutralised the race was lifted, by the flag's place in the
+    /// When each flag that neutralised the race was lifted, by the flag's `seq` in the
     /// timeline: the next flag shown, whichever it was. A Safety Car the race ended under was
     /// never lifted, and is absent.
     def liftedAt(items: List[(Int32, Detailed)]): Map[Int32, Duration] =
@@ -271,7 +271,7 @@ pub mod Round.TimelineFeed {
             case _                 => false
         });
         List.zip(flags, List.drop(1, flags))
-            |> List.map(match ((place, _), (_, next)) -> (place, next#event#elapsed))
+            |> List.map(match ((seq, _), (_, next)) -> (seq, next#event#elapsed))
             |> List.toMap
 
     /// The post the field's finishes are: the first car's crossing, and every car that took
@@ -288,15 +288,15 @@ pub mod Round.TimelineFeed {
     /// never one, as each is opened by an event.
     def groupPost(
         headline: String,
-        placeOf: a -> Int32,
+        seqOf: a -> Int32,
         momentOf: a -> Duration,
         body: List[a] -> Node,
         group: List[a]
     ): Option[(Int32, Post)] =
-        List.minimumBy((x, y) -> placeOf(x) <=> placeOf(y), group)
+        List.minimumBy((x, y) -> seqOf(x) <=> seqOf(y), group)
             |> Option.map(first ->
                 (
-                    placeOf(first),
+                    seqOf(first),
                     { elapsed = momentOf(first), headline = headline, car = None, body = Some(body(group)) }
                 ))
 
@@ -308,10 +308,10 @@ pub mod Round.TimelineFeed {
     def trainGapMillis(): Int32 =
         5 * 60 * 1000
 
-    /// A battle's event as the trains are gathered: the place it holds in the timeline, and the
+    /// A battle's event as the trains are gathered: its `seq`, the order it holds in the timeline, and the
     /// chase it opened.
     type alias ChaseEvent = {
-        place = Int32,
+        seq = Int32,
         chase = Chase
     }
 
@@ -376,7 +376,7 @@ pub mod Round.TimelineFeed {
 
     /// The post a train is: its first chase's instant, and every chase of the fight.
     def trainPost(train: List[ChaseEvent]): Option[(Int32, Post)] =
-        groupPost("Battle", e -> e#place, e -> e#chase#crossedAt,
+        groupPost("Battle", e -> e#seq, e -> e#chase#crossedAt,
             chases -> Node.Battle(List.map(e -> e#chase, chases)), train)
 
     // ----------------------------------------------------------- pit windows
@@ -386,10 +386,10 @@ pub mod Round.TimelineFeed {
         // The windows so far: newest window first, and within it newest stop first.
         List.foldLeft(add, Nil, stops) |> List.map(List.reverse) |> List.reverse
 
-    /// A stop's event as the windows are gathered: the place it holds in the timeline,
+    /// A stop's event as the windows are gathered: its `seq`, the order it holds in the timeline,
     /// which car, its crossing into the lane, and the lap the event names.
     type alias StopEvent = {
-        place     = Int32,
+        seq       = Int32,
         carNumber = String,
         enteredAt = Duration,
         lap       = Option[Int32]
@@ -416,7 +416,7 @@ pub mod Round.TimelineFeed {
     /// headed alike, however many stops it holds: the app reveals the stops one by one, and a
     /// headline that said how many were coming would say it before they came.
     def windowPost(f: Field, window: List[StopEvent]): Option[(Int32, Post)] =
-        groupPost("Pit Stop", stop -> stop#place, stop -> stop#enteredAt,
+        groupPost("Pit Stop", stop -> stop#seq, stop -> stop#enteredAt,
             stops -> Node.PitWindow(List.map(stop ->
                 { carNumber = stop#carNumber, enteredAt = stop#enteredAt, laps = stopBetween(f, stop#carNumber, stop#lap) }, stops)),
             window)
