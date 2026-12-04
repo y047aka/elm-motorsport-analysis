@@ -30,6 +30,7 @@ pub mod Cli.Load {
     use Cli.Load.CsvInput
     use Cli.Load.Unlisted
     use Cli.Load.Validation
+    use Motorsport.ClassFile
     use Motorsport.Wec.RawLap
 
     type alias RunSummary = {
@@ -96,8 +97,9 @@ pub mod Cli.Load {
     /// left alone.
     def convertRounds(calendar: Motorsport.Calendar.Calendar, root: String, rounds: List[RoundRow]): Int32 \ {IO, Console, Sqlitefx.Db, SqlSavepoint, RawSql} =
         let tasks = FileTask.inputs(calendar, root);
+        let classes = classGrid();
         let summary = List.foldLeft(
-            (acc, task) -> match processFile(rounds, acc#numbered, task) {
+            (acc, task) -> match processFile(rounds, acc#numbered, task, classes) {
                 case (Ok(loaded), numbered) =>
                     Console.println("${FileTask.label(task)}: Rows -> ${loaded#laps} laps,"
                         + " ${loaded#cars} cars, ${loaded#seats} seats,"
@@ -129,6 +131,16 @@ pub mod Cli.Load {
                     )
         }
 
+    /// The class table is read once, and a run that cannot read it says so once
+    /// and checks nothing.
+    def classGrid(): Option[List[String]] \ {IO, Console} =
+        match ClassFile.read(ClassFile.defaultPath()) {
+            case Err(e)   =>
+                Console.eprintln("Classes: could not check the class column (${e})");
+                None
+            case Ok(eras) => Some(ClassFile.allClasses(eras))
+        }
+
     /// The round's rows land together or not at all, and the numbering
     /// follows them: a round that failed leaves no rows, so the names it took
     /// numbers for are free again and the next round numbers them itself.
@@ -139,12 +151,14 @@ pub mod Cli.Load {
     def processFile(
         rounds: List[RoundRow],
         numbering: Numbered,
-        task: FileTask.Input
+        task: FileTask.Input,
+        classes: Option[List[String]]
     ): (Result[CliError, Loaded], Numbered) \ {IO, Console, Sqlitefx.Db, SqlSavepoint, RawSql} =
         match CsvInput.read(task#inputPath) |> Result.flatMap(decode(task)) {
             case Err(e) => (Err(e), numbering)
             case Ok(rawLaps) =>
                 reportDisagreements(task, rawLaps);
+                reportUnknownClasses(task, rawLaps, classes);
                 let seats = CarDrivers.seats(rawLaps);
                 let (drivers, newDrivers) =
                     Drivers.add(numbering#drivers, seats |> List.map(s -> s#name));
@@ -221,6 +235,23 @@ pub mod Cli.Load {
             roundId,
             Round.Timeline.fromLaps(entry, Round.Summary.particulars(entry)#timeLimit)
         ))
+
+    /// A class the table lists on no era reaches the app as `none` and draws as
+    /// a car with no class, so it is said here, where the rows are still the
+    /// file's.
+    def reportUnknownClasses(
+        task: FileTask.Input,
+        rawLaps: List[RawLap],
+        known: Option[List[String]]
+    ): Unit \ Console =
+        match known {
+            case None   => ()
+            case Some(names) =>
+                CarRow.firstMentions(rawLaps)
+                    |> List.filter(car -> not List.memberOf(car#class, names))
+                    |> List.forEach(car -> Console.eprintln(
+                        "${task#entry#id}: [car ${car#carNumber}] class: '${car#class}' is on no era's grid"))
+        }
 
     /// As `reportDisagreements`, across the rounds of one season rather than
     /// within one round: the first round to name an entry describes it, and a

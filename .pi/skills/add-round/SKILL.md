@@ -26,7 +26,7 @@ The feed is `;`-separated with a BOM'd header row — compare against a kept fil
 ## 2. Register the round in the calendar
 
 - `data/wec/calendar.json` — add the round to its season's `rounds`, **in the order the season ran them**; a new year is a new season at the front of `seasons` (newest first is the whole of what makes a season current). A season opens when it has data. The keys are `id`, `date` (`YYYY-MM-DD` — validated by the read), `name` (the prose name, `"6 Hours of Fuji"`) and `circuit` (the circuit's word, which must be a case of `Motorsport.Circuit` — an unknown word fails the read), and a duplicate id fails it too.
-- A genuinely new class grid (a category added, dropped, or moved in order) is `package/src/Motorsport/Wec/Era.elm` and `Class.elm`'s `grid` — the only place an era is spent. A class name the era's grid does not list is not an error: the car reads as `none`.
+- A genuinely new class grid (a category added, dropped, or moved in order) is a row of `data/wec/classes.json`, which `app/codegen` compiles into `Motorsport.Wec.Class`; a new era is that row plus an `Era` case, and a case the file gives no grid for fails the app's compile. A new season is nothing at all. A class name the era's grid does not list is not an error: the car reads as `none`.
 
 ## 3. Load and export
 
@@ -49,10 +49,10 @@ The integrity checks the load answers with are read out of the rows it wrote; th
 
 ```sql
 SELECT DISTINCT manufacturer FROM entries;  -- against data/wec/manufacturers.json
-SELECT DISTINCT class FROM entries;          -- against the era's grid
 ```
 
 - **A manufacturer the hand-written table has no row for stops nothing** — the car keeps the feed's name and takes a colour from its number, and no build fails. Add a row to `data/wec/manufacturers.json`.
+- **A class no era ran is said by the load**, one line per car: `imola_6h: [car 10] class: 'LMGT3' is on no era's grid`. It reads `data/wec/classes.json`, the same file the app's grid is compiled from, and it names every era's classes rather than the round's own — which seasons an era covers is `Motorsport.Wec.Era`'s. A class that belongs to another era passes here and still reads as `none` app-side.
 - **A Le Mans feed split other than fifteen mini-sectors** reads as `NoMiniSectors` (the load parses only the columns `Motorsport.MiniSector` names, so a split it does not name measures nothing) — check the mini-sector columns of a new-season Le Mans CSV before believing a round drawn without them.
 - **Whether the circuit's timing lines still stand** in a new season's map is what the geometry upstream is re-laid against; a map that moved its lines takes a geometry re-lay, and a moved geometry takes every tracker baseline it draws.
 

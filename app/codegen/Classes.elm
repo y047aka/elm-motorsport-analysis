@@ -1,0 +1,236 @@
+module Classes exposing (main)
+
+{-| Writes `data/wec/classes.json` out as `Generated.Wec.Class`, the class grid every era ran, keyed by the era constructor `Motorsport.Wec.Era` names.
+
+The file arrives as the flags: `elm-codegen run --flags-from`.
+
+The `grid` the module writes matches on every era, so an era the enum has and the
+file has no grid for fails the app's compile, and a grid the file names for no era
+fails it too.
+
+-}
+
+import Char
+import Dict exposing (Dict)
+import Elm exposing (Expression)
+import Elm.Annotation as Type
+import Elm.Arg as Arg
+import Elm.Case as Case
+import Gen.CodeGen.Generate as Generate exposing (Error)
+import Json.Decode as Decode exposing (Decoder)
+
+
+type alias Flags =
+    { colors : Dict String String
+    , eras : List Era
+    }
+
+
+type alias Era =
+    { era : String
+    , classes : List Class
+    }
+
+
+type alias Class =
+    { name : String
+    , color : String
+    }
+
+
+main : Program Decode.Value () ()
+main =
+    Generate.withFeedback <|
+        \value ->
+            case Decode.decodeValue decoder value of
+                Err problem ->
+                    Err [ failure "the flags did not decode" (Decode.errorToString problem) ]
+
+                Ok flags ->
+                    case problems flags of
+                        [] ->
+                            Ok { info = [], files = [ file flags ] }
+
+                        found ->
+                            Err found
+
+
+decoder : Decoder Flags
+decoder =
+    Decode.map2 Flags
+        (Decode.field "colors" (Decode.dict Decode.string))
+        (Decode.field "eras" (Decode.list eraDecoder))
+
+
+eraDecoder : Decoder Era
+eraDecoder =
+    Decode.map2 Era
+        (Decode.field "era" Decode.string)
+        (Decode.field "classes" (Decode.list classDecoder))
+
+
+classDecoder : Decoder Class
+classDecoder =
+    Decode.map2 Class
+        (Decode.field "name" Decode.string)
+        (Decode.field "color" Decode.string)
+
+
+failure : String -> String -> Error
+failure title description =
+    { title = title, description = description }
+
+
+
+-- CHECKS
+
+
+{-| Everything wrong with the table, so one run reports all of it.
+
+The era's word is the Elm constructor `Motorsport.Wec.Era` names, and the
+generator has no way to ask that enum what it holds: a word that is no
+constructor comes out as a module that does not compile, which is the same
+refusal the other direction gets from `grid`'s missing pattern.
+
+-}
+problems : Flags -> List Error
+problems flags =
+    List.concatMap (eraProblems flags) flags.eras ++ duplicateEras flags.eras
+
+
+eraProblems : Flags -> Era -> List Error
+eraProblems flags era =
+    List.concat
+        [ if isConstructor era.era then
+            []
+
+          else
+            [ failure "era" ("`" ++ era.era ++ "` is no `Motorsport.Wec.Era` constructor: an era's word is the Elm constructor's own, upper case first and letters and digits only.") ]
+        , if List.isEmpty era.classes then
+            [ failure era.era "lists no classes" ]
+
+          else
+            []
+        , List.concatMap (classProblems flags era) era.classes
+        , duplicateClasses era
+        ]
+
+
+classProblems : Flags -> Era -> Class -> List Error
+classProblems flags era class =
+    List.concat
+        [ if String.isEmpty (String.trim class.name) then
+            [ failure era.era "names a class by the empty string" ]
+
+          else
+            []
+        , if Dict.member class.color flags.colors then
+            []
+
+          else
+            [ failure era.era ("`" ++ class.name ++ "` is drawn `" ++ class.color ++ "`, which `colors` has no place of.") ]
+        ]
+
+
+duplicateClasses : Era -> List Error
+duplicateClasses era =
+    era.classes
+        |> List.map .name
+        |> duplicates
+        |> List.map (\name -> failure era.era ("lists `" ++ name ++ "` twice, which `Class.fromString` has no way to answer"))
+
+
+duplicateEras : List Era -> List Error
+duplicateEras eras =
+    eras
+        |> List.map .era
+        |> duplicates
+        |> List.map (\era -> failure "eras" ("names `" ++ era ++ "` twice"))
+
+
+duplicates : List String -> List String
+duplicates names =
+    names
+        |> List.foldl
+            (\name ( seen, twice ) ->
+                if List.member name seen then
+                    ( seen, name :: twice )
+
+                else
+                    ( name :: seen, twice )
+            )
+            ( [], [] )
+        |> Tuple.second
+        |> List.foldr
+            (\name seen ->
+                if List.member name seen then
+                    seen
+
+                else
+                    name :: seen
+            )
+            []
+
+
+isConstructor : String -> Bool
+isConstructor word =
+    case String.uncons word of
+        Nothing ->
+            False
+
+        Just ( first, rest ) ->
+            Char.isUpper first
+                && String.all (\c -> Char.isLower c || Char.isUpper c || Char.isDigit c) rest
+
+
+
+-- MODULE
+
+
+file : Flags -> Elm.File
+file flags =
+    Elm.fileWith [ "Generated", "Wec", "Class" ]
+        { docs =
+            "Generated by `app/codegen/Classes.elm` from `data/wec/classes.json`. Do not edit: every command that builds the app writes it again from that file."
+        , aliases = [ ( [ "Motorsport", "Wec", "Era" ], "Era" ) ]
+        }
+        [ Elm.declaration "grid" (grid flags) |> Elm.expose ]
+
+
+grid : Flags -> Expression
+grid flags =
+    Elm.fn (Arg.varWith "era" eraType) <|
+        \era ->
+            Case.custom era eraType (List.map (branch flags.colors) flags.eras)
+                |> Elm.withType gridType
+
+
+branch : Dict String String -> Era -> Case.Branch
+branch colors era =
+    Case.branch (Arg.customTypeWith { importFrom = [ "Motorsport", "Wec", "Era" ], typeName = "Era", variantName = era.era } ()) <|
+        \_ ->
+            classes colors era.classes
+
+
+classes : Dict String String -> List Class -> Expression
+classes colors classList =
+    Elm.list (List.map (entry colors) classList)
+        |> Elm.withType gridType
+
+
+entry : Dict String String -> Class -> Expression
+entry colors class =
+    Elm.record
+        [ ( "name", Elm.string class.name )
+        , ( "color", Elm.string (Dict.get class.color colors |> Maybe.withDefault class.color) )
+        ]
+
+
+eraType : Type.Annotation
+eraType =
+    Type.named [ "Motorsport", "Wec", "Era" ] "Era"
+
+
+gridType : Type.Annotation
+gridType =
+    Type.named [ "Motorsport", "Class" ] "Grid"

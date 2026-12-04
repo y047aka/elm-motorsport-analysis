@@ -1,0 +1,43 @@
+{
+  "colors": {
+    "first": "oklch(50% 0.25 29)",
+    "second": "oklch(50% 0.25 264)",
+    "third": "oklch(50% 0.25 142)",
+    "fourth": "oklch(70% 0.2 43)"
+  },
+  "eras": [
+    {
+      "era": "GteProAndAm",
+      "classes": [
+        { "name": "HYPERCAR", "color": "first" },
+        { "name": "LMP2", "color": "second" },
+        { "name": "LMGTE Pro", "color": "third" },
+        { "name": "LMGTE Am", "color": "fourth" }
+      ]
+    },
+    {
+      "era": "GteAmAsFourthClass",
+      "classes": [
+        { "name": "HYPERCAR", "color": "first" },
+        { "name": "LMP2", "color": "second" },
+        { "name": "LMGTE Am", "color": "fourth" }
+      ]
+    },
+    {
+      "era": "Gt3AsFourthClass",
+      "classes": [
+        { "name": "HYPERCAR", "color": "first" },
+        { "name": "LMP2", "color": "second" },
+        { "name": "LMGT3", "color": "fourth" }
+      ]
+    },
+    {
+      "era": "Gt3AsThirdClass",
+      "classes": [
+        { "name": "HYPERCAR", "color": "first" },
+        { "name": "LMP2", "color": "second" },
+        { "name": "LMGT3", "color": "third" }
+      ]
+    }
+  ]
+}
