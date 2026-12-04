@@ -125,11 +125,8 @@ posts earlier compare model cars feed occurred bucket =
 post : (List String -> msg) -> List Car -> Dict String Car -> AsOf.Post -> Feed.Post msg
 post compare cars carsByNumber p =
     let
-        draw =
-            node compare cars carsByNumber
-
         body =
-            Maybe.map (draw >> List.singleton) p.body
+            Maybe.map (postBody compare cars carsByNumber >> List.singleton) p.body
                 |> Maybe.withDefault []
 
         about =
@@ -179,8 +176,8 @@ subject carNumber car =
 {-| A post's body.
 Cars are looked up in the field, so a body naming a second car is drawn with its badge.
 -}
-node : (List String -> msg) -> List Car -> Dict String Car -> AsOf.Body -> Html msg
-node compare cars carsByNumber n =
+postBody : (List String -> msg) -> List Car -> Dict String Car -> AsOf.Body -> Html msg
+postBody compare cars carsByNumber n =
     case n of
         AsOf.Text string ->
             text string

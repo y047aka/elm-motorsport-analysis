@@ -45,7 +45,7 @@ view compare cars chases reached =
             List.sortBy .crossedAt chases |> List.take reached
 
         rows =
-            train (List.filter (\c -> List.member c opened) chases)
+            trainRows (List.filter (\c -> List.member c opened) chases)
 
         carsByNumber =
             byNumber cars
@@ -103,7 +103,7 @@ view compare cars chases reached =
             (List.map row rows)
         , latest
             |> Maybe.andThen (\chase -> carOf chase.carNumber |> Maybe.andThen (lastLapBy chase.crossedAt))
-            |> Maybe.andThen (\lap -> battleGap class trainCars lap.lap)
+            |> Maybe.andThen (\lap -> gapChart class trainCars lap.lap)
             |> Maybe.withDefault (text "")
         ]
 
@@ -131,7 +131,7 @@ lastLapBy at car =
         |> List.Extra.last
 
 
-{-| A train's cars, front first, each with who drove it and the rate it is closing on the
+{-| A train's rows: its cars, front first, each with who drove it and the rate it is closing on the
 car above it: the front car, which the first chase closes on and which closes on nobody, then
 each chase's car.
 
@@ -140,8 +140,8 @@ lengthens a train a car at either end, chase by chase as they open, so the first
 open are cars next to one another.
 
 -}
-train : List Catalog.Chase -> List { carNumber : String, driver : Driver, rate : Maybe Int }
-train chases =
+trainRows : List Catalog.Chase -> List { carNumber : String, driver : Driver, rate : Maybe Int }
+trainRows chases =
     case chases of
         [] ->
             []
@@ -153,11 +153,11 @@ train chases =
 
 {-| The gap chart of a train, as the battle's column of its own draws it: the train's cars
 measured against the mean of the class-mates from two ahead of its front car to two behind
-its last in `class`, the class as it ran, over the `battleLaps` laps up to `lap`.
+its last in `class`, the class as it ran, over the `chartLaps` laps up to `lap`.
 -}
-battleGap : List Car -> List Car -> Int -> Maybe (Html msg)
-battleGap class trainCars lap =
-    GapChart.gapAmongLaps { first = max 1 (lap - battleLaps + 1), last = lap }
+gapChart : List Car -> List Car -> Int -> Maybe (Html msg)
+gapChart class trainCars lap =
+    GapChart.gapAmongLaps { first = max 1 (lap - chartLaps + 1), last = lap }
         { drawn =
             List.map2
                 (\car pattern ->
@@ -176,8 +176,8 @@ battleGap class trainCars lap =
 {-| How many laps a battle's gap chart reaches back: the laps the battle was read off and as
 many again before them.
 -}
-battleLaps : Int
-battleLaps =
+chartLaps : Int
+chartLaps =
     10
 
 
