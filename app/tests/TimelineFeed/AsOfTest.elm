@@ -15,18 +15,18 @@ suite =
                 \_ ->
                     (asOf 999 window).body
                         |> Expect.equal (Just (PitWindow []))
-            , test "a car in the lane is under the driver who brought it in, with no lane time" <|
+            , test "a car in the lane has no lane time, and its change of driver is there from the start" <|
                 \_ ->
                     (asOf 1000 window).body
-                        |> Expect.equal (Just (PitWindow [ { carNumber = "7", lap = 12, lane = InLane { cameInUnder = (named "Kamui KOBAYASHI") } } ]))
-            , test "the lane time and who took the car out arrive once the car leaves the lane" <|
+                        |> Expect.equal (Just (PitWindow [ { carNumber = "7", lap = 12, seat = conwayFromKobayashi, lane = InLane } ]))
+            , test "the lane time arrives once the car leaves the lane" <|
                 \_ ->
                     (asOf 31000 window).body
                         |> Expect.equal
                             (Just
                                 (PitWindow
-                                    [ { carNumber = "7", lap = 12, lane = Out { laneTime = 30000, seat = { driver = (named "Mike CONWAY"), handedOver = Just (named "Kamui KOBAYASHI") } } }
-                                    , { carNumber = "8", lap = 12, lane = InLane { cameInUnder = (named "Kévin ESTRE") } }
+                                    [ { carNumber = "7", lap = 12, seat = conwayFromKobayashi, lane = Out 30000 }
+                                    , { carNumber = "8", lap = 12, seat = { driver = named "Kévin ESTRE", handedOver = Nothing }, lane = InLane }
                                     ]
                                 )
                             )
@@ -88,6 +88,11 @@ suite =
 post : Int -> Maybe String -> String -> Catalog.Node -> Catalog.Post
 post elapsed car headline body =
     { key = "p0", elapsed = elapsed, headline = headline, car = car, body = Just body }
+
+
+conwayFromKobayashi : Catalog.Seat
+conwayFromKobayashi =
+    { driver = named "Mike CONWAY", handedOver = Just (named "Kamui KOBAYASHI") }
 
 
 window : Catalog.Post

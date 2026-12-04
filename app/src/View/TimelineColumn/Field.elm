@@ -118,7 +118,8 @@ carFinish car f =
 the lane took, and to its right the driver it goes back out under -- with the one it came
 in under, where the stop changed driver. Its class is the group it stands in.
 
-A car still in the lane is in the lane, under the driver who brought it in.
+A car still in the lane is in the lane, beside the same driver or change of driver: the
+driver it goes back out under is waiting in the box as it comes in.
 
 -}
 carStop : Maybe Car -> AsOf.Stop -> Html msg
@@ -128,20 +129,17 @@ carStop car s =
             :: span [ Attributes.class "text-right tabular-nums text-muted-foreground" ]
                 [ text (lapShort s.lap) ]
             :: (case s.lane of
-                    AsOf.Out { laneTime, seat } ->
-                        [ span [ Attributes.class "tabular-nums text-muted-foreground" ]
+                    AsOf.Out laneTime ->
+                        span [ Attributes.class "tabular-nums text-muted-foreground" ]
                             [ text (minutesAndSeconds laneTime) ]
-                        , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
-                            [ text (seatText seat) ]
-                        ]
 
-                    AsOf.InLane { cameInUnder } ->
-                        [ span [ Attributes.class "text-[11px] italic text-muted-foreground" ]
+                    AsOf.InLane ->
+                        span [ Attributes.class "text-[11px] italic text-muted-foreground" ]
                             [ text "In lane" ]
-                        , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
-                            [ text (Driver.initialsAndSurname cameInUnder) ]
-                        ]
                )
+            :: [ span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
+                    [ text (seatText s.seat) ]
+               ]
         )
 
 

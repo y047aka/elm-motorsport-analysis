@@ -13,8 +13,7 @@ has not reached.
 
 What a post's part is known from is its own moment, so it is kept back until then:
 
-  - a stop, until its car turns into the lane; how long the lane took, and who took the car
-    back out, until the car leaves it
+  - a stop, until its car turns into the lane; how long the lane took, until the car leaves it
   - a finisher, until it crosses the line
   - a chase, until the chasing car's crossing opens it
   - a neutralisation's end, until the next flag is shown
@@ -23,9 +22,11 @@ And from those, what is read off them: how many cars a post counts, the class be
 headline, and a window's headline.
 
 Some of what the backend wrote was read ahead of the clock to settle the present, not to say
-what comes -- whether a lead was lost on track or to a stop, the lap a stop came in on and who
-brought the car in, the class of a fight's front car, a fight being within one class -- and is
-shown as written.
+what comes -- whether a lead was lost on track or to a stop, the lap a stop came in on, who
+brought the car in and who takes it back out, the class of a fight's front car, a fight being
+within one class -- and is shown as written. The driver a car goes back out under is in the
+box waiting for it as it turns into the lane, so a change of driver is the stop's from its
+start, not news of its end.
 
 @docs Post, Beside, Body, Stop, Lane, Spell
 @docs asOf
@@ -84,21 +85,22 @@ type Spell
     | Lasted Duration
 
 
-{-| A stop the clock has reached: its car, the lap it came in on, and where the car is.
+{-| A stop the clock has reached: its car, the lap it came in on, whom it hands the car
+between, and where the car is.
 -}
 type alias Stop =
     { carNumber : CarNumber
     , lap : Int
+    , seat : Catalog.Seat
     , lane : Lane
     }
 
 
-{-| A car still in the lane, under the driver who brought it in; or back out, after how long
-the lane took and under whom.
+{-| A car still in the lane, or back out after how long the lane took.
 -}
 type Lane
-    = InLane { cameInUnder : Driver }
-    | Out { laneTime : Duration, seat : Catalog.Seat }
+    = InLane
+    | Out Duration
 
 
 {-| The post as it stands at `clock`, in race milliseconds.
@@ -178,12 +180,13 @@ stopAt clock s =
         Just
             { carNumber = s.carNumber
             , lap = s.lap
+            , seat = s.seat
             , lane =
                 if s.enteredAt + s.laneTime <= clock then
-                    Out { laneTime = s.laneTime, seat = s.seat }
+                    Out s.laneTime
 
                 else
-                    InLane { cameInUnder = Maybe.withDefault s.seat.driver s.seat.handedOver }
+                    InLane
             }
 
 
