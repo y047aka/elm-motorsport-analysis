@@ -282,15 +282,29 @@ function expectColumns(page: Page, carNumbers: string[]) {
     .toEqual(carNumbers);
 }
 
+/**
+ * The strip cell a column's content is drawn in -- the only ancestors
+ * that hold a column's width and placement. One reading of what a cell
+ * is, so a change to how the strip draws one lands in a single place.
+ */
+function cellOf(content: Locator) {
+  return content.locator('xpath=ancestor::*[contains(@class, "shrink-0")][1]');
+}
+
+/** The column a panel is drawn in, which is what carries its width. */
+function column(page: Page, index: number) {
+  return cellOf(page.locator(DETAIL).nth(index));
+}
+
 test.describe('Car Detail Visual Tests', () => {
   test.beforeEach(async ({ page }) => {
     await openEvent(page);
-    // One panel: these locate by `DETAIL` alone, which is a strict-mode
-    // violation the moment there are two.
+    // One panel to start from: a test that locates by `DETAIL` alone is a
+    // strict-mode violation the moment there are two.
     await selectOnlyCar(page, '83');
   });
 
-  // One test rather than three: each costs the page and `selectOnlyCar` over again, and what follows the screenshot reads the same panel without redrawing it first.
+  // One test rather than four: each costs the page and `selectOnlyCar` over again, and what follows the screenshot reads the same panel without redrawing it first.
   test('should render the selected car with its rivals ahead and behind', async ({ page }) => {
     await expect(page.locator(DETAIL)).toHaveScreenshot('selected-car-with-rivals.png');
 
@@ -298,6 +312,12 @@ test.describe('Car Detail Visual Tests', () => {
       const sections = await page.locator(DETAIL).locator('h3').allTextContents();
       expect(sections.map((s) => s.replace(/[^A-Za-z ]/g, '').trim()))
         .toEqual(['Rivals', 'Lap times', 'Comparison', 'Stints', 'Log']);
+    });
+
+    await test.step('the only column there is offers no close and no grip', async () => {
+      await expectColumns(page, ['83']);
+      await expect(page.getByRole('button', { name: 'Close this column' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Move this column' })).toHaveCount(0);
     });
 
     await test.step('the car is kept when its own row is clicked again', async () => {
@@ -323,6 +343,34 @@ test.describe('Car Detail Visual Tests', () => {
   test('should draw the car\'s own curve over its rivals\' in the distribution', async ({ page }) => {
     await page.locator(DETAIL).getByRole('button', { name: 'Lap time' }).click();
     await expect(section(page, 'Comparison')).toHaveScreenshot('distribution-tab.png');
+  });
+
+  test('should draw the columns side by side, each with its own close button', async ({ page }) => {
+    await selectCar(page, '12');
+    await expectColumns(page, ['83', '12']);
+    // The strip the columns sit in, so that what is recorded is the pair
+    // together -- their width, the gap, and where the close button lands in a
+    // column-wide header -- rather than one panel on its own.
+    await expect(column(page, 0).locator('xpath=..')).toHaveScreenshot('columns-side-by-side.png');
+  });
+
+  test('should show the same chart in every column, whichever one picks it', async ({ page }) => {
+    await selectCar(page, '12');
+    await page.locator(DETAIL).nth(1).getByRole('button', { name: 'Positions' }).click();
+    for (let i = 0; i < 2; i++) {
+      // Asked of the button rather than of its classes: the greys it is
+      // drawn in name the pressed one and the hover of the rest alike.
+      await expect(page.locator(DETAIL).nth(i).getByRole('button', { name: 'Positions' }))
+        .toHaveAttribute('aria-pressed', 'true');
+    }
+  });
+
+  test('should close a column from the column itself', async ({ page }) => {
+    await selectCar(page, '12');
+    await page.locator(DETAIL).nth(0).getByRole('button', { name: 'Close this column' }).click();
+    await expectColumns(page, ['12']);
+    // The standings stop saying the closed car is up, and will take it again.
+    await expect(standingsRow(page, '83')).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('should read the legend down the order, not out from the picked car', async ({ page }) => {
@@ -372,22 +420,35 @@ test.describe('Class columns', () => {
     );
     // Nothing has been picked, so no car is marked anywhere.
     await expect(page.locator('[data-live-standings] [aria-pressed="true"]')).toHaveCount(0);
-  });
 
-  test('should list every car the class has out, leader first', async ({ page }) => {
-    // The whole class in one column, which is the one thing a column per car
-    // cannot do: a class running its stops early is visible here at once.
-    for (const class_ of CLASSES) {
-      await expect(classRows(page, class_.name)).toHaveCount(class_.cars);
-      await expect(classColumn(page, class_.name)).toContainText(`${class_.cars} cars`);
-    }
-    // The class place leads the row, ahead of the number and the name: a car
-    // is 1st here and 22nd on the standings beside it, and both are true. Which
-    // cars the class runs, and in what order, is `ClassStandingsTest`'s.
-    const row = await classRows(page, 'HYPERCAR')
-      .first()
-      .evaluate((el) => el.innerText.split('\n').slice(0, 3).join(' '));
-    expect(row).toEqual('1 6 L.VANTHOOR');
+    await test.step('every car the class has out is listed, leader first', async () => {
+      for (const class_ of CLASSES) {
+        await expect(classRows(page, class_.name)).toHaveCount(class_.cars);
+        await expect(classColumn(page, class_.name)).toContainText(`${class_.cars} cars`);
+      }
+      // The class place leads the row, ahead of the number and the name: a car
+      // is 1st here and 22nd on the standings beside it, and both are true. Which
+      // cars the class runs, and in what order, is `ClassStandingsTest`'s.
+      const row = await classRows(page, 'HYPERCAR')
+        .first()
+        .evaluate((el) => el.innerText.split('\n').slice(0, 3).join(' '));
+      expect(row).toEqual('1 6 L.VANTHOOR');
+    });
+
+    await test.step("the round's events stand in a column of their own, last", async () => {
+      await expect(
+        page.getByRole('button', { name: 'Scroll to the timeline column' }),
+      ).toBeVisible();
+      // The race has run 180 laps by now, and the feed holds its events.
+      await expect(page.locator('[data-timeline-column] [data-timeline-row]').first()).not.toBeEmpty();
+      // The head carries the race clock the feed is cut at.
+      await expect(page.locator('[data-timeline-column]').first()).toContainText('Race Timeline');
+      // It is the strip's last column, so it scrolls into view like any other.
+      await page.getByRole('button', { name: 'Scroll to the timeline column' }).click();
+      await expect.poll(() => inView(page, page.locator('[data-timeline-column]'))).toBe(true);
+      await closeTimelineColumn(page);
+      await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER']);
+    });
   });
 
   test('should open a car of the class in a column of its own', async ({ page }) => {
@@ -413,27 +474,23 @@ test.describe('Class columns', () => {
     await expect(classRow(page, '8', 'HYPERCAR')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('should keep the rest of the class columns when one is closed', async ({ page }) => {
+  test('should keep the rest of the class columns when one is closed, and call it back by its name', async ({ page }) => {
     await classColumn(page, 'HYPERCAR')
       .getByRole('button', { name: 'Close this column' })
       .click();
     await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE']);
     await selectCar(page, '83');
     await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE', '83']);
-  });
 
-  test('should call a closed class column back by its name', async ({ page }) => {
-    await classColumn(page, 'HYPERCAR')
-      .getByRole('button', { name: 'Close this column' })
-      .click();
-    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE']);
-    // The class's name in the standings is where its column is asked for again,
-    // which is where the class's cars are listed already.
-    await page.getByRole('button', { name: 'Open the HYPERCAR column' }).click();
-    await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE', 'HYPERCAR']);
-    await expect(page.getByRole('button', { name: 'Open the HYPERCAR column' })).toHaveCount(0);
-    // A class with a column is drawn as a name, not as a thing to open.
-    await expect(classColumn(page, 'HYPERCAR')).toBeVisible();
+    await test.step('the closed class column is called back by its name', async () => {
+      // The class's name in the standings is where its column is asked for again,
+      // which is where the class's cars are listed already.
+      await page.getByRole('button', { name: 'Open the HYPERCAR column' }).click();
+      await expectStrip(page, ['LMP2', 'LMGT3', 'TRACKER', 'TIMELINE', '83', 'HYPERCAR']);
+      await expect(page.getByRole('button', { name: 'Open the HYPERCAR column' })).toHaveCount(0);
+      // A class with a column is drawn as a name, not as a thing to open.
+      await expect(classColumn(page, 'HYPERCAR')).toBeVisible();
+    });
   });
 
   test('should read a class column whole at the width a car is drawn at', async ({ page }) => {
@@ -459,7 +516,14 @@ test.describe('Class columns', () => {
     // kind of column stands in it.
     await expect(page.locator('#column-strip > div').nth(0)).toHaveCSS('width', `${COLUMN_WIDTH}px`);
     await expect(page.locator('#column-strip > div').nth(2)).toHaveCSS('width', `${COLUMN_WIDTH}px`);
+    // The class's tile in the header's list stands as tall as the car badge's
+    // does: were it a slimmer thing, the first pick of a race -- which is what
+    // this page is opened for -- would push the whole page down.
+    const height = () =>
+      page.locator('#column-strip').evaluate((el) => el.getBoundingClientRect().height);
+    const before = await height();
     await selectCar(page, '83');
+    await expect.poll(() => height()).toBe(before);
     await expect(page.locator('#column-strip > div').nth(CLASSES.length)).toHaveCSS(
       'width',
       `${COLUMN_WIDTH}px`,
@@ -477,17 +541,6 @@ test.describe('Class columns', () => {
     await expect(page.locator('[aria-live="polite"]')).toHaveText(
       'HYPERCAR column moved to column 2 of 5',
     );
-  });
-
-  test('should not move the page when a car of the class is picked', async ({ page }) => {
-    // The class's tile in the header's list stands as tall as the car badge's
-    // does: were it a slimmer thing, the first pick of a race -- which is what
-    // this page is opened for -- would push the whole page down.
-    const height = () =>
-      page.locator('#column-strip').evaluate((el) => el.getBoundingClientRect().height);
-    const before = await height();
-    await selectCar(page, '83');
-    await expect.poll(() => height()).toBe(before);
   });
 
   test('should switch the rows\' curve from the column\'s head, one class at a time', async ({ page }) => {
@@ -513,33 +566,14 @@ test.describe('Class columns', () => {
     // The picker says by its own value which curve the rows are drawn with.
     await expect(picker('HYPERCAR')).toHaveValue(TRACES[TRACES.length - 1]);
   });
+});
 
-  test('every column a panel can show has a width the widest panel fits', () => {
-    // A threshold above maxWidth is a column that can never be shown, and
-    // nothing but this says so: the fence is `at <= width`, and no panel
-    // grows past the cap.
-    const maxAt = Math.max(...readColumnThresholds());
-    expect(maxAt).toBeLessThanOrEqual(STANDINGS_MAX);
-  });
-
-  test('should stand the round\'s events in a column of their own', async ({ page }) => {
-    // The table the foot of the page used to hold stands at the back of the
-    // strip now: named in the header's list as any other column is, and the
-    // reader's to close.
-    await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER', 'TIMELINE']);
-    await expect(
-      page.getByRole('button', { name: 'Scroll to the timeline column' }),
-    ).toBeVisible();
-    // The race has run 180 laps by now, and the feed holds its events.
-    await expect(page.locator('[data-timeline-column] [data-timeline-row]').first()).not.toBeEmpty();
-    // The head carries the race clock the feed is cut at.
-    await expect(page.locator('[data-timeline-column]').first()).toContainText('Race Timeline');
-    // It is the strip's last column, so it scrolls into view like any other.
-    await page.getByRole('button', { name: 'Scroll to the timeline column' }).click();
-    await expect.poll(() => inView(page, page.locator('[data-timeline-column]'))).toBe(true);
-    await closeTimelineColumn(page);
-    await expectStrip(page, [...CLASSES.map((c) => c.name), 'TRACKER']);
-  });
+test('every column a panel can show has a width the widest panel fits', () => {
+  // A threshold above maxWidth is a column that can never be shown, and
+  // nothing but this says so: the fence is `at <= width`, and no panel
+  // grows past the cap.
+  const maxAt = Math.max(...readColumnThresholds());
+  expect(maxAt).toBeLessThanOrEqual(STANDINGS_MAX);
 });
 
 /**
@@ -547,20 +581,6 @@ test.describe('Class columns', () => {
  * car it holds.
  */
 test.describe('Car Detail Columns', () => {
-  /**
-   * The strip cell a column's content is drawn in -- the only ancestors
-   * that hold a column's width and placement. One reading of what a cell
-   * is, so a change to how the strip draws one lands in a single place.
-   */
-  function cellOf(content: Locator) {
-    return content.locator('xpath=ancestor::*[contains(@class, "shrink-0")][1]');
-  }
-
-  /** The column a panel is drawn in, which is what carries its width. */
-  function column(page: Page, index: number) {
-    return cellOf(page.locator(DETAIL).nth(index));
-  }
-
   /** The grip a column is carried by. */
   function grip(page: Page, index: number) {
     return page.locator(DETAIL).nth(index).getByRole('button', { name: 'Move this column' });
@@ -595,32 +615,51 @@ test.describe('Car Detail Columns', () => {
     await standCars(page);
   });
 
-  test('should let a pick join the columns of the strip rather than replace them', async ({ page }) => {
-    // A press that unmarked their rows would be the one press on the
-    // standings that takes columns away.
-    await selectCar(page, '83');
-    await expectColumns(page, [...THREE_CARS, '83']);
-    for (const carNumber of THREE_CARS) {
-      await expect(standingsRow(page, carNumber)).toHaveAttribute('aria-pressed', 'true');
-    }
-  });
+  test('should take a column for every car asked for, in the order asked, with no ceiling', async ({ page }) => {
+    await test.step('a pick joins the columns of the strip rather than replacing them', async () => {
+      // A press that unmarked their rows would be the one press on the
+      // standings that takes columns away.
+      await selectCar(page, '12');
+      await expectColumns(page, [...THREE_CARS, '12']);
+      for (const carNumber of THREE_CARS) {
+        await expect(standingsRow(page, carNumber)).toHaveAttribute('aria-pressed', 'true');
+      }
+    });
 
-  test('should keep the columns in the order they were opened', async ({ page }) => {
-    // The running order has #83 ahead of #12, so this order is one it could
-    // not have produced.
-    await selectCar(page, '12');
-    await selectCar(page, '83');
-    await expectColumns(page, [...THREE_CARS, '12', '83']);
-  });
+    await test.step('the columns keep the order they were opened in', async () => {
+      // The running order has #83 ahead of #12, so this order is one it could
+      // not have produced.
+      await selectCar(page, '83');
+      await expectColumns(page, [...THREE_CARS, '12', '83']);
+    });
 
-  test('should hold every column to a width its panel stays readable at', async ({ page }) => {
-    // Every car's column is as wide as its panel needs, however many are up. The
-    // class's column is narrower, which is the class's own test.
-    for (let i = 0; i < THREE_CARS.length; i++) {
-      await expect(column(page, i)).toHaveCSS('width', `${COLUMN_WIDTH}px`);
-    }
-    await selectCar(page, '83');
-    await expect(column(page, THREE_CARS.length)).toHaveCSS('width', `${COLUMN_WIDTH}px`);
+    await test.step('every column is held to a width its panel stays readable at', async () => {
+      // The class's column is narrower, which is the class's own test.
+      for (let i = 0; i < THREE_CARS.length + 2; i++) {
+        await expect(column(page, i)).toHaveCSS('width', `${COLUMN_WIDTH}px`);
+      }
+    });
+
+    await test.step('the last column is left off the edge, reachable by scrolling', async () => {
+      // Three stood up and three picked, which is past what the cell holds
+      // at any viewport the suite runs at.
+      await selectCar(page, '8');
+      await expect(page.locator(DETAIL)).toHaveCount(6);
+      const { clientWidth, scrollWidth } = await column(page, 0)
+        .locator('xpath=..')
+        .evaluate((el) => ({ clientWidth: el.clientWidth, scrollWidth: el.scrollWidth }));
+      expect(scrollWidth).toBeGreaterThan(clientWidth);
+    });
+
+    await test.step('there is no ceiling', async () => {
+      // Eleven, the cell scrolling to the rest.
+      const asked = ['7', '51', '50', '36', '35'];
+      for (const carNumber of asked) {
+        await selectCar(page, carNumber);
+      }
+      await expectColumns(page, [...THREE_CARS, '12', '83', '8', ...asked]);
+      await expect(standingsRow(page, '35')).toHaveAttribute('aria-pressed', 'true');
+    });
   });
 
   /** The standings' own card, which carries its width itself. */
@@ -666,59 +705,6 @@ test.describe('Car Detail Columns', () => {
     await expect(standings).toHaveCSS('width', `${STANDINGS_MAX}px`);
   });
 
-  test('should leave the last column off the edge, reachable by scrolling', async ({ page }) => {
-    // Three stood up and three picked, which is past what the cell holds
-    // at any viewport the suite runs at.
-    for (const carNumber of ['83', '12', '8']) {
-      await selectCar(page, carNumber);
-    }
-    await expect(page.locator(DETAIL)).toHaveCount(6);
-    const columns = column(page, 0).locator('xpath=..');
-    const { clientWidth, scrollWidth } = await columns.evaluate((el) => ({
-      clientWidth: el.clientWidth,
-      scrollWidth: el.scrollWidth,
-    }));
-    expect(scrollWidth).toBeGreaterThan(clientWidth);
-  });
-
-  test('should draw the columns side by side, each with its own close button', async ({ page }) => {
-    await selectOnlyCar(page, '83');
-    await selectCar(page, '12');
-    await expectColumns(page, ['83', '12']);
-    // The strip the columns sit in, so that what is recorded is the pair
-    // together -- their width, the gap, and where the close button lands in a
-    // column-wide header -- rather than one panel on its own.
-    await expect(column(page, 0).locator('xpath=..')).toHaveScreenshot('columns-side-by-side.png');
-  });
-
-  test('should show the same chart in every column, whichever one picks it', async ({ page }) => {
-    await selectOnlyCar(page, '83');
-    await selectCar(page, '12');
-    await page.locator(DETAIL).nth(1).getByRole('button', { name: 'Positions' }).click();
-    for (let i = 0; i < 2; i++) {
-      // Asked of the button rather than of its classes: the greys it is
-      // drawn in name the pressed one and the hover of the rest alike.
-      await expect(page.locator(DETAIL).nth(i).getByRole('button', { name: 'Positions' }))
-        .toHaveAttribute('aria-pressed', 'true');
-    }
-  });
-
-  test('should close a column from the column itself', async ({ page }) => {
-    await selectOnlyCar(page, '83');
-    await selectCar(page, '12');
-    await page.locator(DETAIL).nth(0).getByRole('button', { name: 'Close this column' }).click();
-    await expectColumns(page, ['12']);
-    // The standings stop saying the closed car is up, and will take it again.
-    await expect(standingsRow(page, '83')).toHaveAttribute('aria-pressed', 'false');
-  });
-
-  test('should not offer to close the only column there is', async ({ page }) => {
-    await selectOnlyCar(page, '83');
-    await expectColumns(page, ['83']);
-    await expect(page.getByRole('button', { name: 'Close this column' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Move this column' })).toHaveCount(0);
-  });
-
   test('should move a column to the place nearest where it is let go of', async ({ page }) => {
     // Most of the way past two columns, which rounds to two.
     await carry(page, 0, PITCH * 1.6);
@@ -739,6 +725,10 @@ test.describe('Car Detail Columns', () => {
     for (let i = 0; i < 3; i++) {
       await expect(column(page, i)).toHaveCSS('transform', 'none');
     }
+    await test.step('the columns stay where the reader left them as the clock runs back', async () => {
+      await setLapCount(page, LE_MANS, 0);
+      await expectColumns(page, ['48', '6', '92']);
+    });
   });
 
   test('should hold a carried column to the strip', async ({ page }) => {
@@ -818,14 +808,6 @@ test.describe('Car Detail Columns', () => {
     await expect(column(page, 0)).toHaveCSS('transform', `matrix(1, 0, 0, 1, ${PITCH * 2}, 0)`);
     await page.mouse.up();
     await expectColumns(page, ['48', '92', '6', '83', '12', '8']);
-  });
-
-  test('should keep the columns where the reader left them as the clock runs back', async ({ page }) => {
-    await carry(page, 0, PITCH);
-    await page.mouse.up();
-    await expectColumns(page, ['48', '6', '92']);
-    await setLapCount(page, LE_MANS, 0);
-    await expectColumns(page, ['48', '6', '92']);
   });
 
   test('should not step a column by the keys while one is being carried', async ({ page }) => {
@@ -910,14 +892,4 @@ test.describe('Car Detail Columns', () => {
     await expectColumns(page, ['48', '6', '92']);
   });
 
-  test('should take a column for every car asked for, with no ceiling', async ({ page }) => {
-    // Eight, past what the cell holds at any viewport -- it scrolls to the
-    // rest.
-    const asked = ['12', '8', '7', '83', '51', '50', '36', '35'];
-    for (const carNumber of asked) {
-      await selectCar(page, carNumber);
-    }
-    await expectColumns(page, [...THREE_CARS, ...asked]);
-    await expect(standingsRow(page, '35')).toHaveAttribute('aria-pressed', 'true');
-  });
 });
