@@ -72,13 +72,22 @@ pub mod Motorsport.Timeline {
         lapNumber = Int32
     }
 
+    /// A car's last crossing of the line, the lap that made it, and how long a lap of it
+    /// took then.
+    pub type alias LastCrossing = {
+        carNumber = String,
+        elapsed   = Duration,
+        lapNumber = Int32,
+        lapTime   = Duration
+    }
+
     /// What the events of one round are gathered from, `cars` being each car's last
-    /// crossing, the lap that made it and how long a lap of it took then. A change of the lead the leader's stop
+    /// crossing. A change of the lead the leader's stop
     /// settled is no overtake: the stop is the event, and the car that stayed out in
     /// front is in none.
     pub type alias Readings = {
         timeLimit     = Duration,
-        cars          = List[(String, Duration, Int32, Duration)],
+        cars          = List[LastCrossing],
         flags         = List[FlagShown],
         overtakes     = List[Overtake],
         pitStops      = List[PitStop],
@@ -158,21 +167,21 @@ pub mod Motorsport.Timeline {
     /// would have been known: once the car was `overdue()` its last lap's time, or
     /// at the field's last crossing, when the race was over, if that came first.
     /// Standing at its last crossing, it would say a running car would not finish.
-    def terminals(timeLimit: Duration, cars: List[(String, Duration, Int32, Duration)]): List[Event] =
+    def terminals(timeLimit: Duration, cars: List[LastCrossing]): List[Event] =
         let over = cars
-            |> List.map(match (_, last, _, _) -> Util.Duration.millis(last))
+            |> List.map(car -> Util.Duration.millis(car#elapsed))
             |> List.maximum
             |> Option.getWithDefault(0);
-        cars |> List.map(match (carNumber, last, lastLap, took) ->
-            let ms = Util.Duration.millis(last);
-            if (last < timeLimit)
-                { elapsed = Util.Duration.fromMillis(Int32.min(ms + overdue() * Util.Duration.millis(took), over)),
-                  eventType = EventType.Of(carNumber, CarEvent.Retired),
-                  lap = Some(lastLap) }
+        cars |> List.map(car ->
+            let ms = Util.Duration.millis(car#elapsed);
+            if (car#elapsed < timeLimit)
+                { elapsed = Util.Duration.fromMillis(Int32.min(ms + overdue() * Util.Duration.millis(car#lapTime), over)),
+                  eventType = EventType.Of(car#carNumber, CarEvent.Retired),
+                  lap = Some(car#lapNumber) }
             else
-                { elapsed = last,
-                  eventType = EventType.Of(carNumber, CarEvent.Finished),
-                  lap = Some(lastLap) })
+                { elapsed = car#elapsed,
+                  eventType = EventType.Of(car#carNumber, CarEvent.Finished),
+                  lap = Some(car#lapNumber) })
 
     /// How many of its last lap's time a car has to be gone before it is missed:
     /// twice, so a lap slowed behind a safety car that came out after it is not taken

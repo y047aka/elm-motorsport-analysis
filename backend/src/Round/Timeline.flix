@@ -94,7 +94,7 @@ pub mod Round.Timeline {
     /// that took the car through the garage says nothing of how long its next would
     /// take. A last lap the feed did not time takes the car's quickest, and a car that
     /// timed none takes the field's.
-    def cars(entry: Entry): List[(String, Duration, Int32, Duration)] \ DbRead + RawSql =
+    def cars(entry: Entry): List[Timeline.LastCrossing] \ DbRead + RawSql =
         let c = Laps.columns();
         let laps = Laps.table();
         Sql.statement(
@@ -110,7 +110,7 @@ pub mod Round.Timeline {
             Map#{ "scope" => Laps.scope(entry, Nil) },
             (c#carNumber, c#elapsedMs, c#lapNumber, Sql.int("took")))
             |> Sql.reading(match (carNumber, last, lastLap, took) ->
-                (carNumber, Util.Duration.fromMillis(last), lastLap, Util.Duration.fromMillis(took)))
+                { carNumber = carNumber, elapsed = Util.Duration.fromMillis(last), lapNumber = lastLap, lapTime = Util.Duration.fromMillis(took) })
             |> Sql.selectAll
 
     // ----------------------------------------------------------- fastest laps
