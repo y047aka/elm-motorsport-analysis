@@ -14,7 +14,6 @@ pub mod Server.Api {
     use Round.Laps
     use Round.Render
     use Round.Summary
-    use Round.Timeline
     use Round.TimelineDetail
     use Motorsport.Calendar
     use Motorsport.Calendar.Calendar

@@ -13,7 +13,6 @@ pub mod Cli.Export {
     use Round.Laps
     use Round.Render
     use Round.Summary
-    use Round.Timeline
     use Round.TimelineDetail
 
     type alias RunSummary = {
