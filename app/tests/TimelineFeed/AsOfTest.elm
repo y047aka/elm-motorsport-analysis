@@ -1,0 +1,121 @@
+module TimelineFeed.AsOfTest exposing (suite)
+
+import Expect
+import Test exposing (Test, describe, test)
+import TimelineFeed.AsOf as AsOf exposing (Body(..), Lane(..), Spell(..), asOf)
+import TimelineFeed.Catalog as Catalog
+
+
+suite : Test
+suite =
+    describe "TimelineFeed.AsOf"
+        [ describe "what the clock has not reached is kept back"
+            [ test "a stop is not there before its car turns into the lane" <|
+                \_ ->
+                    (asOf 999 window).body
+                        |> Expect.equal (Just (PitWindow []))
+            , test "a car in the lane is under the driver who brought it in, with no lane time" <|
+                \_ ->
+                    (asOf 1000 window).body
+                        |> Expect.equal (Just (PitWindow [ { carNumber = "7", lap = 12, lane = InLane { cameInUnder = "Kamui KOBAYASHI" } } ]))
+            , test "the lane time and who took the car out arrive once the car leaves the lane" <|
+                \_ ->
+                    (asOf 31000 window).body
+                        |> Expect.equal
+                            (Just
+                                (PitWindow
+                                    [ { carNumber = "7", lap = 12, lane = Out { laneTime = 30000, seat = { driver = "Mike CONWAY", handedOver = Just "Kamui KOBAYASHI" } } }
+                                    , { carNumber = "8", lap = 12, lane = InLane { cameInUnder = "Kévin ESTRE" } }
+                                    ]
+                                )
+                            )
+            , test "a window of one stop by the clock is headed as that car's, whatever is still to come" <|
+                \_ ->
+                    asOf 1000 window
+                        |> (\p -> ( p.headline, p.count, p.classCar ))
+                        |> Expect.equal ( Text "Pit Stop", Nothing, Just "7" )
+            , test "a window is headed as one once its second stop has come" <|
+                \_ ->
+                    asOf 20000 window
+                        |> (\p -> ( p.headline, p.count, p.classCar ))
+                        |> Expect.equal ( Text "Pit Window", Just 2, Nothing )
+            , test "a neutralisation holds so far until the clock reaches its end" <|
+                \_ ->
+                    (asOf 60000 yellow).body
+                        |> Expect.equal (Just (Neutralisation (SoFar 50000)))
+            , test "a neutralisation has lasted once the clock reaches its end" <|
+                \_ ->
+                    (asOf 200000 yellow).body
+                        |> Expect.equal (Just (Neutralisation (Lasted 90000)))
+            , test "a neutralisation the race ended under holds so far" <|
+                \_ ->
+                    (asOf 200000 (neutralised Nothing)).body
+                        |> Expect.equal (Just (Neutralisation (SoFar 190000)))
+            , test "the flag's cars arrive as they cross, and the headline counts them" <|
+                \_ ->
+                    asOf 1500 finish
+                        |> (\p -> ( p.count, p.body ))
+                        |> Expect.equal ( Just 1, Just (Finish [ { carNumber = "7", crossedAt = 1000 } ]) )
+            , test "a fight counts the chases opened by the clock, and keeps the list it was written with" <|
+                \_ ->
+                    (asOf 2500 fight).body
+                        |> Expect.equal (Just (Battle { chases = chases, reached = 2 }))
+            ]
+        , describe "what was read ahead to settle the present is shown as written"
+            [ test "a lead taken names whom it was taken from as soon as it is posted" <|
+                \_ ->
+                    (asOf 5000 (post 5000 (Just "8") "Overtake for Lead" (Catalog.LeadTaken { from = "7", lap = 41 }))).body
+                        |> Expect.equal (Just (LeadTaken { from = "7", lap = 41 }))
+            , test "a fight's class is its front car's before the front chase has opened" <|
+                \_ ->
+                    (asOf 2500 fight).classCar
+                        |> Expect.equal (Just "50")
+            ]
+        ]
+
+
+post : Int -> Maybe String -> String -> Catalog.Node -> Catalog.Post
+post elapsed car headline body =
+    { key = "p0", elapsed = elapsed, headline = Catalog.Text headline, car = car, body = Just body }
+
+
+window : Catalog.Post
+window =
+    post 1000
+        Nothing
+        "Pit Stop"
+        (Catalog.PitWindow
+            [ { carNumber = "7", enteredAt = 1000, lap = 12, laneTime = 30000, seat = { driver = "Mike CONWAY", handedOver = Just "Kamui KOBAYASHI" } }
+            , { carNumber = "8", enteredAt = 20000, lap = 12, laneTime = 40000, seat = { driver = "Kévin ESTRE", handedOver = Nothing } }
+            ]
+        )
+
+
+neutralised : Maybe Int -> Catalog.Post
+neutralised until =
+    post 10000 Nothing "Full Course Yellow" (Catalog.Neutralisation { since = 10000, until = until })
+
+
+yellow : Catalog.Post
+yellow =
+    neutralised (Just 100000)
+
+
+finish : Catalog.Post
+finish =
+    post 1000 Nothing "Chequered Flag" (Catalog.Finish [ { carNumber = "7", crossedAt = 1000 }, { carNumber = "8", crossedAt = 2000 } ])
+
+
+{-| A train front first: #46 closing on #50 opened last, behind the two chases that opened it.
+-}
+chases : List Catalog.Chase
+chases =
+    [ { carNumber = "46", driver = "A", ahead = "50", aheadDriver = "B", msPerLap = 300, crossedAt = 3000 }
+    , { carNumber = "81", driver = "C", ahead = "46", aheadDriver = "A", msPerLap = 980, crossedAt = 1000 }
+    , { carNumber = "54", driver = "D", ahead = "81", aheadDriver = "C", msPerLap = 590, crossedAt = 2000 }
+    ]
+
+
+fight : Catalog.Post
+fight =
+    post 1000 Nothing "Battle" (Catalog.Battle chases)

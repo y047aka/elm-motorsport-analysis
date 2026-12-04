@@ -29,6 +29,7 @@ import Motorsport.Position as Position
 import Motorsport.Race.Car exposing (Car)
 import PersonName.Parse exposing (fromUppercasedSurname)
 import TimelineFeed exposing (Surface)
+import TimelineFeed.AsOf as AsOf
 import TimelineFeed.Catalog as Catalog
 import View.CarNumberBadge as CarNumberBadge
 import View.ClassMark as ClassMark
@@ -125,67 +126,47 @@ posts earlier compare model cars feed occurred bucket =
         (Array.slice 0 occurred feed.posts
             |> Array.toList
             |> List.reverse
-            |> List.map (post compare cars carsByNumber bucket)
+            |> List.map (AsOf.asOf (bucket * Feed.step) >> post compare cars carsByNumber)
         )
 
 
-post : (List String -> msg) -> List Car -> Dict String Car -> Int -> Catalog.Post -> Feed.Post msg
-post compare cars carsByNumber bucket p =
+{-| A post as `AsOf` hands it over: what of it the clock has reached, and nothing else.
+-}
+post : (List String -> msg) -> List Car -> Dict String Car -> AsOf.Post -> Feed.Post msg
+post compare cars carsByNumber p =
     let
-        clock =
-            bucket * Feed.step
+        draw =
+            node compare cars carsByNumber
 
         body =
-            Maybe.map (node compare cars carsByNumber clock >> List.singleton) p.body
+            Maybe.map (draw >> List.singleton) p.body
                 |> Maybe.withDefault []
 
         about =
             Maybe.map (\carNumber -> subject carNumber (Dict.get carNumber carsByNumber)) p.car
                 |> Maybe.map List.singleton
                 |> Maybe.withDefault []
-
-        headline =
-            node compare cars carsByNumber clock (headlineAt clock p)
     in
     { key = p.key
     , headline =
-        case ( carsReached clock p.body, classCar clock p |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
+        case ( p.count, p.classCar |> Maybe.andThen (\carNumber -> Dict.get carNumber carsByNumber) ) of
             ( Just n, _ ) ->
                 span [ Attributes.class "flex items-baseline gap-x-2" ]
-                    [ headline
+                    [ draw p.headline
                     , span [ Attributes.class "text-sm tabular-nums text-muted-foreground" ] [ text (carCount n) ]
                     ]
 
             ( Nothing, Just car ) ->
                 span [ Attributes.class "flex items-center gap-x-2" ]
-                    [ headline
+                    [ draw p.headline
                     , ClassMark.name car.metadata.class
                     ]
 
             ( Nothing, Nothing ) ->
-                headline
-    , time = Feed.ago { now = bucket * Feed.step, at = p.elapsed }
+                draw p.headline
+    , time = Feed.ago { now = p.now, at = p.elapsed }
     , body = div [ Attributes.class "grid gap-y-1" ] (about ++ body)
     }
-
-
-{-| The headline a post stands under by the clock: the one it was written with, but for a
-window the clock has reached more than one stop of, which is headed as the window it has
-become. The backend heads every window as a stop, since it cannot know how far the clock
-has run; only here is it known how many of the window's stops have come.
--}
-headlineAt : Int -> Catalog.Post -> Catalog.Node
-headlineAt clock p =
-    case p.body of
-        Just (Catalog.PitWindow stops) ->
-            if List.length (stopsReached clock stops) > 1 then
-                Catalog.Text "Pit Window"
-
-            else
-                p.headline
-
-        _ ->
-            p.headline
 
 
 {-| The car a car's post is about, at the head of its body: its maker's badge beside its
@@ -203,43 +184,35 @@ subject carNumber car =
 {-| A post's body, or its headline.
 Cars are looked up in the field, so a body naming a second car is drawn with its badge.
 -}
-node : (List String -> msg) -> List Car -> Dict String Car -> Int -> Catalog.Node -> Html msg
-node compare cars carsByNumber clock n =
+node : (List String -> msg) -> List Car -> Dict String Car -> AsOf.Body -> Html msg
+node compare cars carsByNumber n =
     case n of
-        Catalog.Text string ->
+        AsOf.Text string ->
             text string
 
-        Catalog.Lap lap ->
+        AsOf.Lap lap ->
             span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (lapName lap) ]
 
-        Catalog.LeadTaken { from, lap } ->
+        AsOf.LeadTaken { from, lap } ->
             span [ Attributes.class "flex items-center gap-x-1.5 tabular-nums text-muted-foreground" ]
                 [ text "from"
                 , badge (Dict.get from carsByNumber) from
                 , text ("· " ++ lapName lap)
                 ]
 
-        Catalog.Neutralisation { since, until } ->
-            span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (held clock since until) ]
+        AsOf.Neutralisation spell ->
+            span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (spellText spell) ]
 
-        Catalog.Finish finishers ->
-            let
-                crossed =
-                    List.filter (\f -> f.crossedAt <= clock) finishers
-            in
-            byClass carsByNumber .carNumber False finishRows carFinish crossed
+        AsOf.Finish finishers ->
+            byClass carsByNumber .carNumber False finishRows carFinish finishers
 
-        Catalog.PitWindow stops ->
-            let
-                reached =
-                    stopsReached clock stops
-            in
-            byClass carsByNumber .carNumber (lone reached) stopRows (carStop clock) reached
+        AsOf.PitWindow stops ->
+            byClass carsByNumber .carNumber (lone stops) stopRows carStop stops
 
-        Catalog.Battle chases ->
-            battle compare cars clock chases
+        AsOf.Battle { chases, reached } ->
+            Html.Lazy.lazy4 battleView compare cars chases reached
 
-        Catalog.FastestLap { driver, time, lap, beat, segments } ->
+        AsOf.FastestLap { driver, time, lap, beat, segments } ->
             div [ Attributes.class "grid gap-y-1" ]
                 [ span []
                     (List.intersperse (text " · ") [ driverName driver, fastestTime time ]
@@ -269,65 +242,8 @@ seatText { driver, handedOver } =
             shortName driver
 
 
-{-| How many cars a post about the field holds by the clock -- a window's stops, the flag's
-finishers -- which its headline counts. A post about anything else counts none.
--}
-carsReached : Int -> Maybe Catalog.Node -> Maybe Int
-carsReached clock body =
-    case body of
-        Just (Catalog.PitWindow stops) ->
-            let
-                reached =
-                    stopsReached clock stops
-            in
-            if lone reached then
-                Nothing
-
-            else
-                Just (List.length reached)
-
-        Just (Catalog.Finish finishers) ->
-            Just (List.length (List.filter (\f -> f.crossedAt <= clock) finishers))
-
-        _ ->
-            Nothing
-
-
-{-| The car whose class stands beside a post's headline: the post's own car, a battle's
-front car, as a fight is within one class, or the one car of a window the clock has
-reached a single stop of.
--}
-classCar : Int -> Catalog.Post -> Maybe String
-classCar clock p =
-    case ( p.car, p.body ) of
-        ( Just carNumber, _ ) ->
-            Just carNumber
-
-        ( Nothing, Just (Catalog.Battle chases) ) ->
-            List.head chases |> Maybe.map .ahead
-
-        ( Nothing, Just (Catalog.PitWindow stops) ) ->
-            case stopsReached clock stops of
-                [ stop ] ->
-                    Just stop.carNumber
-
-                _ ->
-                    Nothing
-
-        _ ->
-            Nothing
-
-
-{-| The stops of a window the clock has reached. A window's later stops are not there yet,
-so how many it will hold is never read off it.
--}
-stopsReached : Int -> List Catalog.Stop -> List Catalog.Stop
-stopsReached clock =
-    List.filter (\s -> s.enteredAt <= clock)
-
-
 {-| Whether a window holds a single stop by the clock.
-It is drawn as that car's, with no count beside its headline and its class beside it instead.
+It is drawn as that car's, with no class above its row: the headline names it.
 -}
 lone : List a -> Bool
 lone items =
@@ -411,38 +327,31 @@ carFinish car f =
 the lane took, and to its right the driver it goes back out under -- with the one it came
 in under, where the stop changed driver. Its class is the group it stands in.
 
-How long the lane took and who took the car back out are known once the car leaves the lane,
-so until the clock reaches that the row says the car is in the lane, under the driver it came
-in under.
+A car still in the lane is in the lane, under the driver who brought it in.
 
 -}
-carStop : Int -> Maybe Car -> Catalog.Stop -> Html msg
-carStop clock car s =
-    let
-        out =
-            s.enteredAt + s.laneTime <= clock
-    in
+carStop : Maybe Car -> AsOf.Stop -> Html msg
+carStop car s =
     div [ Attributes.class "col-span-4 grid grid-cols-subgrid items-center" ]
-        [ badge car s.carNumber
-        , span [ Attributes.class "text-right tabular-nums text-muted-foreground" ]
-            [ text (lapShort s.lap) ]
-        , if out then
-            span [ Attributes.class "tabular-nums text-muted-foreground" ]
-                [ text (minutesAndSeconds s.laneTime) ]
+        (badge car s.carNumber
+            :: span [ Attributes.class "text-right tabular-nums text-muted-foreground" ]
+                [ text (lapShort s.lap) ]
+            :: (case s.lane of
+                    AsOf.Out { laneTime, seat } ->
+                        [ span [ Attributes.class "tabular-nums text-muted-foreground" ]
+                            [ text (minutesAndSeconds laneTime) ]
+                        , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
+                            [ text (seatText seat) ]
+                        ]
 
-          else
-            span [ Attributes.class "text-[11px] italic text-muted-foreground" ]
-                [ text "In lane" ]
-        , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
-            [ text
-                (if out then
-                    seatText s.seat
-
-                 else
-                    shortName (Maybe.withDefault s.seat.driver s.seat.handedOver)
-                )
-            ]
-        ]
+                    AsOf.InLane { cameInUnder } ->
+                        [ span [ Attributes.class "text-[11px] italic text-muted-foreground" ]
+                            [ text "In lane" ]
+                        , span [ Attributes.class "truncate text-[11px] text-muted-foreground" ]
+                            [ text (shortName cameInUnder) ]
+                        ]
+               )
+        )
 
 
 {-| A lap as a post names it: `Lap 23`.
@@ -459,28 +368,16 @@ lapShort lap =
     "L" ++ String.fromInt lap
 
 
-{-| How long a flag that neutralised the race has held by the clock: how long so far while
-it holds, and how long it lasted once the clock reaches the next flag. The end is never
-read before the clock reaches it.
+{-| How long a flag that neutralised the race has held.
 -}
-held : Int -> Duration -> Maybe Duration -> String
-held clock since until =
-    case
-        until
-            |> Maybe.andThen
-                (\end ->
-                    if end <= clock then
-                        Just end
+spellText : AsOf.Spell -> String
+spellText spell =
+    case spell of
+        AsOf.Lasted span_ ->
+            "Lasted " ++ minutesAndSeconds span_
 
-                    else
-                        Nothing
-                )
-    of
-        Just end ->
-            "Lasted " ++ minutesAndSeconds (end - since)
-
-        Nothing ->
-            minutesAndSeconds (clock - since) ++ " so far"
+        AsOf.SoFar span_ ->
+            minutesAndSeconds span_ ++ " so far"
 
 
 {-| A span of time to the second, with the minutes always written so every row of a window
@@ -512,17 +409,12 @@ badge car carNumber =
 place in the class, who drove it on the lap and the rate it is closing on the car above it,
 and the press that opens them in a column of their own. Under the train, its gap chart.
 
+The train as it stood at the latest of the first `reached` chases to have opened, `reached`
+being `AsOf`'s count of them.
+
 The post stands still while the clock runs on, but for a car joining the train, so it is
 drawn lazily: the press, the field and the chases are held across renders and the count of
 chases reached is a number, so it is drawn again only when a car joins.
-
--}
-battle : (List String -> msg) -> List Car -> Int -> List Catalog.Chase -> Html msg
-battle compare field clock chases =
-    Html.Lazy.lazy4 battleView compare field chases (List.length (List.filter (\c -> c.crossedAt <= clock) chases))
-
-
-{-| The train as it stood at the latest of the first `reached` chases to have opened.
 
 Each car's place is its place in the class at that chase, as `classAt` orders it; the gap
 chart runs up to the lap of that chase. Neither reaches past the post's moment.
