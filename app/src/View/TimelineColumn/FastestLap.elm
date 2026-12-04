@@ -11,7 +11,7 @@ import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Lap.Performance as Performance
 import Motorsport.Lap.SegmentStrip as SegmentStrip
 import TimelineFeed.Catalog as Catalog
-import View.TimelineColumn.Common exposing (lapName)
+import View.TimelineColumn.Common exposing (lapLong)
 
 
 view : { driver : Driver, time : Duration, lap : Int, beat : Maybe Duration, segments : Catalog.Segments } -> Html msg
@@ -20,7 +20,7 @@ view { driver, time, lap, beat, segments } =
         [ span []
             (List.intersperse (text " · ") [ text (Driver.initialsAndSurname driver), fastestTime time ]
                 ++ (beat |> Maybe.map (\record -> [ text " ", gain (time - record) ]) |> Maybe.withDefault [])
-                ++ [ span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (" · " ++ lapName lap) ] ]
+                ++ [ span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (" · " ++ lapLong lap) ] ]
             )
         , case segments of
             Catalog.ByMiniSectors miniSectors ->

@@ -1,4 +1,4 @@
-module View.TimelineColumn.Common exposing (badge, byNumber, lapName, minutesAndSeconds)
+module View.TimelineColumn.Common exposing (badge, byNumber, lapLong, minutesAndSeconds)
 
 {-| What the timeline's posts are drawn from whatever they are about: a car's badge, and a lap
 and a span of time as the posts write them.
@@ -35,8 +35,8 @@ badge car carNumber =
 
 {-| A lap as a post names it: `Lap 23`.
 -}
-lapName : Int -> String
-lapName lap =
+lapLong : Int -> String
+lapLong lap =
     "Lap " ++ String.fromInt lap
 
 

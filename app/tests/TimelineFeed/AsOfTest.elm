@@ -25,7 +25,7 @@ suite =
                         |> Expect.equal
                             (Just
                                 (PitWindow
-                                    [ { carNumber = "7", lap = 12, seat = conwayFromKobayashi, lane = Out 30000 }
+                                    [ { carNumber = "7", lap = 12, seat = conwayFromKobayashi, lane = LeftAfter 30000 }
                                     , { carNumber = "8", lap = 12, seat = { driver = named "Kévin ESTRE", handedOver = Nothing }, lane = InLane }
                                     ]
                                 )

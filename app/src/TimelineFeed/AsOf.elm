@@ -99,7 +99,7 @@ type alias Stop =
 -}
 type Lane
     = InLane
-    | Out Duration
+    | LeftAfter Duration
 
 
 {-| The post as it stands at `clock`, in race milliseconds.
@@ -182,7 +182,7 @@ stopAt clock s =
             , seat = s.seat
             , lane =
                 if s.enteredAt + s.laneTime <= clock then
-                    Out s.laneTime
+                    LeftAfter s.laneTime
 
                 else
                     InLane

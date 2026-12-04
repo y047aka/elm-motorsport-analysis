@@ -127,7 +127,7 @@ carStop car s =
             :: span [ Attributes.class "text-right tabular-nums text-muted-foreground" ]
                 [ text (lapShort s.lap) ]
             :: (case s.lane of
-                    AsOf.Out laneTime ->
+                    AsOf.LeftAfter laneTime ->
                         span [ Attributes.class "tabular-nums text-muted-foreground" ]
                             [ text (minutesAndSeconds laneTime) ]
 

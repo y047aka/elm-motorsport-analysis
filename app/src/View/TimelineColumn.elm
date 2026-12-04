@@ -24,7 +24,7 @@ import View.ClassMark as ClassMark
 import View.Feed as Feed
 import View.TimelineColumn.Battle as Battle
 import View.TimelineColumn.ByClass as ByClass
-import View.TimelineColumn.Common exposing (badge, byNumber, lapName, minutesAndSeconds)
+import View.TimelineColumn.Common exposing (badge, byNumber, lapLong, minutesAndSeconds)
 import View.TimelineColumn.FastestLap as FastestLap
 
 
@@ -183,13 +183,13 @@ postBody compare cars carsByNumber n =
             text string
 
         AsOf.Lap lap ->
-            span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (lapName lap) ]
+            span [ Attributes.class "tabular-nums text-muted-foreground" ] [ text (lapLong lap) ]
 
         AsOf.LeadTaken { from, lap } ->
             span [ Attributes.class "flex items-center gap-x-1.5 tabular-nums text-muted-foreground" ]
                 [ text "from"
                 , badge (Dict.get from carsByNumber) from
-                , text ("· " ++ lapName lap)
+                , text ("· " ++ lapLong lap)
                 ]
 
         AsOf.Neutralisation spell ->
