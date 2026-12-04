@@ -162,8 +162,8 @@ pub mod Round.TimelineFeed {
         let parts = List.map(partOf(f), items);
         let asides = asidesOf(f, items);
         let posted =
-            List.map(windowPost(f), groupStops(List.filterMap(stopPart, parts))) :::
-            List.map(trainPost, groupChases(List.filterMap(chasePart, parts))) :::
+            List.filterMap(windowPost(f), groupStops(List.filterMap(stopPart, parts))) :::
+            List.filterMap(trainPost, groupChases(List.filterMap(chasePart, parts))) :::
             Option.toList(chequeredFlag(List.filterMap(finishPart, parts))) :::
             List.filterMap(ownPost(asides), parts);
         List.map(snd, List.sortBy(fst, posted))
@@ -278,19 +278,27 @@ pub mod Round.TimelineFeed {
     /// the flag in the order it crossed. The order is not the classification: a car laps
     /// down takes the flag wherever it crosses.
     def chequeredFlag(finishes: List[(Int32, Finisher)]): Option[(Int32, Post)] =
-        match finishes {
-            case Nil                 => None
-            case (place, first) :: _ =>
-                Some((
-                    place,
-                    {
-                        elapsed = first#crossedAt,
-                        headline = "Chequered Flag",
-                        car = None,
-                        body = Some(Node.Finish(List.map(snd, finishes)))
-                    }
+        groupPost("Chequered Flag", fst, finish -> snd(finish)#crossedAt,
+            all -> Node.Finish(List.map(snd, all)), finishes)
+
+    /// The post a group of the field's events is: it stands at the group's first in the
+    /// timeline, at that event's moment, and holds every event of the group, whichever the
+    /// app's clock has reached. It is the field's, and names no car. A group of none is no
+    /// post -- a race no car finished took no flag -- and the windows and the trains are
+    /// never one, as each is opened by an event.
+    def groupPost(
+        headline: String,
+        placeOf: a -> Int32,
+        momentOf: a -> Duration,
+        body: List[a] -> Node,
+        group: List[a]
+    ): Option[(Int32, Post)] =
+        List.minimumBy((x, y) -> placeOf(x) <=> placeOf(y), group)
+            |> Option.map(first ->
+                (
+                    placeOf(first),
+                    { elapsed = momentOf(first), headline = headline, car = None, body = Some(body(group)) }
                 ))
-        }
 
     // ---------------------------------------------------------------- trains
 
@@ -367,20 +375,9 @@ pub mod Round.TimelineFeed {
         }
 
     /// The post a train is: its first chase's instant, and every chase of the fight.
-    def trainPost(train: List[ChaseEvent]): (Int32, Post) =
-        match List.minimumBy((a, b) -> a#place <=> b#place, train) {
-            case None        => bug!("a train holds a chase: `gather` opens one only for a chase")
-            case Some(first) =>
-                (
-                    first#place,
-                    {
-                        elapsed  = first#chase#crossedAt,
-                        headline = "Battle",
-                        car      = None,
-                        body     = Some(Node.Battle(List.map(e -> e#chase, train)))
-                    }
-                )
-        }
+    def trainPost(train: List[ChaseEvent]): Option[(Int32, Post)] =
+        groupPost("Battle", e -> e#place, e -> e#chase#crossedAt,
+            chases -> Node.Battle(List.map(e -> e#chase, chases)), train)
 
     // ----------------------------------------------------------- pit windows
 
@@ -418,22 +415,11 @@ pub mod Round.TimelineFeed {
     /// The post a window is: its first stop's instant, and the whole wave. Every window is
     /// headed alike, however many stops it holds: the app reveals the stops one by one, and a
     /// headline that said how many were coming would say it before they came.
-    def windowPost(f: Field, window: List[StopEvent]): (Int32, Post) =
-        match window {
-            case Nil        => bug!("a window holds a stop: `groupStops` opens one only for a stop")
-            case first :: _ =>
-                let stops = window |> List.map(stop ->
-                    { carNumber = stop#carNumber, enteredAt = stop#enteredAt, laps = stopBetween(f, stop#carNumber, stop#lap) });
-                (
-                    first#place,
-                    {
-                        elapsed = first#enteredAt,
-                        headline = "Pit Stop",
-                        car = None,
-                        body = Some(Node.PitWindow(stops))
-                    }
-                )
-        }
+    def windowPost(f: Field, window: List[StopEvent]): Option[(Int32, Post)] =
+        groupPost("Pit Stop", stop -> stop#place, stop -> stop#enteredAt,
+            stops -> Node.PitWindow(List.map(stop ->
+                { carNumber = stop#carNumber, enteredAt = stop#enteredAt, laps = stopBetween(f, stop#carNumber, stop#lap) }, stops)),
+            window)
 
     /// The two laps a stop ran between, and what they say. The event stands at the crossing
     /// the car turned into the lane; where that crossing's lap carries no mark of the pits the
