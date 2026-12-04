@@ -45,7 +45,7 @@ pub mod Round.TestTimeline {
 
     def name(carEvent: CarEvent): String =
         match carEvent {
-            case CarEvent.OvertakeForLead   => "overtakeForLead"
+            case CarEvent.OvertakeForLead(_) => "overtakeForLead"
             case CarEvent.PitStop           => "pitStop"
             case CarEvent.Battle(_, _)      => "battle"
             case CarEvent.FastestLap        => "fastestLap"
@@ -73,8 +73,8 @@ pub mod Round.TestTimeline {
             case _ => None
         })
 
-    /// Which car events name no lap. None is the answer the app leans on: its stamp
-    /// prints a lap for every car event, and only a flag or the start is on nobody's.
+    /// Which car events name no lap. None is the answer the feed leans on: a car event's
+    /// post says its lap, and only a flag or the start is on nobody's.
     def carEventsWithoutALap(events: List[Event]): List[String] =
         events |> List.filterMap(event -> match (event#eventType, event#lap) {
             case (EventType.Of(carNumber, _), None) => Some(carNumber)
@@ -219,7 +219,8 @@ pub mod Round.TestTimeline {
     // ------------------------------------------------------------ terminals
 
     /// The flag falls on a car still running when the race was scheduled to
-    /// end; a car whose last lap fell short of that had stopped.
+    /// end; a car whose last lap fell short of that had stopped, which is known by
+    /// the field's last crossing at the latest.
     @Test
     def theFlagFallsOnWhoeverWasStillRunning(): Unit \ {Assert, IO} =
         let events = timelineOf("2:00.000",
@@ -228,7 +229,33 @@ pub mod Round.TestTimeline {
             lap("8", 1, "62.000") ::
             Nil);
         Assert.assertTrue(named("finished", events) == ("2:01.000", "finished", "7") :: Nil);
-        Assert.assertTrue(named("retired", events) == ("1:02.000", "retired", "8") :: Nil)
+        Assert.assertTrue(named("retired", events) == ("2:01.000", "retired", "8") :: Nil)
+
+    /// A car that stopped is missed once it is twice its last lap's time overdue: at
+    /// its last crossing it was still running, and nobody knew it would stop.
+    @Test
+    def aRetirementIsKnownOnceTheCarIsOverdue(): Unit \ {Assert, IO} =
+        let events = timelineOf("5:00.000",
+            lap("7", 1, "60.000") ::
+            timedLap("8", 1, "62.000", "62.000") ::
+            lap("7", 2, "2:00.000") ::
+            lap("7", 3, "3:00.000") ::
+            lap("7", 4, "4:00.000") ::
+            lap("7", 5, "5:00.000") ::
+            Nil);
+        Assert.assertTrue(named("retired", events) == ("3:06.000", "retired", "8") :: Nil)
+
+    /// A last lap through the garage says nothing of how long the next would take: the
+    /// lap a car is missed by is held to twice its quickest.
+    @Test
+    def aLongLastLapIsHeldToTwiceTheCarsQuickest(): Unit \ {Assert, IO} =
+        let events = timelineOf("30:00.000",
+            timedLap("8", 1, "1:02.000", "1:02.000") ::
+            timedLap("8", 2, "10:00.000", "8:58.000") ::
+            timedLap("7", 1, "1:00.000", "1:00.000") ::
+            timedLap("7", 30, "30:00.000", "1:00.000") ::
+            Nil);
+        Assert.assertTrue(named("retired", events) == ("14:08.000", "retired", "8") :: Nil)
 
     // ---------------------------------------------------------------- leads
 
@@ -248,6 +275,22 @@ pub mod Round.TestTimeline {
         Assert.assertTrue(named("overtakeForLead", events) ==
             ("2:03.000", "overtakeForLead", "8") ::
             ("3:00.000", "overtakeForLead", "7") :: Nil)
+
+    /// An overtake names the car it took the lead from, and stands at the new leader's
+    /// crossing, where the lead changed hands.
+    @Test
+    def anOvertakeNamesWhomItTookTheLeadFrom(): Unit \ {Assert, IO} =
+        let events = timelineOf("1:00:00.000",
+            lap("7", 1, "60.000") ::
+            lap("8", 1, "62.000") ::
+            lap("8", 2, "2:03.000") ::
+            lap("7", 2, "2:04.000") ::
+            Nil);
+        Assert.assertTrue(events |> List.filter(e -> match e#eventType {
+            case EventType.Of(_, CarEvent.OvertakeForLead(_)) => true
+            case _                                            => false
+        }) |> List.map(e -> (Util.Duration.millis(e#elapsed), e#eventType, e#lap)) ==
+            (123000, EventType.Of("8", CarEvent.OvertakeForLead("7")), Some(2)) :: Nil)
 
     /// A change the leader's stop settled is about the leader and not about who
     /// went in front: whoever stayed out overtook no one.
@@ -313,7 +356,8 @@ pub mod Round.TestTimeline {
             ("5:30.000", "overtakeForLead", "8") :: Nil)
 
     /// A leader that stopped for good was overtaken by nobody: the car behind leads
-    /// the next lap without an event, and the leader's own is its retirement.
+    /// the next lap without an event, and the leader's own is its retirement, once it
+    /// is overdue.
     @Test
     def aLeadTheLeaderLeftByRetiringIsNoOvertake(): Unit \ {Assert, IO} =
         let events = timelineOf("3:00.000",
@@ -323,7 +367,7 @@ pub mod Round.TestTimeline {
             lap("8", 3, "3:04.000") ::
             Nil);
         Assert.assertTrue(named("overtakeForLead", events) == Nil);
-        Assert.assertTrue(named("retired", events) == ("1:00.000", "retired", "7") :: Nil)
+        Assert.assertTrue(named("retired", events) == ("3:00.000", "retired", "7") :: Nil)
 
     /// Each class is led on its own: a GT car overtaking for its class lead is an
     /// event however far behind the Hypercars it crosses, and the Hypercar that
@@ -393,7 +437,7 @@ pub mod Round.TestTimeline {
         Assert.assertTrue(named("pitStop", events) == ("2:00.000", "pitStop", "90") :: Nil)
 
     /// The lap a stop names is the one the car came in on, which is the crossing the
-    /// event is timed at and the one the app's stamp prints.
+    /// event is timed at and the one the stop's post says.
     @Test
     def aStopNamesTheLapTheCarCameInOn(): Unit \ {Assert, IO} =
         let events = timelineOf("1:00:00.000",
@@ -725,12 +769,12 @@ pub mod Round.TestTimeline {
                     ("1:30:00.000", "overtakeForLead", "7") :: Nil);
                 Assert.assertTrue(named("finished", readBack) ==
                     ("1:30:00.000", "finished", "7") :: ("1:31:00.000", "finished", "8") :: Nil);
-                Assert.assertTrue(named("retired", readBack) == ("32:00.000", "retired", "9") :: Nil)
+                Assert.assertTrue(named("retired", readBack) == ("34:00.000", "retired", "9") :: Nil)
         }
 
     /// Every car event names the lap it fell on, both as the load wrote the rows and as
-    /// the round reads them back -- which is what lets the app's stamp print a lap for a
-    /// stop or a flag-side event without walking that car's laps to find one.
+    /// the round reads them back -- which is what lets a car event's post say its lap
+    /// without walking that car's laps to find one.
     @Test
     def everyCarEventNamesTheLapItFellOn(): Unit \ {Assert, IO} =
         match loadedAndCounted() {

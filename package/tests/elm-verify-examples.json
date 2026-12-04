@@ -2,6 +2,7 @@
   "tests": [
     "Internal.Statistics",
     "Motorsport.Chart.Common",
+    "Motorsport.Chart.GapChart",
     "Motorsport.Chart.Tracker.Dominance",
     "Motorsport.Circuit.Geodesy",
     "Motorsport.Circuit.Relief",

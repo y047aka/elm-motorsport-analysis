@@ -1,4 +1,4 @@
-module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline, gapAmongView)
+module Motorsport.Chart.GapChart exposing (gapChartView, gapSparkline, gapAmongView, gapAmongLaps, around)
 
 {-| The relative-gap chart: [`RelativeGap`](Motorsport-Analysis-RelativeGap)
 drawn full-width with axes ([`gapChartView`](#gapChartView)) or at card size
@@ -8,9 +8,9 @@ Both are given the cars as [`Rivals`](Motorsport-Analysis-Rivals) and take a
 wider ring of it to baseline on than they draw; how much wider, and why, is
 [`drawnRivals`](#drawnRivals).
 
-[`gapAmongView`](#gapAmongView) draws a set of cars the caller names, measured against a group the caller names too.
+[`gapAmongView`](#gapAmongView) draws a set of cars the caller names, measured against a group the caller names too; [`gapAmongLaps`](#gapAmongLaps) draws the same off laps the caller hands over.
 
-@docs gapChartView, gapSparkline, gapAmongView
+@docs gapChartView, gapSparkline, gapAmongView, gapAmongLaps, around
 
 -}
 
@@ -151,16 +151,80 @@ gapAmongView range snapshot { drawn, among } =
     let
         lapHistory =
             Snapshot.lapHistory snapshot
+    in
+    gapAmongLaps range
+        { drawn =
+            List.map
+                (\{ car, pattern } ->
+                    { carNumber = car.metadata.carNumber
+                    , color = car.metadata.manufacturer.color
+                    , laps = historyOf lapHistory car
+                    , pattern = pattern
+                    }
+                )
+                drawn
+        , among = List.map (historyOf lapHistory) among
+        }
 
+
+{-| The group a set of cars' gaps are measured against: of `order`, the cars from `reach`
+places ahead of the front one of `cars` to `reach` places behind the last, the cars between
+them included. `Nothing` where `order` holds none of `cars`.
+
+    around 2 identity [ "a", "b", "c", "d", "e", "f", "g" ] [ "d", "e" ]
+    --> Just [ "b", "c", "d", "e", "f", "g" ]
+
+    around 2 identity [ "a", "b", "c" ] [ "a" ]
+    --> Just [ "a", "b", "c" ]
+
+    around 2 identity [ "a", "b", "c" ] [ "x" ]
+    --> Nothing
+
+-}
+around : Int -> (a -> String) -> List a -> List a -> Maybe (List a)
+around reach carNumberOf order cars =
+    let
+        places =
+            List.filterMap
+                (\car -> List.Extra.findIndex (\other -> carNumberOf other == carNumberOf car) order)
+                cars
+    in
+    Maybe.map2
+        (\front back ->
+            order
+                |> List.drop (max 0 (front - reach))
+                |> List.take (back - max 0 (front - reach) + reach + 1)
+        )
+        (List.minimum places)
+        (List.maximum places)
+
+
+{-| [`gapAmongView`](#gapAmongView) read off each car's laps rather than a snapshot: each car drawn as its number, its colour, its laps and its pattern, and `among` as the laps of each car of the group.
+
+The laps are taken as they are given, so a chart of a moment past is drawn from laps cut off at it, or from a range that ends there.
+
+-}
+gapAmongLaps : LapRange -> { drawn : List { carNumber : String, color : String, laps : List Lap, pattern : Pattern }, among : List (List Lap) } -> Maybe (Html msg)
+gapAmongLaps range { drawn, among } =
+    let
         plotted =
             among
-                |> List.concatMap (historyOf lapHistory)
+                |> List.concat
                 |> RelativeGap.baseline range
                 |> Maybe.map
                     (\baseline ->
                         plotGaps
                             { baseline = baseline
-                            , display = List.map (.car >> carLine range lapHistory Focused) drawn
+                            , display =
+                                List.map
+                                    (\car ->
+                                        { color = car.color
+                                        , emphasis = Focused
+                                        , carNumber = car.carNumber
+                                        , laps = LapRange.within range car.laps
+                                        }
+                                    )
+                                    drawn
                             }
                     )
                 |> Maybe.withDefault []

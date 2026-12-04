@@ -4,7 +4,7 @@
   "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1",
   "protocolVersion": "1.0",
   "title": "Race timeline",
-  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, a car's drawn from its number, anyone else's a frame of four slots filled by the components below. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
+  "description": "The components a round's timeline column is built from: a feed of posts, one per thing that happened in the race, each under a headline that names it, with a body of the components below that holds what the name leaves unsaid; a post about one car names it, and the car is drawn from its number at the head of the body. Every property is a literal: a data binding, a template or a function call is refused. A car is named by its number and a driver by the name the timing feed spells; the renderer looks up the one and formats the other, and no property names a colour or a class.",
   "components": {
     "Feed": {
       "type": "object",
@@ -19,29 +19,26 @@
     },
     "Post": {
       "type": "object",
-      "description": "One thing that happened: when, and the four slots it is drawn in. Its id is unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it.",
+      "description": "One thing that happened that is no single car's: when, the headline that names it, and the body that holds what the name leaves unsaid. The body is absent where the headline says all there is. Its id is unchanged however far the race clock runs, so the renderer can keep a post as more arrive above it.",
       "properties": {
         "component": { "const": "Post" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
-        "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
-        "avatar": { "$ref": "common_types.json#/$defs/Child" },
-        "headline": { "$ref": "common_types.json#/$defs/Child" },
-        "author": { "$ref": "common_types.json#/$defs/Child", "description": "Who posted it." },
-        "body": { "$ref": "common_types.json#/$defs/Child" }
+        "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened: a Text, its name." },
+        "body": { "$ref": "common_types.json#/$defs/Child", "description": "What the headline leaves unsaid." }
       },
-      "required": ["component", "elapsed", "stamp", "avatar", "headline", "author", "body"]
+      "required": ["component", "elapsed", "headline"]
     },
     "CarPost": {
       "type": "object",
-      "description": "A Post by a car on the grid: its avatar, its number beside its class's mark, and its team are all read off the field by the car's number, so they are not sent. Its id is unchanged however far the race clock runs.",
+      "description": "A Post about one car: the car -- its number, and where the field has a row for it, its class's mark and its team -- is read off the field by the car's number and drawn at the head of the body, so it is not sent. Its id is unchanged however far the race clock runs.",
       "properties": {
         "component": { "const": "CarPost" },
         "elapsed": { "type": "integer", "minimum": 0, "description": "Race time, in milliseconds, at which the post is revealed." },
-        "stamp": { "type": "string", "description": "The moment and the lap, as printed under the post." },
+        "headline": { "$ref": "common_types.json#/$defs/Child", "description": "What happened: a Text, its name." },
         "carNumber": { "type": "string" },
-        "body": { "$ref": "common_types.json#/$defs/Child" }
+        "body": { "$ref": "common_types.json#/$defs/Child", "description": "What the headline leaves unsaid." }
       },
-      "required": ["component", "elapsed", "stamp", "carNumber", "body"]
+      "required": ["component", "elapsed", "headline", "carNumber"]
     },
     "Text": {
       "type": "object",
@@ -51,51 +48,52 @@
       },
       "required": ["component", "text"]
     },
-    "RaceControlAvatar": {
+    "Lap": {
       "type": "object",
-      "description": "Race control's avatar, in the colour of the flag it shows, or plain where it shows none.",
+      "description": "The lap a car's event fell on: the lap a car retired on.",
       "properties": {
-        "component": { "const": "RaceControlAvatar" },
-        "flag": { "$ref": "#/$defs/Flag" }
+        "component": { "const": "Lap" },
+        "lap": { "type": "integer", "minimum": 0 }
       },
-      "required": ["component"]
+      "required": ["component", "lap"]
+    },
+    "LeadTaken": {
+      "type": "object",
+      "description": "A car taking its class's lead on track: the car it took the lead from, drawn as the renderer draws any other car, and the lap it was taken on.",
+      "properties": {
+        "component": { "const": "LeadTaken" },
+        "from": { "type": "string", "description": "The car that lost the lead." },
+        "lap": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["component", "from", "lap"]
+    },
+    "Neutralisation": {
+      "type": "object",
+      "description": "A flag that neutralised the race -- a Full Course Yellow, a Safety Car, a Red Flag -- and how long it held: from when it was shown until the next flag. The renderer reads the end against its race clock, so it says how long the flag has held so far until its clock reaches the end, and never shows an end the race has not reached.",
+      "properties": {
+        "component": { "const": "Neutralisation" },
+        "since": { "type": "integer", "minimum": 0, "description": "When the flag was shown, in race milliseconds." },
+        "until": { "type": "integer", "minimum": 0, "description": "When the next flag was shown, in race milliseconds. Absent where the race ended under this flag." }
+      },
+      "required": ["component", "since"]
     },
     "FastestLap": {
       "type": "object",
-      "description": "A class's fastest lap: who drove it, its time, which is the record and so rated fastest, and its segments, each coloured by how it rated when the lap was set.",
+      "description": "A class's fastest lap: who drove it; which of the car's laps it was; its time, which is the record and so rated fastest; the record it beat; and its segments, each coloured by how it rated when the lap was set.",
       "properties": {
         "component": { "const": "FastestLap" },
         "driver": { "type": "string", "description": "As the timing feed spells it; shortened by the renderer." },
         "time": { "type": "integer", "minimum": 0, "description": "Milliseconds." },
+        "lap": { "type": "integer", "minimum": 0, "description": "Which of the car's laps it was." },
+        "beat": { "type": "integer", "minimum": 0, "description": "Milliseconds: the class's record this lap beat, which was its fastest lap before. Absent for the first timed lap the class completed." },
         "grain": { "$ref": "#/$defs/Grain" },
         "cells": { "$ref": "#/$defs/Segments" }
       },
-      "required": ["component", "driver", "time", "grain", "cells"]
-    },
-    "PitStop": {
-      "type": "object",
-      "description": "One car's turn down the lane: how long the lane took where the round timed it, and the drivers it ran between. The post stands under the driver the car goes back out under, whoever that is, and names the driver it came in under where that was someone else. The renderer spells the time and shortens the names.",
-      "properties": {
-        "component": { "const": "PitStop" },
-        "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
-        "handedOver": { "type": "string", "description": "As the timing feed spells it. Present only where the stop changed driver." },
-        "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it. Absent where the laps name nobody." }
-      },
-      "required": ["component"],
-      "dependentRequired": { "handedOver": ["driver"] },
-      "additionalProperties": false
-    },
-    "PitWindowAvatar": {
-      "type": "object",
-      "description": "A pit window's avatar, drawn with how many stops the post shows -- which the race clock decides, since a stop the clock has not reached is not shown.",
-      "properties": {
-        "component": { "const": "PitWindowAvatar" }
-      },
-      "required": ["component"]
+      "required": ["component", "driver", "time", "lap", "grain", "cells"]
     },
     "PitWindow": {
       "type": "object",
-      "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time. A stop names the driver its car goes back out under, and the driver it came in under where that was someone else, since a wave is one post.",
+      "description": "The stops the field made together: every car that turned down the lane, oldest first, each at its own crossing. A lone stop is a window of one. The renderer shows only the stops its race clock has reached, so a window arrives one car at a time. A stop names the driver its car goes back out under, and the driver it came in under where that was someone else, since a wave is one post.",
       "properties": {
         "component": { "const": "PitWindow" },
         "stops": {
@@ -105,29 +103,21 @@
             "properties": {
               "carNumber": { "type": "string" },
               "enteredAt": { "type": "integer", "minimum": 0, "description": "The crossing into the pit lane, in race milliseconds." },
-              "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane. Absent where the round wrote none." },
+              "lap": { "type": "integer", "minimum": 0, "description": "The lap the car came in on." },
+              "laneTime": { "type": "integer", "minimum": 0, "description": "Milliseconds through the lane." },
               "handedOver": { "type": "string", "description": "As the timing feed spells it. Present only where the stop changed driver." },
               "driver": { "type": "string", "description": "The driver the car goes back out under, as the timing feed spells it." }
             },
-            "required": ["carNumber", "enteredAt"],
-            "dependentRequired": { "handedOver": ["driver"] },
+            "required": ["carNumber", "enteredAt", "lap", "laneTime", "driver"],
             "additionalProperties": false
           }
         }
       },
       "required": ["component", "stops"]
     },
-    "FinishAvatar": {
-      "type": "object",
-      "description": "The chequered flag's avatar, drawn with how many cars the post shows -- which the race clock decides, since a car that has not crossed the line is not shown.",
-      "properties": {
-        "component": { "const": "FinishAvatar" }
-      },
-      "required": ["component"]
-    },
     "Finish": {
       "type": "object",
-      "description": "The cars that took the chequered flag, in the order they crossed the line, each at its own crossing. The renderer shows only the cars its race clock has reached, so the finish arrives one car at a time. The order is the line's, not the classification: a car laps down takes the flag wherever it crosses.",
+      "description": "The cars that took the chequered flag, in the order they crossed the line, each at its own crossing, however few took it. The renderer shows only the cars its race clock has reached, so the finish arrives one car at a time. The order is the line's, not the classification: a car laps down takes the flag wherever it crosses.",
       "properties": {
         "component": { "const": "Finish" },
         "finishers": {
@@ -145,15 +135,29 @@
       },
       "required": ["component", "finishers"]
     },
-    "Chasing": {
+    "Battle": {
       "type": "object",
-      "description": "The post's car is closing on this one: the car ahead, named by its number, which the renderer draws as it draws any other car, and the rate the gap is going at.",
+      "description": "Cars of one class running nose to tail, each closing on the car ahead of it: every chase of the fight, the front one first, each at the chasing car's crossing that opened it. The renderer shows only the chases its race clock has reached, so a fight grows as cars join it. Each car is named by its number, which the renderer draws as it draws any other car, and by who drove it on the lap the chase opened, which the renderer shortens.",
       "properties": {
-        "component": { "const": "Chasing" },
-        "ahead": { "type": "string", "description": "The car's number." },
-        "msPerLap": { "type": "integer", "minimum": 0, "description": "Milliseconds per lap the post's car is taking out of the gap." }
+        "component": { "const": "Battle" },
+        "chases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "carNumber": { "type": "string", "description": "The car chasing." },
+              "driver": { "type": "string", "description": "Who drove the chasing car on the lap the chase opened, as the timing feed spells it." },
+              "ahead": { "type": "string", "description": "The car it is closing on." },
+              "aheadDriver": { "type": "string", "description": "Who drove the car ahead on that lap, as the timing feed spells it." },
+              "msPerLap": { "type": "integer", "minimum": 0, "description": "Milliseconds per lap the chasing car is taking out of the gap." },
+              "crossedAt": { "type": "integer", "minimum": 0, "description": "The chasing car's crossing that opened the chase, in race milliseconds." }
+            },
+            "required": ["carNumber", "driver", "ahead", "aheadDriver", "msPerLap", "crossedAt"],
+            "additionalProperties": false
+          }
+        }
       },
-      "required": ["component", "ahead", "msPerLap"]
+      "required": ["component", "chases"]
     }
   },
   "functions": {},
@@ -164,10 +168,6 @@
         { "$ref": "common_types.json#/$defs/ChildList" },
         { "type": "array" }
       ]
-    },
-    "Flag": {
-      "type": "string",
-      "enum": ["fullCourseYellow", "safetyCar", "redFlag", "greenFlag"]
     },
     "Rating": {
       "type": "string",
@@ -200,14 +200,13 @@
         { "$ref": "#/components/Post" },
         { "$ref": "#/components/CarPost" },
         { "$ref": "#/components/Text" },
-        { "$ref": "#/components/RaceControlAvatar" },
-        { "$ref": "#/components/PitWindowAvatar" },
+        { "$ref": "#/components/Lap" },
+        { "$ref": "#/components/LeadTaken" },
+        { "$ref": "#/components/Neutralisation" },
         { "$ref": "#/components/FastestLap" },
-        { "$ref": "#/components/PitStop" },
         { "$ref": "#/components/PitWindow" },
-        { "$ref": "#/components/FinishAvatar" },
         { "$ref": "#/components/Finish" },
-        { "$ref": "#/components/Chasing" }
+        { "$ref": "#/components/Battle" }
       ]
     },
     "anyFunction": {

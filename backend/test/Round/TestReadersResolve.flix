@@ -37,11 +37,17 @@ pub mod Round.TestReadersResolve {
     /// How many events of one kind the round made.
     ///
     /// A reader that answers with no rows never runs the projection it reads with, so the fixture has to make one event of every kind the timeline counts: the count is what says each of those three readers was sent, answered, and read.
-    def countOf(kind: Timeline.CarEvent, events: List[Timeline.Event]): Int32 =
+    def countOf(kind: Timeline.CarEvent -> Bool, events: List[Timeline.Event]): Int32 =
         List.filter(event -> match event#eventType {
-            case Timeline.EventType.Of(_, one) => one == kind
+            case Timeline.EventType.Of(_, one) => kind(one)
             case _                             => false
         }, events) |> List.length
+
+    def isOvertake(e: Timeline.CarEvent): Bool =
+        match e {
+            case Timeline.CarEvent.OvertakeForLead(_) => true
+            case _                                    => false
+        }
 
     /// The readers, in the order the round is assembled.
     @Test
@@ -53,7 +59,7 @@ pub mod Round.TestReadersResolve {
             discard Round.Laps.loaded(entry());
             discard Round.Summary.read(entry(), seats);
             discard Round.Summary.particulars(entry());
-            discard Round.Timeline.detailed(entry(), seats, index);
+            discard Round.TimelineDetail.detailed(entry(), seats, index);
             discard Cli.Load.Validation.detect(entry());
             {
                 cars   = Map.size(Round.Cars.read(entry())),
@@ -66,8 +72,8 @@ pub mod Round.TestReadersResolve {
         Assert.assertTrue(seen#cars == 2 and seen#laps == 6);
         Assert.assertTrue(seen#flags == 1 and List.length(events) == 8);
         Assert.assertTrue(
-            countOf(Timeline.CarEvent.OvertakeForLead, events) >= 1
-                and countOf(Timeline.CarEvent.PitStop, events) >= 1
-                and countOf(Timeline.CarEvent.FastestLap, events) >= 1)
+            countOf(isOvertake, events) >= 1
+                and countOf(e -> e == Timeline.CarEvent.PitStop, events) >= 1
+                and countOf(e -> e == Timeline.CarEvent.FastestLap, events) >= 1)
 
 }

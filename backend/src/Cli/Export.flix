@@ -13,7 +13,7 @@ pub mod Cli.Export {
     use Round.Laps
     use Round.Render
     use Round.Summary
-    use Round.Timeline
+    use Round.TimelineDetail
 
     type alias RunSummary = {
         exported = Int32,
@@ -74,21 +74,21 @@ pub mod Cli.Export {
             Ok(render(
                 metadata,
                 index,
-                Timeline.detailed(task#entry, seats, index),
+                TimelineDetail.detailed(task#entry, seats, index),
                 Laps.read(task#entry, seats)
             ))
 
     def render(
         metadata: Motorsport.Metadata.Metadata,
         index: Motorsport.Index.Index,
-        timeline: List[Round.Timeline.Detailed],
+        timeline: List[Round.TimelineDetail.Detailed],
         laps: List[Laps.Placed]
     ): Rendered =
         {
             lapCount      = List.length(laps),
             metadataJson  = Render.renderSummary(metadata, index),
             lapsJsonl     = Render.renderJsonl(laps),
-            timelineJsonl = Render.renderTimelineJsonl(Round.TimelineFeed.posts(Round.TimelineFeed.field(metadata, laps), timeline))
+            timelineJsonl = Render.renderTimelineJsonl(Round.TimelineFeed.posts(Round.TimelineFeed.lapFacts(laps), timeline))
         }
 
     def writeRound(task: FileTask.Output, rendered: Rendered): Result[CliError, Unit] \ IO =

@@ -1,6 +1,6 @@
 module TimelineFeed.Catalog exposing
     ( catalogId
-    , Feed, Post, By(..), Node(..), Stop, Seat, Finisher, Segments(..), Rating
+    , Feed, Post, Node(..), Stop, Seat, Finisher, Chase, Segments(..), Rating
     , fromSurface
     )
 
@@ -9,21 +9,24 @@ module TimelineFeed.Catalog exposing
 The catalog itself is `data/a2ui/timeline.catalog.json`: the components, their properties and what each means are its, and the backend's tests hold what `Round.TimelineFeed` writes to it.
 `TimelineFeedTest` reads both kept rounds' own `_timeline.jsonl` -- the bytes `app/codegen/ServedFeed.elm` puts into the app's tests -- back through this reading, so a property the two sides spell differently fails there. A component no kept round writes is still read here by hand.
 
-A component whose properties are not what the catalog says is refused.
+A component whose properties are not what the catalog says is refused, and so is a driver
+named by nothing a name can be read from: drivers are read with `Decode.Driver.decoder`, as
+the laps are.
 
 @docs catalogId
-@docs Feed, Post, By, Node, Stop, Seat, Finisher, Segments, Rating
+@docs Feed, Post, Node, Stop, Seat, Finisher, Chase, Segments, Rating
 @docs fromSurface
 
 -}
 
 import A2ui exposing (Component, Surface)
 import Array exposing (Array)
+import Decode.Driver
 import Dict
 import Json.Decode as Decode exposing (Decoder)
 import Json.Decode.Extra exposing (optionalNullableField)
+import Motorsport.Driver exposing (Driver)
 import Motorsport.Duration exposing (Duration)
-import Motorsport.Flag as Flag exposing (Flag)
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector exposing (MiniSectors)
 import Motorsport.Race.Car exposing (CarNumber)
@@ -57,55 +60,49 @@ type alias Feed =
     }
 
 
-{-| `key` is the post's component id.
+{-| `key` is the post's component id. `headline` is the name of what happened, which the
+backend writes as a `Text` and nothing else. `car` is the car a `CarPost` is about, and
+`body` is absent where the headline says all there is.
 -}
 type alias Post =
     { key : String
     , elapsed : Duration
-    , by : By
-    , body : Node
-    , stamp : String
+    , headline : String
+    , car : Maybe CarNumber
+    , body : Maybe Node
     }
-
-
-{-| A `CarPost`'s car, or a `Post`'s three slots.
--}
-type By
-    = ByCar CarNumber
-    | ByFrame { avatar : Node, headline : Node, author : Node }
 
 
 type Node
     = Text String
-    | RaceControlAvatar (Maybe Flag)
-    | PitWindowAvatar
-    | PitStop { laneTime : Maybe Duration, seat : Maybe Seat }
-    | Chasing CarNumber Int
-    | FastestLap { driver : String, time : Duration, segments : Segments }
+    | Lap Int
+    | LeadTaken { from : CarNumber, lap : Int }
+    | Neutralisation { since : Duration, until : Maybe Duration }
+    | Battle (List Chase)
+    | FastestLap { driver : Driver, time : Duration, lap : Int, beat : Maybe Duration, segments : Segments }
     | PitWindow (List Stop)
-    | FinishAvatar
     | Finish (List Finisher)
 
 
 {-| Whom a stop's post stands under: the driver the car goes back out under, and the
-name the driver came in under where that was someone else. Both are spelled as the timing
-feed spells them.
+driver it came in under where that was someone else.
 -}
 type alias Seat =
-    { driver : String
-    , handedOver : Maybe String
+    { driver : Driver
+    , handedOver : Maybe Driver
     }
 
 
-{-| One car's turn down the lane, and when: the app shows the stops of a window its own
-clock has reached. A stop names the driver its car goes back out under, since a wave is
-drawn as one post.
+{-| One car's turn down the lane, when, the lap it came in on, and how long the lane took: the app shows the stops
+of a window its own clock has reached. The round times every stop. A stop names the driver
+its car goes back out under, since a wave is drawn as one post.
 -}
 type alias Stop =
     { carNumber : CarNumber
     , enteredAt : Duration
-    , laneTime : Maybe Duration
-    , seat : Maybe Seat
+    , lap : Int
+    , laneTime : Duration
+    , seat : Seat
     }
 
 
@@ -114,6 +111,20 @@ reached, in the order they crossed the line.
 -}
 type alias Finisher =
     { carNumber : CarNumber
+    , crossedAt : Duration
+    }
+
+
+{-| One car closing on the car ahead of it, at milliseconds a lap, and the chasing car's
+crossing that opened the chase: the app shows the chases of a fight its own clock has
+reached. Each car comes with who drove it on that lap.
+-}
+type alias Chase =
+    { carNumber : CarNumber
+    , driver : Driver
+    , ahead : CarNumber
+    , aheadDriver : Driver
+    , msPerLap : Int
     , crossedAt : Duration
     }
 
@@ -156,28 +167,33 @@ feed s c =
 post : Surface -> Component -> Result String Post
 post s c =
     let
-        slot name =
-            string c name |> Result.andThen (A2ui.component s) |> Result.andThen node
+        child id =
+            A2ui.component s id |> Result.andThen node
 
-        by =
+        car =
             case c.component of
                 "CarPost" ->
-                    Result.map ByCar (string c "carNumber")
+                    Result.map Just (string c "carNumber")
 
                 "Post" ->
-                    Result.map3 (\avatar headline author -> ByFrame { avatar = avatar, headline = headline, author = author })
-                        (slot "avatar")
-                        (slot "headline")
-                        (slot "author")
+                    Ok Nothing
 
                 other ->
                     Err (c.id ++ " is a " ++ other ++ ", not a Post or a CarPost")
     in
-    Result.map4 (Post c.id)
-        (int_ c "elapsed")
-        by
-        (slot "body")
-        (string c "stamp")
+    Ok (Post c.id)
+        |> andMap (int_ c "elapsed")
+        |> andMap
+            (string c "headline"
+                |> Result.andThen (A2ui.component s)
+                |> Result.andThen (A2ui.ofType "Text")
+                |> Result.andThen (\t -> string t "text")
+            )
+        |> andMap car
+        |> andMap
+            (A2ui.optional Decode.string c "body"
+                |> Result.andThen (Maybe.map (child >> Result.map Just) >> Maybe.withDefault (Ok Nothing))
+            )
 
 
 node : Component -> Result String Node
@@ -186,38 +202,37 @@ node c =
         "Text" ->
             Result.map Text (string c "text")
 
-        "RaceControlAvatar" ->
-            A2ui.optional flagDecoder c "flag"
-                |> Result.map RaceControlAvatar
+        "Lap" ->
+            Result.map Lap (int_ c "lap")
 
-        "PitWindowAvatar" ->
-            Ok PitWindowAvatar
+        "LeadTaken" ->
+            Result.map2 (\from lap -> LeadTaken { from = from, lap = lap })
+                (string c "from")
+                (int_ c "lap")
+
+        "Neutralisation" ->
+            Result.map2 (\since until -> Neutralisation { since = since, until = until })
+                (int_ c "since")
+                (A2ui.optional Decode.int c "until")
 
         "PitWindow" ->
             A2ui.required (Decode.list stopDecoder) c "stops"
                 |> Result.map PitWindow
 
-        "FinishAvatar" ->
-            Ok FinishAvatar
-
         "Finish" ->
             A2ui.required (Decode.list finisherDecoder) c "finishers"
                 |> Result.map Finish
 
-        "PitStop" ->
-            Result.map2 (\lane seat -> PitStop { laneTime = lane, seat = seat })
-                (A2ui.optional Decode.int c "laneTime")
-                (seatFrom c)
-
-        "Chasing" ->
-            Result.map2 Chasing
-                (string c "ahead")
-                (int_ c "msPerLap")
+        "Battle" ->
+            A2ui.required (Decode.list chaseDecoder) c "chases"
+                |> Result.map Battle
 
         "FastestLap" ->
-            Result.map3 (\driver time segments_ -> FastestLap { driver = driver, time = time, segments = segments_ })
-                (string c "driver")
+            Result.map5 (\driver time lap beat segments_ -> FastestLap { driver = driver, time = time, lap = lap, beat = beat, segments = segments_ })
+                (A2ui.required Decode.Driver.decoder c "driver")
                 (int_ c "time")
+                (int_ c "lap")
+                (A2ui.optional Decode.int c "beat")
                 (segments c)
 
         other ->
@@ -226,11 +241,23 @@ node c =
 
 stopDecoder : Decoder Stop
 stopDecoder =
-    Decode.map4 Stop
+    Decode.map5 Stop
         (Decode.field "carNumber" Decode.string)
         (Decode.field "enteredAt" Decode.int)
-        (optionalNullableField "laneTime" Decode.int)
+        (Decode.field "lap" Decode.int)
+        (Decode.field "laneTime" Decode.int)
         seatDecoder
+
+
+chaseDecoder : Decoder Chase
+chaseDecoder =
+    Decode.map6 Chase
+        (Decode.field "carNumber" Decode.string)
+        (Decode.field "driver" Decode.Driver.decoder)
+        (Decode.field "ahead" Decode.string)
+        (Decode.field "aheadDriver" Decode.Driver.decoder)
+        (Decode.field "msPerLap" Decode.int)
+        (Decode.field "crossedAt" Decode.int)
 
 
 finisherDecoder : Decoder Finisher
@@ -240,28 +267,14 @@ finisherDecoder =
         (Decode.field "crossedAt" Decode.int)
 
 
-{-| Whom a stop's post stands under. A stop whose laps name nobody names nobody, and a
-`handedOver` with no `driver` beside it is read as no seat.
+{-| Whom a stop's post stands under. Every stop names its driver: the feed names the driver
+of every lap.
 -}
-seatDecoder : Decoder (Maybe Seat)
+seatDecoder : Decoder Seat
 seatDecoder =
-    Decode.maybe
-        (Decode.map2 Seat
-            (Decode.field "driver" Decode.string)
-            (optionalNullableField "handedOver" Decode.string)
-        )
-
-
-{-| The same seat read off the properties of a component rather than out of a JSON object.
--}
-seatFrom : Component -> Result String (Maybe Seat)
-seatFrom c =
-    A2ui.optional Decode.string c "driver"
-        |> Result.andThen
-            (\driver ->
-                A2ui.optional Decode.string c "handedOver"
-                    |> Result.map (\handedOver -> Maybe.map (\who -> Seat who handedOver) driver)
-            )
+    Decode.map2 Seat
+        (Decode.field "driver" Decode.Driver.decoder)
+        (optionalNullableField "handedOver" Decode.Driver.decoder)
 
 
 segments : Component -> Result String Segments
@@ -301,17 +314,6 @@ bySector list =
             Dict.fromList (List.map (\cell -> ( cell.name, cell.value )) list)
     in
     Sector.initialize (\sector -> Dict.get (Sector.toString sector) byName |> Maybe.andThen identity)
-
-
-flagDecoder : Decoder Flag
-flagDecoder =
-    Decode.string
-        |> Decode.andThen
-            (\name ->
-                Flag.fromString name
-                    |> Maybe.map Decode.succeed
-                    |> Maybe.withDefault (Decode.fail ("no flag " ++ name))
-            )
 
 
 ratingDecoder : Decoder PerformanceLevel

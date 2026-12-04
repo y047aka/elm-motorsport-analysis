@@ -22,14 +22,14 @@ ago =
     describe "Feed.ago"
         [ test "under a step is `now`" <|
             \_ ->
-                [ 0, 14999 ]
+                [ 0, 4999 ]
                     |> List.map (\ms -> Feed.ago { now = ms, at = 0 })
                     |> Expect.equal [ "now", "now" ]
-        , test "the first minute counts fifteen seconds" <|
+        , test "the first minute counts five seconds" <|
             \_ ->
-                [ 15000, 29999, 30000, 44999, 45000, 59999 ]
+                [ 5000, 9999, 10000, 44999, 45000, 59999 ]
                     |> List.map (\ms -> Feed.ago { now = ms, at = 0 })
-                    |> Expect.equal [ "15s", "15s", "30s", "30s", "45s", "45s" ]
+                    |> Expect.equal [ "5s", "5s", "10s", "40s", "45s", "55s" ]
         , test "the minute arrives at sixty seconds and not before" <|
             \_ ->
                 [ 60000, 75000, 119999 ]
@@ -42,13 +42,13 @@ ago =
                     |> Expect.equal [ "12m", "59m", "1h", "3h" ]
         , test "a post ahead of the clock it is stamped against is `now`" <|
             \_ ->
-                Feed.ago { now = 0, at = 5000 }
+                Feed.ago { now = 0, at = 3000 }
                     |> Expect.equal "now"
         , test "a clock bucketed to the step costs the stamp one step" <|
             \_ ->
                 -- The caller hands the clock floored to `Feed.step`, which is how a
-                -- post nearly half a minute old still stamps `now`.
-                Feed.ago { now = 15000, at = 1 }
+                -- post nearly two steps old still stamps `now`.
+                Feed.ago { now = 5000, at = 1 }
                     |> Expect.equal "now"
         ]
 

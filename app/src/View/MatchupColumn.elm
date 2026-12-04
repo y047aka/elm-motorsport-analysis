@@ -12,7 +12,6 @@ The gap and the lap times are counted back from the last lap the first car finis
 
 import Html exposing (Html, div, span, text)
 import Html.Attributes exposing (attribute, class)
-import List.Extra
 import Motorsport.Analysis.Duel as Duel exposing (Duel)
 import Motorsport.Analysis.Energy as Energy
 import Motorsport.Analysis.Stint as AnalysisStint
@@ -181,20 +180,9 @@ around snapshot cars =
             List.head cars
                 |> Maybe.map (\car -> Snapshot.inClass car.metadata.class snapshot)
                 |> Maybe.withDefault []
-
-        places =
-            List.filterMap
-                (\car -> List.Extra.findIndex (\other -> other.metadata.carNumber == car.metadata.carNumber) classCars)
-                cars
     in
-    case ( List.minimum places, List.maximum places ) of
-        ( Just front, Just back ) ->
-            classCars
-                |> List.drop (max 0 (front - aroundReach))
-                |> List.take (back - max 0 (front - aroundReach) + aroundReach + 1)
-
-        _ ->
-            cars
+    GapChart.around aroundReach (.metadata >> .carNumber) classCars cars
+        |> Maybe.withDefault cars
 
 
 aroundReach : Int

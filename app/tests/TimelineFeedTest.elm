@@ -7,14 +7,14 @@ import Dict
 import Expect
 import Internal.Jsonl as Jsonl
 import Json.Encode as Encode
-import Motorsport.Flag as Flag exposing (Flag(..))
 import Motorsport.Lap.Performance as Performance exposing (PerformanceLevel(..))
 import Motorsport.MiniSector as MiniSector
+import TestDriver exposing (named)
 import Test exposing (Test, describe, test)
 import TestHelpers.ServedFeed.Cota6h
 import TestHelpers.ServedFeed.LeMans24h
 import TimelineFeed
-import TimelineFeed.Catalog as Catalog exposing (By(..), Node(..), Segments(..))
+import TimelineFeed.Catalog as Catalog exposing (Node(..), Segments(..))
 
 
 suite : Test
@@ -30,16 +30,16 @@ suite =
 -- THE BACKEND'S FILE
 
 
-{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car, a car chasing another, a fastest lap, and a stop that changed driver.
+{-| Lines `Round.TimelineFeed` wrote for 2025's COTA, with the feed's `children` cut to the four posts kept: race control's safety car and when it was lifted, a battle, a fastest lap, and a lone stop that changed driver.
 -}
 cotaLines : String
 cotaLines =
     [ """{ "version": "1.0", "createSurface": { "surfaceId": "timeline", "catalogId": "urn:elm-motorsport-analysis:a2ui:catalog:timeline:1" } }"""
     , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "root", "component": "Feed", "empty": "Nothing has happened yet", "end": "You have reached the start of the race", "children": ["p1", "p2", "p3", "p40"] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "stamp": "3:19", "avatar": "p1.avatar", "headline": "p1.headline", "author": "p1.author", "body": "p1.body" }, { "id": "p1.avatar", "component": "RaceControlAvatar", "flag": "safetyCar" }, { "id": "p1.headline", "component": "Text", "text": "Field" }, { "id": "p1.author", "component": "Text", "text": "Race Control" }, { "id": "p1.body", "component": "Text", "text": "Safety Car" }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "CarPost", "elapsed": 226693, "stamp": "3:46 · Lap 1", "carNumber": "77", "body": "p2.body" }, { "id": "p2.body", "component": "Chasing", "ahead": "88", "msPerLap": 1041 }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "stamp": "6:27 · Lap 2", "carNumber": "83", "body": "p3.body" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
-    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "CarPost", "elapsed": 796461, "stamp": "13:16 · Lap 4", "carNumber": "87", "body": "p40.body" }, { "id": "p40.body", "component": "PitStop", "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p1", "component": "Post", "elapsed": 199104, "headline": "p1.headline", "body": "p1.body" }, { "id": "p1.headline", "component": "Text", "text": "Safety Car" }, { "id": "p1.body", "component": "Neutralisation", "since": 199104, "until": 3620613 }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p2", "component": "Post", "elapsed": 226693, "headline": "p2.headline", "body": "p2.body" }, { "id": "p2.headline", "component": "Text", "text": "Battle" }, { "id": "p2.body", "component": "Battle", "chases": [{ "carNumber": "77", "driver": "Bernardo SOUSA", "ahead": "88", "aheadDriver": "Stefano GATTUSO", "msPerLap": 1041, "crossedAt": 226693 }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p3", "component": "CarPost", "elapsed": 387414, "headline": "p3.headline", "carNumber": "83", "body": "p3.body" }, { "id": "p3.headline", "component": "Text", "text": "Fastest Lap" }, { "id": "p3.body", "component": "FastestLap", "driver": "Philip HANSON", "time": 188310, "lap": 2, "grain": "sectors", "cells": [{ "name": "S1", "time": 40152, "rating": "fastest" }, { "name": "S2", "time": 72811, "rating": "fastest" }, { "name": "S3", "time": 75347, "rating": "standard" }] }] } }"""
+    , """{ "version": "1.0", "updateComponents": { "surfaceId": "timeline", "components": [{ "id": "p40", "component": "Post", "elapsed": 796461, "headline": "p40.headline", "body": "p40.body" }, { "id": "p40.headline", "component": "Text", "text": "Pit Stop" }, { "id": "p40.body", "component": "PitWindow", "stops": [{ "carNumber": "87", "enteredAt": 796461, "lap": 4, "laneTime": 67461, "handedOver": "Clemens SCHMID", "driver": "Petru UMBRARESCU" }] }] } }"""
     ]
         |> String.join "\n"
 
@@ -50,27 +50,31 @@ backend =
         \_ ->
             Jsonl.decode A2ui.Decode.decoder cotaLines
                 |> Result.andThen TimelineFeed.fromMessages
-                |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed, p.stamp ), p.by, p.body )))
+                |> Result.map (.posts >> Array.toList >> List.map (\p -> ( ( p.key, p.elapsed ), ( p.headline, p.car ), p.body )))
                 |> Expect.equal
                     (Ok
-                        [ ( ( "p1", 199104, "3:19" ), ByFrame { avatar = RaceControlAvatar (Just SafetyCar), headline = Text "Field", author = Text "Race Control" }, Text "Safety Car" )
-                        , ( ( "p2", 226693, "3:46 · Lap 1" ), ByCar "77", Chasing "88" 1041 )
-                        , ( ( "p3", 387414, "6:27 · Lap 2" )
-                          , ByCar "83"
-                          , FastestLap
-                                { driver = "Philip HANSON"
-                                , time = 188310
-                                , segments =
-                                    BySectors
-                                        { s1 = Just { time = 40152, performance = Fastest }
-                                        , s2 = Just { time = 72811, performance = Fastest }
-                                        , s3 = Just { time = 75347, performance = Standard }
-                                        }
-                                }
+                        [ ( ( "p1", 199104 ), ( "Safety Car", Nothing ), Just (Neutralisation { since = 199104, until = Just 3620613 }) )
+                        , ( ( "p2", 226693 ), ( "Battle", Nothing ), Just (Battle [ { carNumber = "77", driver = named "Bernardo SOUSA", ahead = "88", aheadDriver = named "Stefano GATTUSO", msPerLap = 1041, crossedAt = 226693 } ]) )
+                        , ( ( "p3", 387414 )
+                          , ( "Fastest Lap", Just "83" )
+                          , Just
+                                (FastestLap
+                                    { driver = named "Philip HANSON"
+                                    , time = 188310
+                                    , lap = 2
+                                    , beat = Nothing
+                                    , segments =
+                                        BySectors
+                                            { s1 = Just { time = 40152, performance = Fastest }
+                                            , s2 = Just { time = 72811, performance = Fastest }
+                                            , s3 = Just { time = 75347, performance = Standard }
+                                            }
+                                    }
+                                )
                           )
-                        , ( ( "p40", 796461, "13:16 · Lap 4" )
-                          , ByCar "87"
-                          , PitStop { laneTime = Just 67461, seat = Just { driver = "Petru UMBRARESCU", handedOver = Just "Clemens SCHMID" } }
+                        , ( ( "p40", 796461 )
+                          , ( "Pit Stop", Nothing )
+                          , Just (PitWindow [ { carNumber = "87", enteredAt = 796461, lap = 4, laneTime = 67461, seat = { driver = named "Petru UMBRARESCU", handedOver = Just (named "Clemens SCHMID") } } ])
                           )
                         ]
                     )
@@ -84,27 +88,27 @@ backend =
 writes by name and this side reads by the same name.
 
 A property renamed on one side and not the other moves a number here. The required
-properties -- `carNumber`, `enteredAt`, `text`, `grain` -- fail the read outright; the
-optional ones -- `laneTime`, `driver`, `handedOver`, `time`, `rating` -- arrive as
+properties -- `carNumber`, `enteredAt`, `lap`, `laneTime`, `driver`, `text`, `grain` -- fail the read
+outright; the optional ones -- `handedOver`, `until`, `time`, `rating` -- arrive as
 nothing, so the read alone would notice nothing.
 -}
 type alias Shapes =
     { posts : Int
     , carPosts : Int
-    , flaggedAvatars : Int
-    , textBodies : Int
-    , stops : Int
-    , stopsLaneTime : Int
-    , stopsDriver : Int
-    , stopsHandedOver : Int
+    , headlinesAlone : Int
+    , laps : Int
+    , leadsTaken : Int
+    , neutralisations : Int
+    , neutralisationsLifted : Int
     , windows : Int
     , windowStops : Int
-    , windowStopsLaneTime : Int
-    , windowStopsDriver : Int
     , windowStopsHandedOver : Int
     , finishes : Int
     , finishers : Int
+    , battles : Int
+    , chases : Int
     , fastestLaps : Int
+    , fastestLapsBeat : Int
     , fastestLapsMiniSectors : Int
     , ratedCells : Int
     }
@@ -123,25 +127,9 @@ shapes f =
         oneOr =
             Maybe.map (always 1) >> Maybe.withDefault 0
 
-        laneTimeOf p =
-            case p.body of
-                PitStop { laneTime } ->
-                    laneTime
-
-                _ ->
-                    Nothing
-
-        seatOf p =
-            case p.body of
-                PitStop { seat } ->
-                    seat
-
-                _ ->
-                    Nothing
-
         stopsOf p =
             case p.body of
-                PitWindow stops ->
+                Just (PitWindow stops) ->
                     stops
 
                 _ ->
@@ -149,15 +137,23 @@ shapes f =
 
         finishersOf p =
             case p.body of
-                Finish finishers ->
+                Just (Finish finishers) ->
                     finishers
+
+                _ ->
+                    []
+
+        chasesOf p =
+            case p.body of
+                Just (Battle chases) ->
+                    chases
 
                 _ ->
                     []
 
         ratedCellsOf p =
             case p.body of
-                FastestLap { segments } ->
+                Just (FastestLap { segments }) ->
                     case segments of
                         BySectors { s1, s2, s3 } ->
                             List.length (List.filter ((/=) Nothing) [ s1, s2, s3 ])
@@ -169,85 +165,89 @@ shapes f =
                     0
     in
     { posts = each (\_ -> 1)
-    , carPosts =
-        each
-            (\p ->
-                case p.by of
-                    ByCar _ ->
-                        1
-
-                    _ ->
-                        0
-            )
-    , flaggedAvatars =
-        each
-            (\p ->
-                case p.by of
-                    ByFrame { avatar } ->
-                        case avatar of
-                            RaceControlAvatar (Just _) ->
-                                1
-
-                            _ ->
-                                0
-
-                    _ ->
-                        0
-            )
-    , textBodies =
+    , carPosts = each (\p -> oneOr p.car)
+    , headlinesAlone = each (\p -> 1 - oneOr p.body)
+    , laps =
         each
             (\p ->
                 case p.body of
-                    Text _ ->
+                    Just (Lap _) ->
                         1
 
                     _ ->
                         0
             )
-    , stops =
+    , leadsTaken =
         each
             (\p ->
                 case p.body of
-                    PitStop _ ->
+                    Just (LeadTaken _) ->
                         1
 
                     _ ->
                         0
             )
-    , stopsLaneTime = each (\p -> oneOr (laneTimeOf p))
-    , stopsDriver = each (\p -> oneOr (seatOf p))
-    , stopsHandedOver = each (\p -> seatOf p |> Maybe.andThen .handedOver |> oneOr)
+    , neutralisations =
+        each
+            (\p ->
+                case p.body of
+                    Just (Neutralisation _) ->
+                        1
+
+                    _ ->
+                        0
+            )
+    , neutralisationsLifted =
+        each
+            (\p ->
+                case p.body of
+                    Just (Neutralisation { until }) ->
+                        oneOr until
+
+                    _ ->
+                        0
+            )
     , windows =
         each
             (\p ->
                 case p.body of
-                    PitWindow _ ->
+                    Just (PitWindow _) ->
                         1
 
                     _ ->
                         0
             )
     , windowStops = each (\p -> List.length (stopsOf p))
-    , windowStopsLaneTime = each (\p -> List.length (List.filter (\s -> s.laneTime /= Nothing) (stopsOf p)))
-    , windowStopsDriver = each (\p -> List.length (List.filter (\s -> s.seat /= Nothing) (stopsOf p)))
-    , windowStopsHandedOver = each (\p -> List.length (List.filter (\s -> Maybe.andThen .handedOver s.seat /= Nothing) (stopsOf p)))
+    , windowStopsHandedOver = each (\p -> List.length (List.filter (\s -> s.seat.handedOver /= Nothing) (stopsOf p)))
     , finishes =
         each
             (\p ->
                 case p.body of
-                    Finish _ ->
+                    Just (Finish _) ->
                         1
 
                     _ ->
                         0
             )
     , finishers = each (\p -> List.length (finishersOf p))
+    , battles = each (\p -> List.length (List.take 1 (chasesOf p)))
+    , chases = each (\p -> List.length (chasesOf p))
     , fastestLaps =
         each
             (\p ->
                 case p.body of
-                    FastestLap _ ->
+                    Just (FastestLap _) ->
                         1
+
+                    _ ->
+                        0
+            )
+    , fastestLapsBeat =
+        each
+            (\p ->
+                case p.body of
+                    Just (FastestLap { beat }) ->
+                        oneOr beat
 
                     _ ->
                         0
@@ -256,7 +256,7 @@ shapes f =
         each
             (\p ->
                 case p.body of
-                    FastestLap { segments } ->
+                    Just (FastestLap { segments }) ->
                         case segments of
                             ByMiniSectors _ ->
                                 1
@@ -273,22 +273,22 @@ shapes f =
 
 leMans : Shapes
 leMans =
-    { posts = 977
-    , carPosts = 525
-    , flaggedAvatars = 24
-    , textBodies = 48
-    , stops = 404
-    , stopsLaneTime = 404
-    , stopsDriver = 404
-    , stopsHandedOver = 129
-    , windows = 426
-    , windowStops = 1492
-    , windowStopsLaneTime = 1492
-    , windowStopsDriver = 1492
-    , windowStopsHandedOver = 482
+    { posts = 970
+    , carPosts = 53
+    , headlinesAlone = 13
+    , laps = 13
+    , leadsTaken = 10
+    , neutralisations = 12
+    , neutralisationsLifted = 12
+    , windows = 830
+    , windowStops = 1896
+    , windowStopsHandedOver = 611
     , finishes = 1
     , finishers = 49
+    , battles = 61
+    , chases = 68
     , fastestLaps = 30
+    , fastestLapsBeat = 27
     , fastestLapsMiniSectors = 30
     , ratedCells = 448
     }
@@ -296,22 +296,22 @@ leMans =
 
 cota : Shapes
 cota =
-    { posts = 227
-    , carPosts = 180
-    , flaggedAvatars = 16
-    , textBodies = 28
-    , stops = 40
-    , stopsLaneTime = 40
-    , stopsDriver = 40
-    , stopsHandedOver = 5
-    , windows = 29
-    , windowStops = 139
-    , windowStopsLaneTime = 139
-    , windowStopsDriver = 139
-    , windowStopsHandedOver = 62
+    { posts = 225
+    , carPosts = 131
+    , headlinesAlone = 8
+    , laps = 7
+    , leadsTaken = 4
+    , neutralisations = 9
+    , neutralisationsLifted = 9
+    , windows = 69
+    , windowStops = 179
+    , windowStopsHandedOver = 67
     , finishes = 1
     , finishers = 29
+    , battles = 7
+    , chases = 9
     , fastestLaps = 120
+    , fastestLapsBeat = 118
     , fastestLapsMiniSectors = 0
     , ratedCells = 360
     }
@@ -354,15 +354,10 @@ handBuilt given posts extra =
             [ component id
                 "Post"
                 [ ( "elapsed", Encode.int elapsed )
-                , ( "avatar", Encode.string (id ++ ".avatar") )
                 , ( "headline", Encode.string (id ++ ".headline") )
-                , ( "author", Encode.string (id ++ ".author") )
                 , ( "body", Encode.string (id ++ ".body") )
-                , ( "stamp", Encode.string "" )
                 ]
-            , component (id ++ ".avatar") "RaceControlAvatar" []
-            , component (id ++ ".headline") "Text" [ ( "text", Encode.string "Field" ) ]
-            , component (id ++ ".author") "Text" [ ( "text", Encode.string "Race Control" ) ]
+            , component (id ++ ".headline") "Text" [ ( "text", Encode.string "Safety Car" ) ]
             , component (id ++ ".body")
                 "Text"
                 [ ( "text"
@@ -414,10 +409,52 @@ handBuiltTests =
             \_ ->
                 handBuilt twoPosts [ 1, 2 ] []
                     |> Result.map (.posts >> Array.toList >> List.map (\p -> ( p.key, p.body )))
-                    |> Expect.equal (Ok [ ( "p0", Text "post 0" ), ( "p1", Text "post 1" ) ])
+                    |> Expect.equal (Ok [ ( "p0", Just (Text "post 0") ), ( "p1", Just (Text "post 1") ) ])
         , refused "posts out of the clock's order are refused" (handBuilt twoPosts [ 2, 1 ] [])
         , refused "another catalog's surface is refused" (handBuilt { twoPosts | catalogId = "urn:another" } [ 1, 2 ] [])
         , refused "a component the catalog has none of is refused" (handBuilt twoPosts [ 1, 2 ] unknown)
+        , refused "a headline that is not a Text is refused"
+            (handBuilt twoPosts
+                [ 1, 2 ]
+                [ { id = "p0.headline"
+                  , component = "Lap"
+                  , properties = Dict.fromList [ ( "lap", Encode.int 1 ) ]
+                  }
+                ]
+            )
+        , refused "a stop that names no driver is refused"
+            (handBuilt twoPosts
+                [ 1, 2 ]
+                [ { id = "p0.body"
+                  , component = "PitWindow"
+                  , properties =
+                        Dict.fromList
+                            [ ( "stops", Encode.list identity [ Encode.object [ ( "carNumber", Encode.string "7" ), ( "enteredAt", Encode.int 1 ), ( "lap", Encode.int 1 ), ( "laneTime", Encode.int 1 ) ] ] ) ]
+                  }
+                ]
+            )
+        , refused "a stop whose driver is named by nothing a name can be read from is refused, not drawn as spelled"
+            (handBuilt twoPosts
+                [ 1, 2 ]
+                [ { id = "p0.body"
+                  , component = "PitWindow"
+                  , properties =
+                        Dict.fromList
+                            [ ( "stops", Encode.list identity [ Encode.object [ ( "carNumber", Encode.string "7" ), ( "enteredAt", Encode.int 1 ), ( "lap", Encode.int 1 ), ( "laneTime", Encode.int 1 ), ( "driver", Encode.string " " ) ] ] ) ]
+                  }
+                ]
+            )
+        , refused "a stop the round did not time is refused"
+            (handBuilt twoPosts
+                [ 1, 2 ]
+                [ { id = "p0.body"
+                  , component = "PitWindow"
+                  , properties =
+                        Dict.fromList
+                            [ ( "stops", Encode.list identity [ Encode.object [ ( "carNumber", Encode.string "7" ), ( "enteredAt", Encode.int 1 ), ( "driver", Encode.string "B" ) ] ] ) ]
+                  }
+                ]
+            )
         , refused "a binding is refused, not read as the text it points at"
             (handBuilt { twoPosts | text = Encode.object [ ( "@path", Encode.string "/text" ) ] } [ 1, 2 ] [])
         , refused "a template is refused, not read as the posts it would make"

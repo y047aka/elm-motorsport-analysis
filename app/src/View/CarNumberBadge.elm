@@ -1,4 +1,4 @@
-module View.CarNumberBadge exposing (circle, view, viewAvatar, viewCompact, viewRow)
+module View.CarNumberBadge exposing (view, viewCompact, viewRow)
 
 {-| The maker's mark over the car's number, on the maker's colour.
 
@@ -6,7 +6,7 @@ What differs between these shapes is the box, and the ratio between the mark, th
 number and the space left between them -- so a ratio here is read against the
 others, not invented.
 
-@docs circle, view, viewAvatar, viewCompact, viewRow
+@docs view, viewCompact, viewRow
 
 -}
 
@@ -43,25 +43,6 @@ viewCompact metadata =
         metadata
 
 
-{-| The circle a feed posts a car with, at the ratio the plates set.
-
-The padding is wider than a plate's: content reaches a circle's curve where a
-plate's reaches its corners, and the same figure reads tighter in the round.
-
--}
-viewAvatar : Car.Metadata -> Html msg
-viewAvatar metadata =
-    circle
-        { ground = "text-[11px] font-bold"
-        , colour = Just metadata.manufacturer.color
-        , label = metadata.carNumber
-        , mark =
-            Maybe.map
-                (\url -> { src = url, alt = metadata.manufacturer.name })
-                metadata.manufacturer.logoUrl
-        }
-
-
 {-| Horizontal badge: the maker's logo on their colour, and the car number
 beside it as plain text on nothing. Its `1.375rem` height is what the
 timeline builds its lines on.
@@ -76,40 +57,6 @@ viewRow metadata =
             [ manufacturerLogo "h-[14px] max-w-full object-contain" metadata.manufacturer ]
         , div [ class "w-[25px] text-center leading-none text-xs font-bold" ]
             [ text metadata.carNumber ]
-        ]
-
-
-{-| The circle: a label on a ground the caller names, under a mark where there is
-one.
-
-Where there is no mark the number centres on its own; the plates keep the empty box
-instead, which is what holds their height.
-
--}
-circle :
-    { ground : String
-    , colour : Maybe String
-    , label : String
-    , mark : Maybe { src : String, alt : String }
-    }
-    -> Html msg
-circle { ground, colour, label, mark } =
-    let
-        background =
-            Maybe.map (\back -> [ style "background-color" back ]) colour
-                |> Maybe.withDefault []
-    in
-    div
-        ([ class ("flex flex-col items-center justify-center gap-[2px] size-8 shrink-0 rounded-full p-[3px] leading-none " ++ ground) ]
-            ++ background
-        )
-        [ case mark of
-            Just drawn ->
-                img [ src drawn.src, alt drawn.alt, class "max-h-[13px] max-w-[21px] object-contain" ] []
-
-            Nothing ->
-                text ""
-        , div [ class "leading-none" ] [ text label ]
         ]
 
 

@@ -48,16 +48,13 @@ init { perPage } =
 
 
 {-| The parts a post is built from.
-`time` is how long ago it happened; `stamp` is the moment itself.
+`time` is how long ago it happened.
 -}
 type alias Post msg =
     { key : String
-    , avatar : Html msg
     , headline : Html msg
     , time : String
-    , author : Html msg
     , body : Html msg
-    , stamp : String
     }
 
 
@@ -121,27 +118,19 @@ row post_ =
         [ Attributes.class "grid border-t border-border/70 first:border-t-0"
         , Attributes.attribute "data-timeline-row" ""
         ]
-        [ div [ Attributes.class "grid grid-cols-[auto_1fr] gap-x-2.5 py-2" ]
-            [ post_.avatar
-            , postText post_
-            ]
-        ]
+        [ postText post_ ]
 
 
 postText : Post msg -> Html msg
 postText post_ =
-    div [ Attributes.class "min-w-0" ]
+    div [ Attributes.class "min-w-0 py-2" ]
         [ div [ Attributes.class "flex items-baseline gap-x-1.5" ]
             [ post_.headline
             , span [ Attributes.class "ms-auto shrink-0 text-[11px] tabular-nums text-muted-foreground" ]
                 [ text post_.time ]
             ]
-        , div [ Attributes.class "truncate text-xs font-semibold" ]
-            [ post_.author ]
         , div [ Attributes.class "pt-1 text-xs leading-snug" ]
             [ post_.body ]
-        , div [ Attributes.class "pt-1 text-[11px] tabular-nums text-muted-foreground" ]
-            [ text post_.stamp ]
         ]
 
 
@@ -161,23 +150,23 @@ foot earlier end pageSize_ remaining =
         ]
 
 
-{-| The stamp's finest step, in milliseconds: fifteen seconds. `ago` prints nothing
+{-| `ago`'s finest step, in milliseconds: five seconds. `ago` prints nothing
 finer, and the clock a caller rebuilds the posts on is bucketed to it -- a bucket
 coarser than this is what makes a post read `now` when it is not new.
 -}
 step : Int
 step =
-    15000
+    5000
 
 
 {-| How far behind one moment another stands, in the compact spelling a timeline
-stamps its posts with: `now`, `45s`, `12m`, `3h`. The count is floored to `step`.
+heads its posts with: `now`, `45s`, `12m`, `3h`. The count is floored to `step`.
 
     ago { now = 0, at = 0 }
     --> "now"
 
-    ago { now = 20000, at = 0 }
-    --> "15s"
+    ago { now = 22000, at = 0 }
+    --> "20s"
 
     ago { now = 45000, at = 0 }
     --> "45s"

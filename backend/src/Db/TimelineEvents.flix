@@ -55,7 +55,7 @@ pub mod Db.TimelineEvents {
             |> List.map(match (seq, event) -> row(roundId, seq, event))
 
     def row(roundId: Int32, seq: Int32, event: Event): EventRow =
-        let p = Timeline.parts(event);
+        let p = Timeline.spelling(event);
         {
             roundId = roundId,
             seq = seq,
@@ -72,7 +72,8 @@ pub mod Db.TimelineEvents {
             event = r#event,
             carNumber = r#carNumber,
             otherCar = r#otherCar,
-            closingMs = r#closingMs
+            closingMs = r#closingMs,
+            lap = r#lapNumber
         })
             |> Option.map(eventType -> {
                 elapsed = Util.Duration.fromMillis(r#elapsedMs),
@@ -95,7 +96,9 @@ pub mod Db.TimelineEvents {
 
     /// `car_number` is nullable because the race's own start is nobody's, and
     /// `lap_number` because a flag is nobody's lap either.
-    /// `other_car` and `closing_ms` are a battle's alone: `Motorsport.Timeline.CarEvent`'s `Battle`.
+    /// `other_car` is the car a battle closes on or an overtake for the lead took it from,
+    /// and `closing_ms` is a battle's alone: `Motorsport.Timeline.CarEvent`'s `Battle` and
+    /// `OvertakeForLead`.
     pub def columns(): Columns = {
         roundId = Schema.integer("round_id", r -> r#roundId),
         seq = Schema.integer("seq", r -> r#seq),

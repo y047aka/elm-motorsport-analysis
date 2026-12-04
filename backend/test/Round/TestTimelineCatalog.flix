@@ -11,7 +11,7 @@ pub mod Round.TestTimelineCatalog {
     use Motorsport.Sector.Sector
     use Motorsport.Timeline.{CarEvent, EventType}
     use Round.Render
-    use Round.Timeline.{Detail, Detailed, Rated}
+    use Round.TimelineDetail.{Detail, Detailed, Rated}
     use Round.TimelineFeed
     use Util.Files
     use Util.Json.Json
@@ -289,23 +289,31 @@ pub mod Round.TestTimelineCatalog {
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
 
-    /// One of every component the feed can write: race control with and without a flag, a car on the grid and one off it, a fastest lap timed to the sector and to the mini-sector, a battle naming the car ahead, a pit window whose stop changed driver standing beside a lone stop that changed driver too and one that kept its driver, and a stop the field made alone.
+    /// One of every component the feed can write: the start, its name alone, a safety car the green flag lifted and a full course yellow the race ended under, a car on the grid and one off it, a car retiring and one taking the lead, a fastest lap timed to the sector and to the mini-sector, a battle three cars long, a pit window whose stop changed driver standing beside one that kept its driver, and windows of a lone stop, one that changed driver too and one that kept its driver.
     def everyKindOfPost(): List[TimelineFeed.Post] =
         let f = {
-            teams   = Map.insert("7", "Toyota Gazoo Racing", Map.empty()),
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI",
                 Map.insert(("7", 2), "Mike CONWAY",
                     Map.insert(("7", 3), "Kamui KOBAYASHI",
                         Map.insert(("7", 4), "Mike CONWAY",
                             Map.insert(("7", 20), "Mike CONWAY",
-                                Map.insert(("7", 21), "Mike CONWAY", Map.empty())))))),
-            lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000), Map.empty())
+                                Map.insert(("7", 21), "Mike CONWAY",
+                                    Map.insert(("8", 4), "Kévin ESTRE",
+                                        Map.insert(("8", 1), "Kévin ESTRE",
+                                            Map.insert(("9", 1), "Nicklas NIELSEN", Map.empty()))))))))),
+            lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000),
+                Map.insert(("8", 4), Util.Duration.fromMillis(22000),
+                    Map.insert(("7", 21), Util.Duration.fromMillis(23000), Map.empty()))),
+            classes = Map.insert("7", "HYPERCAR", Map.empty())
         };
         TimelineFeed.posts(f,
             at(0, EventType.RaceStart, None) ::
             at(1000, EventType.Flag(Flag.SafetyCar), None) ::
+            at(1500, EventType.Flag(Flag.GreenFlag), None) ::
             at(2500, EventType.Of("8", CarEvent.Battle("7", 150)), Some(1)) ::
+            at(2800, EventType.Of("9", CarEvent.Battle("8", 90)), Some(1)) ::
             at(3000, EventType.Of("99", CarEvent.Retired), Some(1)) ::
+            at(3500, EventType.Of("8", CarEvent.OvertakeForLead("7")), Some(1)) ::
             fastestLap(4000, "7", None) ::
             fastestLap(5000, "7", Some((MiniSectorId.SCL2, rated(8000, 8000, 8000)) :: (MiniSectorId.Z4, untimed()) :: Nil)) ::
             at(6000, EventType.Of("7", CarEvent.PitStop), Some(3)) ::
@@ -313,6 +321,7 @@ pub mod Round.TestTimelineCatalog {
             at(60000, EventType.Of("7", CarEvent.PitStop), Some(20)) ::
             at(90000, EventType.Of("7", CarEvent.Finished), Some(30)) ::
             at(92000, EventType.Of("8", CarEvent.Finished), Some(30)) ::
+            at(93000, EventType.Flag(Flag.FullCourseYellow), None) ::
             Nil)
 
     @Test
@@ -343,16 +352,24 @@ pub mod Round.TestTimelineCatalog {
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Feed\", \"empty\": \"e\", \"end\": \"n\", \"children\": { \"componentId\": \"b\", \"path\": \"/p\" } }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"FastestLap\", \"driver\": \"d\", \"grain\": \"laps\", \"cells\": [] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"FastestLap\", \"driver\": \"d\", \"grain\": \"sectors\", \"cells\": [{ \"name\": \"S1\", \"time\": 1 }] }"));
-        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"RaceControlAvatar\", \"flag\": \"chequered\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"RaceControlAvatar\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": \"t\", \"colour\": \"red\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"handedOver\": \"A\" }] }"));
-        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"driver\": \"B\" }] }"));
-        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"handedOver\": \"A\", \"driver\": \"B\" }] }"));
-        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"handedOver\": \"A\" }"));
-        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"laneTime\": 39401, \"handedOver\": \"A\", \"driver\": \"B\" }"));
-        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"tookOver\": \"B\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"driver\": \"B\" }] }"));
+        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"lap\": 3, \"laneTime\": 39401, \"driver\": \"B\" }] }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"lap\": 3, \"laneTime\": 39401 }] }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"laneTime\": 39401, \"driver\": \"B\" }] }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Lap\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"LeadTaken\", \"lap\": 1 }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Neutralisation\", \"until\": 1 }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitStop\", \"laneTime\": 39401, \"driver\": \"B\" }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1 }] }"));
+        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"lap\": 3, \"laneTime\": 39401, \"handedOver\": \"A\", \"driver\": \"B\" }] }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"PitWindow\", \"stops\": [{ \"carNumber\": \"7\", \"enteredAt\": 1, \"driver\": \"B\", \"tookOver\": \"A\" }] }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Finish\", \"finishers\": [{ \"carNumber\": \"7\" }] }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"Finish\", \"finishers\": [{ \"carNumber\": \"7\", \"crossedAt\": 1 }] }"));
+        Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"CarPost\", \"elapsed\": 1, \"carNumber\": \"7\", \"body\": \"b\" }"));
+        Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"CarPost\", \"elapsed\": 1, \"headline\": \"h\", \"carNumber\": \"7\" }"));
         Assert.assertTrue(refused("{ \"id\": \"a\", \"component\": \"Marquee\" }"));
         Assert.assertTrue(not refused("{ \"id\": \"a\", \"component\": \"Text\", \"text\": \"t\" }"))
 
