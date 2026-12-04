@@ -1,8 +1,9 @@
 # What writes the sources nobody edits: the manufacturer table, the calendar of
 # rounds, the geometry fixtures the package's tests read, the two kept rounds'
-# timeline files as the app's tests read them, the benchmark fixtures, and the copy
-# of the pinned circuit bytes the app serves. A line belongs here rather than in
-# `flake.nix` when it is about a file the build generates.
+# timeline files as the app's tests read them, the race one of those tests reads at
+# a lap, the benchmark fixtures, and the copy of the pinned circuit bytes the app
+# serves. A line belongs here rather than in `flake.nix` when it is about a file the
+# build generates.
 { circuitData }:
 
 let
@@ -84,6 +85,12 @@ let
       "2025/cota_6h" = read "2025/cota_6h";
     });
 
+  # The rounds the app's tests read a race out of: the summary and the laps up to the lap they read.
+  raceFixtureFlags =
+    builtins.toFile "race-fixtures.json" (builtins.toJSON {
+      rounds = [ (roundFiles "2025/le_mans_24h" // { lapCap = 181; }) ];
+    });
+
   # 2025's COTA is the whole round `PerFrameBenchmark` reads half distance off,
   # and 2025's Le Mans is the field `assignPositions` costs the laps times. Both
   # are rounds a checkout keeps, so nothing has to be run before this reads.
@@ -120,6 +127,7 @@ rec {
     rm -rf package/tests/Motorsport/TestHelpers/Survey package/tests/Motorsport/TestHelpers/Map app/tests/TestHelpers
     (cd app && pnpm exec elm-codegen run codegen/TestFixtures.elm --flags-from ${testFixtureFlags} --output ../package/tests)
     (cd app && pnpm exec elm-codegen run codegen/ServedFeed.elm --flags-from ${servedFeedFlags} --output ../app/tests)
+    (cd app && pnpm exec elm-codegen run codegen/RaceFixture.elm --flags-from ${raceFixtureFlags} --output ../app/tests)
   '';
 
   # The benchmarks' fixtures are a round's own export bytes as Elm strings.

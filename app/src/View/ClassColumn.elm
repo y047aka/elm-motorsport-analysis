@@ -32,6 +32,7 @@ import Html.Attributes exposing (attribute, class, selected, style, title, value
 import Html.Events exposing (on)
 import Html.Keyed as Keyed
 import Json.Decode as Decode
+import Motorsport.Analysis.ClassStandings as ClassStandings
 import Motorsport.Analysis.Rivals as Rivals
 import Motorsport.Analysis.Stint as AnalysisStint
 import Motorsport.Analysis.Strategy as Strategy exposing (PitCycle, PredictedStint)
@@ -96,14 +97,7 @@ type alias Count =
 
 count : List CarAt -> Count
 count cars =
-    { lead =
-        case cars of
-            first :: _ ->
-                first.standing.lapsCompleted
-
-            _ ->
-                0
-    }
+    { lead = ClassStandings.lead cars }
 
 
 {-| The column. The class's name and its own fastest lap hold the head of the
@@ -130,15 +124,7 @@ view config snapshot pitCycle class_ =
         -- class has completed a lap nobody is measured against anybody: the
         -- column is the starting grid.
         field =
-            let
-                ahead =
-                    if counted.lead > 0 then
-                        List.map Just cars
-
-                    else
-                        List.repeat (List.length cars) Nothing
-            in
-            List.map2 Tuple.pair (Nothing :: ahead) cars
+            ClassStandings.field cars
 
         counted =
             count cars
@@ -299,7 +285,7 @@ reference : List CarAt -> Html msg
 reference cars =
     div [ class "flex items-baseline gap-x-1.5 text-[10px] leading-none" ]
         ([ label "Fastest" ]
-            ++ (case fastest cars of
+            ++ (case ClassStandings.reference cars of
                     Just ( time, holder ) ->
                         [ div [ class "tabular-nums" ] [ text (Duration.toString time) ]
                         , div [ class "text-muted-foreground" ] [ text ("#" ++ holder) ]
@@ -309,14 +295,6 @@ reference cars =
                         [ div [ class "text-muted-foreground" ] [ text "no timed lap" ] ]
                )
         )
-
-
-fastest : List CarAt -> Maybe ( Duration, CarNumber )
-fastest cars =
-    cars
-        |> List.filterMap (\car -> Maybe.map (\rated -> ( rated.time, car.metadata.carNumber )) car.bestLap)
-        |> List.sortBy Tuple.first
-        |> List.head
 
 
 label : String -> Html msg
@@ -473,7 +451,7 @@ rows config snapshot counted paceBounds deltaBounds pitCycle field =
         add (( _, item ) as pair) ( behind, acc ) =
             let
                 back =
-                    group counted.lead item
+                    ClassStandings.group counted.lead item
 
                 lines =
                     row config snapshot paceBounds deltaBounds pitCycle counted.lead pair :: acc
@@ -489,46 +467,16 @@ rows config snapshot counted paceBounds deltaBounds pitCycle field =
         |> List.reverse
 
 
-{-| How far back a car sits: the laps between it and the class leader while it is
-running, and nothing at all for a car that has stopped -- which is not lapped so
-much as out, and is classified among the others rather than distanced by them.
--}
-group : Int -> CarAt -> Maybe Int
-group lead item =
-    if Status.hasRetired item.status then
-        Nothing
-
-    else
-        Just (lead - item.standing.lapsCompleted)
-
-
 {-| The rule between two groups of a class, naming what separates them.
 -}
 division : Maybe Int -> Html msg
 division back =
-    let
-        words =
-            case back of
-                Nothing ->
-                    "Retired"
-
-                Just laps ->
-                    lapsText laps ++ " down"
-    in
     div
         [ class "flex items-center gap-x-1.5 pt-1 text-[9px] leading-none uppercase tracking-[0.08em] whitespace-nowrap text-muted-foreground" ]
         [ div [ class "h-px flex-1 bg-border" ] []
-        , div [ class "tabular-nums" ] [ text words ]
+        , div [ class "tabular-nums" ] [ text (ClassStandings.divisionWords back) ]
         , div [ class "h-px flex-1 bg-border" ] []
         ]
-
-
-{-| How many laps, in the words the rest of the app uses for a gap of laps.
--}
-lapsText : Int -> String
-lapsText laps =
-    Gap.toString (Gap.laps laps)
-        |> String.dropLeft 2
 
 
 {-| The row's tracks: the class place and the compact badge, each held two
@@ -569,19 +517,16 @@ track is drawn even then.
 -}
 now : CarAt -> Html msg
 now item =
-    case item.status of
-        Status.InPit ->
-            chip "PIT"
+    case ClassStandings.laneWord item of
+        "" ->
+            div [ class "col-start-4 row-start-2 me-1.5", attribute "data-lane" "" ] []
 
-        Status.OutLap ->
-            chip "OUT"
-
-        Status.Retired ->
+        "Retired" ->
             div [ class "col-start-4 row-start-2 me-1.5 justify-self-end text-[10px] leading-[18px] whitespace-nowrap text-muted-foreground", attribute "data-lane" "" ]
                 [ text "Retired" ]
 
-        _ ->
-            div [ class "col-start-4 row-start-2 me-1.5", attribute "data-lane" "" ] []
+        word ->
+            chip word
 
 
 chip : String -> Html msg
@@ -607,31 +552,7 @@ gapAhead snapshot ahead chasing =
     -- other tracks name their columns rather than being auto-placed, and a
     -- track that sometimes is not there at all would shift its neighbours.
     div [ class "col-start-4 me-1.5 justify-self-end text-[10px] leading-[18px] tabular-nums whitespace-nowrap text-muted-foreground" ]
-        [ case ahead of
-            Nothing ->
-                text ""
-
-            Just inFront ->
-                -- Nothing is measured between two cars that are not both on the road;
-                -- the rule above the ones that stopped is what says as much.
-                if Status.hasRetired chasing.status || Status.hasRetired inFront.status then
-                    text ""
-
-                else
-                    text (Gap.toString (gapTo inFront chasing snapshot))
-        ]
-
-
-{-| The interval between two cars of a class: the road between them added up, or,
-where it cannot be added up -- a car in the pit lane is timed at no line -- the
-laps between them. Two cars on the same lap give neither reading, which is the
-dash a timing tower leaves a car standing in the lane.
--}
-gapTo : CarAt -> CarAt -> Snapshot -> Gap
-gapTo inFront chasing snapshot =
-    Snapshot.gapBetween inFront chasing snapshot
-        |> Maybe.map Gap.seconds
-        |> Maybe.withDefault (Gap.laps (inFront.standing.lapsCompleted - chasing.standing.lapsCompleted))
+        [ text (ClassStandings.interval snapshot ahead chasing) ]
 
 
 
