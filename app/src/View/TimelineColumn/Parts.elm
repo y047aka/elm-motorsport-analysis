@@ -1,14 +1,23 @@
-module View.TimelineColumn.Parts exposing (badge, lapName, minutesAndSeconds)
+module View.TimelineColumn.Parts exposing (badge, byNumber, lapName, minutesAndSeconds)
 
 {-| What the timeline's posts are drawn from whatever they are about: a car's badge, and a lap
 and a span of time as the posts write them. A driver is spelled by `Motorsport.Driver`.
 -}
 
+import Dict exposing (Dict)
 import Html exposing (Html, span, text)
 import Html.Attributes as Attributes
 import Motorsport.Duration as Duration exposing (Duration)
 import Motorsport.Race.Car exposing (Car)
 import View.CarNumberBadge as CarNumberBadge
+
+
+{-| The field by car number, which is how a post names a car. Where two cars share a number,
+the first the field lists is the one named.
+-}
+byNumber : List Car -> Dict String Car
+byNumber cars =
+    List.foldr (\car -> Dict.insert car.metadata.carNumber car) Dict.empty cars
 
 
 {-| The badge the rest of the app rows a car with. A car the field has no row for has no

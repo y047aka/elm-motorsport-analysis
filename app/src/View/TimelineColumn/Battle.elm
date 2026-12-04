@@ -3,6 +3,7 @@ module View.TimelineColumn.Battle exposing (view)
 {-| A battle's post: the train of cars, and its gap chart.
 -}
 
+import Dict
 import Html exposing (Html, button, div, span, text)
 import Html.Attributes as Attributes exposing (attribute)
 import Html.Events exposing (onClick)
@@ -17,7 +18,7 @@ import Motorsport.Lap exposing (Lap)
 import Motorsport.Position as Position
 import Motorsport.Race.Car exposing (Car)
 import TimelineFeed.Catalog as Catalog
-import View.TimelineColumn.Parts exposing (badge)
+import View.TimelineColumn.Parts exposing (badge, byNumber)
 
 
 {-| A battle's post: the train of cars the clock has reached, front first, each with its
@@ -29,7 +30,9 @@ being `AsOf`'s count of them.
 
 The post stands still while the clock runs on, but for a car joining the train, so it is
 drawn lazily: the press, the field and the chases are held across renders and the count of
-chases reached is a number, so it is drawn again only when a car joins.
+chases reached is a number, so it is drawn again only when a car joins. The field arrives
+as the list the strip holds, not as the column's lookup by number, which is made afresh
+each time the posts are drawn; the lookup is made here, once a drawing.
 
 Each car's place is its place in the class at that chase, as `classAt` orders it; the gap
 chart runs up to the lap of that chase. Neither reaches past the post's moment.
@@ -44,8 +47,11 @@ view compare field chases reached =
         rows =
             train (List.filter (\c -> List.member c opened) chases)
 
+        carsByNumber =
+            byNumber field
+
         carOf carNumber =
-            List.Extra.find (\car -> car.metadata.carNumber == carNumber) field
+            Dict.get carNumber carsByNumber
 
         latest =
             List.Extra.last opened

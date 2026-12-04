@@ -25,7 +25,7 @@ import View.Feed as Feed
 import View.TimelineColumn.Battle as Battle
 import View.TimelineColumn.FastestLap as FastestLap
 import View.TimelineColumn.Field as Field
-import View.TimelineColumn.Parts exposing (badge, lapName, minutesAndSeconds)
+import View.TimelineColumn.Parts exposing (badge, byNumber, lapName, minutesAndSeconds)
 
 
 type alias Model =
@@ -111,7 +111,7 @@ posts : msg -> (List String -> msg) -> Model -> List Car -> Catalog.Feed -> Int 
 posts earlier compare model cars feed occurred bucket =
     let
         carsByNumber =
-            List.foldr (\car -> Dict.insert car.metadata.carNumber car) Dict.empty cars
+            byNumber cars
     in
     Feed.posts { earlier = earlier, empty = feed.empty, end = feed.end }
         model
