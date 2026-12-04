@@ -27,40 +27,82 @@ pub mod Round.TimelineFeed {
         case Standard
     }
 
-    /// The components a post's slots hold, as this side builds them.
-    pub enum Node with Eq {
+    /// The components a post's slots hold, as this side builds them. A part is a record
+    /// named field by field, as the catalog names it, and so `Node` derives no `Eq`: Flix
+    /// derives none for a record. Two nodes are compared by what they write, `nodeJson`.
+    pub enum Node {
         case Text(String)
         case Lap(Int32)
-        case LeadTaken(String, Int32)
-        case Neutralisation(Duration, Option[Duration])
+        case LeadTaken(LeadTaken)
+        case Neutralisation(Neutralisation)
         case Battle(List[Chase])
-        case FastestLap(String, Duration, Int32, Option[Duration], Segments)
+        case FastestLap(FastestLap)
         case PitWindow(List[Stop])
         case Finish(List[Finisher])
     }
 
+    /// The lead a car took: the car it took it from, and the lap it was taken on.
+    pub type alias LeadTaken = {
+        lostBy = String,
+        lap    = Int32
+    }
+
+    /// A flag that neutralised the race: when it was shown, and when the next flag lifted it.
+    /// A flag the race ended under was never lifted.
+    pub type alias Neutralisation = {
+        since  = Duration,
+        lifted = Option[Duration]
+    }
+
+    /// A lap faster than its class had run: who drove it, its time, which lap it was, the
+    /// record it beat -- absent for its class's first timed lap -- and its segments rated.
+    pub type alias FastestLap = {
+        driver   = String,
+        time     = Duration,
+        lap      = Int32,
+        beat     = Option[Duration],
+        segments = Segments
+    }
+
     /// One car closing on the car ahead of it: the car chasing, the car ahead, the milliseconds
     /// a lap it is taking out of the gap, the chasing car's crossing that opened the chase, and
-    /// who drove each car on that lap -- the chasing car's, then the car ahead's.
-    pub type alias Chase = (String, String, Int32, Duration, String, String)
+    /// who drove each car on that lap.
+    pub type alias Chase = {
+        carNumber   = String,
+        ahead       = String,
+        msPerLap    = Int32,
+        crossedAt   = Duration,
+        driver      = String,
+        aheadDriver = String
+    }
 
     /// A car taking the chequered flag: which car, and the crossing that did it.
-    pub type alias Finisher = (String, Duration)
+    pub type alias Finisher = {
+        carNumber = String,
+        crossedAt = Duration
+    }
 
     /// What the two laps a stop ran between say: the lap the car came in on, the lane's time,
     /// written on the lap the car came back out on, then who drove the lap the car came in on
-    /// and who drove the lap it went back out on. The
-    /// name before is absent where there was no lap before; the round times every stop and the
-    /// feed names the driver of every lap. A tuple, as `Node` derives `Eq` and Flix derives
-    /// none for a record.
-    pub type alias StopLaps = (Int32, Duration, Option[String], String)
+    /// and who drove the lap it went back out on. The name before is absent where there was no
+    /// lap before; the round times every stop and the feed names the driver of every lap.
+    pub type alias StopLaps = {
+        lap      = Int32,
+        laneTime = Duration,
+        cameIn   = Option[String],
+        driver   = String
+    }
 
     /// One car's turn down the pit lane: which car, the crossing that did it, and what its
     /// two laps say. The app shows the stops its own clock has reached.
-    pub type alias Stop = (String, Duration, StopLaps)
+    pub type alias Stop = {
+        carNumber = String,
+        enteredAt = Duration,
+        laps      = StopLaps
+    }
 
     /// A lap's cells, each named and, where it was timed, rated.
-    pub enum Segments with Eq {
+    pub enum Segments {
         case Sectors(List[(String, Option[(Duration, Rating)])])
         case MiniSectors(List[(String, Option[(Duration, Rating)])])
     }
@@ -117,14 +159,83 @@ pub mod Round.TimelineFeed {
     /// shows, its race clock decides.
     pub def posts(f: Field, timeline: List[Detailed]): List[Post] =
         let items = List.zipWithIndex(timeline);
-        let beat = beaten(f, items);
-        let lifted = liftedAt(items);
+        let parts = List.map(partOf(f), items);
+        let asides = asidesOf(f, items);
         let posted =
-            List.map(windowPost(f), groupStops(List.filterMap(stopOf, items))) :::
-            List.map(trainPost, groupChases(List.filterMap(chaseOf(f), items))) :::
-            Option.toList(chequeredFlag(List.filterMap(finishOf, items))) :::
-            List.filterMap(eventPost(beat, lifted), items);
+            List.map(windowPost(f), groupStops(List.filterMap(stopPart, parts))) :::
+            List.map(trainPost, groupChases(List.filterMap(chasePart, parts))) :::
+            Option.toList(chequeredFlag(List.filterMap(finishPart, parts))) :::
+            List.filterMap(ownPost(asides), parts);
         List.map(snd, List.sortBy(fst, posted))
+
+    /// Which post an event is part of, decided once for every event: a stop is its window's,
+    /// a battle its train's and a finish the chequered flag's, and every other event is a post
+    /// of its own. Each is read off the event here, beside the place it holds in the timeline.
+    enum Part {
+        case Own(Int32, Detailed)
+        case Stop(StopEvent)
+        case Chase(ChaseEvent)
+        case Finish(Int32, Finisher)
+    }
+
+    def partOf(f: Field, item: (Int32, Detailed)): Part =
+        let (place, detailed) = item;
+        let event = detailed#event;
+        match event#eventType {
+            case EventType.Of(carNumber, CarEvent.PitStop) =>
+                Part.Stop({ place = place, carNumber = carNumber, enteredAt = event#elapsed, lap = event#lap })
+            case EventType.Of(chasing, CarEvent.Battle(ahead, ms)) =>
+                Part.Chase({ place = place, chase = {
+                    carNumber   = chasing,
+                    ahead       = ahead,
+                    msPerLap    = ms,
+                    crossedAt   = event#elapsed,
+                    driver      = battleDriver(f, chasing, event#lap),
+                    aheadDriver = battleDriver(f, ahead, event#lap)
+                } })
+            case EventType.Of(carNumber, CarEvent.Finished) =>
+                Part.Finish(place, { carNumber = carNumber, crossedAt = event#elapsed })
+            case _ => Part.Own(place, detailed)
+        }
+
+    def stopPart(part: Part): Option[StopEvent] =
+        match part {
+            case Part.Stop(stop) => Some(stop)
+            case _               => None
+        }
+
+    def chasePart(part: Part): Option[ChaseEvent] =
+        match part {
+            case Part.Chase(chase) => Some(chase)
+            case _                 => None
+        }
+
+    def finishPart(part: Part): Option[(Int32, Finisher)] =
+        match part {
+            case Part.Finish(place, finisher) => Some((place, finisher))
+            case _                            => None
+        }
+
+    def ownPost(asides: Map[Int32, Aside], part: Part): Option[(Int32, Post)] =
+        match part {
+            case Part.Own(place, item) => Some((place, post(Map.get(place, asides), item)))
+            case _                     => None
+        }
+
+    /// What an event posted on its own reads off the events around it, which its own row does
+    /// not say: the record a fastest lap beat, or when a flag that neutralised the race was
+    /// lifted.
+    enum Aside {
+        case Beat(Duration)
+        case Lifted(Duration)
+    }
+
+    /// The asides, by the place of the event each is about. A fastest lap and a flag are
+    /// never the same event, so the two never stand at one place.
+    def asidesOf(f: Field, items: List[(Int32, Detailed)]): Map[Int32, Aside] =
+        Map.union(
+            Map.map(Aside.Beat, beaten(f, items)),
+            Map.map(Aside.Lifted, liftedAt(items)))
 
     /// The record each class's fastest lap beat, by the lap's place in the timeline: the
     /// time of the class's fastest lap before it. Every lap faster than its class had run is
@@ -163,52 +274,22 @@ pub mod Round.TimelineFeed {
             |> List.map(match ((place, _), (_, next)) -> (place, next#event#elapsed))
             |> List.toMap
 
-    /// A finish, beside the place its event holds in the timeline.
-    def finishOf(item: (Int32, Detailed)): Option[(Int32, Detailed)] =
-        match snd(item)#event#eventType {
-            case EventType.Of(_, CarEvent.Finished) => Some(item)
-            case _                                  => None
-        }
-
     /// The post the field's finishes are: the first car's crossing, and every car that took
     /// the flag in the order it crossed. The order is not the classification: a car laps
     /// down takes the flag wherever it crosses.
-    def chequeredFlag(finishes: List[(Int32, Detailed)]): Option[(Int32, Post)] =
+    def chequeredFlag(finishes: List[(Int32, Finisher)]): Option[(Int32, Post)] =
         match finishes {
-            case Nil                => None
+            case Nil                 => None
             case (place, first) :: _ =>
-                let finishers = finishes |> List.flatMap(match (_, item) -> match item#event#eventType {
-                    case EventType.Of(carNumber, _) => (carNumber, item#event#elapsed) :: Nil
-                    case _                          => Nil
-                });
                 Some((
                     place,
                     {
-                        elapsed = first#event#elapsed,
+                        elapsed = first#crossedAt,
                         headline = "Chequered Flag",
                         car = None,
-                        body = Some(Node.Finish(finishers))
+                        body = Some(Node.Finish(List.map(snd, finishes)))
                     }
                 ))
-        }
-
-    /// A stop event, beside the place its event holds in the timeline.
-    def stopOf(item: (Int32, Detailed)): Option[StopEvent] =
-        let event = snd(item)#event;
-        match event#eventType {
-            case EventType.Of(carNumber, CarEvent.PitStop) => Some((fst(item), carNumber, event#elapsed, event#lap))
-            case _                                         => None
-        }
-
-    /// An event posted on its own, beside its place in the timeline. A stop is its window's,
-    /// a battle its train's and a finish the chequered flag's, and none is a post of its own.
-    def eventPost(beat: Map[Int32, Duration], lifted: Map[Int32, Duration], item: (Int32, Detailed)): Option[(Int32, Post)] =
-        let own = Some((fst(item), post(Map.get(fst(item), beat), Map.get(fst(item), lifted), snd(item))));
-        match snd(item)#event#eventType {
-            case EventType.Of(_, CarEvent.PitStop)      => None
-            case EventType.Of(_, CarEvent.Finished)     => None
-            case EventType.Of(_, CarEvent.Battle(_, _)) => None
-            case _                                      => own
         }
 
     // ---------------------------------------------------------------- trains
@@ -221,16 +302,10 @@ pub mod Round.TimelineFeed {
 
     /// A battle's event as the trains are gathered: the place it holds in the timeline, and the
     /// chase it opened.
-    type alias ChaseEvent = (Int32, Chase)
-
-    def chaseOf(f: Field, item: (Int32, Detailed)): Option[ChaseEvent] =
-        let event = snd(item)#event;
-        match event#eventType {
-            case EventType.Of(chasing, CarEvent.Battle(ahead, ms)) =>
-                let chase = (chasing, ahead, ms, event#elapsed, battleDriver(f, chasing, event#lap), battleDriver(f, ahead, event#lap));
-                Some((fst(item), chase))
-            case _ => None
-        }
+    type alias ChaseEvent = {
+        place = Int32,
+        chase = Chase
+    }
 
     /// Who drove the car on the lap a battle was posted at. The car ahead is on that lap too:
     /// a car a lap back is in no battle with it. A battle names the lap it fell on, and the
@@ -271,15 +346,15 @@ pub mod Round.TimelineFeed {
     /// A chase lengthens a train when it opened soon enough after the train's latest and
     /// adds a car at either end: a car closing on the rear car, or the front car closing on
     /// a car ahead. A chase between two of the train's own cars is a new fight.
-    def lengthen(train: List[ChaseEvent], chase: ChaseEvent): Option[List[ChaseEvent]] =
-        let (_, (chasing, ahead, _, at, _, _)) = chase;
-        let latest = train |> List.map(c -> { let (_, (_, _, _, t, _, _)) = c; Util.Duration.millis(t) }) |> List.maximum |> Option.getWithDefault(0);
+    def lengthen(train: List[ChaseEvent], event: ChaseEvent): Option[List[ChaseEvent]] =
+        let c = event#chase;
+        let latest = train |> List.map(e -> Util.Duration.millis(e#chase#crossedAt)) |> List.maximum |> Option.getWithDefault(0);
         let cars = trainCars(train);
-        let holds = car -> List.exists(c -> c == car, cars);
+        let holds = car -> List.exists(other -> other == car, cars);
         match (List.head(cars), List.last(cars)) {
-            case (Some(front), Some(rear)) if (Util.Duration.millis(at) - latest <= trainGapMillis()) =>
-                if (ahead == rear and not holds(chasing)) Some(train ::: chase :: Nil)
-                else if (chasing == front and not holds(ahead)) Some(chase :: train)
+            case (Some(front), Some(rear)) if (Util.Duration.millis(c#crossedAt) - latest <= trainGapMillis()) =>
+                if (c#ahead == rear and not holds(c#carNumber)) Some(train ::: event :: Nil)
+                else if (c#carNumber == front and not holds(c#ahead)) Some(event :: train)
                 else None
             case _ => None
         }
@@ -287,27 +362,27 @@ pub mod Round.TimelineFeed {
     /// The train's cars, front first.
     def trainCars(train: List[ChaseEvent]): List[String] =
         match train {
-            case Nil => Nil
-            case (_, (_, front, _, _, _, _)) :: _ =>
-                front :: (train |> List.map(c -> { let (_, (chasing, _, _, _, _, _)) = c; chasing }))
+            case Nil           => Nil
+            case front :: _ => front#chase#ahead :: List.map(e -> e#chase#carNumber, train)
         }
 
     /// The post a train is: its first chase's instant, and every chase of the fight.
     def trainPost(train: List[ChaseEvent]): (Int32, Post) =
-        let first = train |> List.minimumBy((a, b) -> fst(a) <=> fst(b));
-        match first {
-            case None                    => bug!("a train holds a chase: `gather` opens one only for a chase")
-            case Some((place, (_, _, _, elapsed, _, _))) =>
+        match List.minimumBy((a, b) -> a#place <=> b#place, train) {
+            case None        => bug!("a train holds a chase: `gather` opens one only for a chase")
+            case Some(first) =>
                 (
-                    place,
+                    first#place,
                     {
-                        elapsed  = elapsed,
+                        elapsed  = first#chase#crossedAt,
                         headline = "Battle",
                         car      = None,
-                        body     = Some(Node.Battle(train |> List.map(c -> snd(c))))
+                        body     = Some(Node.Battle(List.map(e -> e#chase, train)))
                     }
                 )
         }
+
+    // ----------------------------------------------------------- pit windows
 
     /// The stops gathered into windows, oldest window first.
     def groupStops(stops: List[StopEvent]): List[List[StopEvent]] =
@@ -316,7 +391,12 @@ pub mod Round.TimelineFeed {
 
     /// A stop's event as the windows are gathered: the place it holds in the timeline,
     /// which car, its crossing into the lane, and the lap the event names.
-    type alias StopEvent = (Int32, String, Duration, Option[Int32])
+    type alias StopEvent = {
+        place     = Int32,
+        carNumber = String,
+        enteredAt = Duration,
+        lap       = Option[Int32]
+    }
 
     def add(events: List[List[StopEvent]], stop: StopEvent): List[List[StopEvent]] =
         match events {
@@ -329,32 +409,25 @@ pub mod Round.TimelineFeed {
     def joins(stop: StopEvent, open: List[StopEvent]): Bool =
         match (List.head(open), List.last(open)) {
             case (Some(before), Some(since)) =>
-                let at = elapsedOf(stop);
-                Util.Duration.millis(at) - Util.Duration.millis(elapsedOf(before)) <= gapMillis()
-                    and Util.Duration.millis(at) - Util.Duration.millis(elapsedOf(since)) <= spanMillis()
+                let at = Util.Duration.millis(stop#enteredAt);
+                at - Util.Duration.millis(before#enteredAt) <= gapMillis()
+                    and at - Util.Duration.millis(since#enteredAt) <= spanMillis()
             case _                           => false
         }
-
-    def elapsedOf(stop: StopEvent): Duration =
-        let (_, _, elapsed, _) = stop;
-        elapsed
 
     /// The post a window is: its first stop's instant, and the whole wave. Every window is
     /// headed alike, however many stops it holds: the app reveals the stops one by one, and a
     /// headline that said how many were coming would say it before they came.
     def windowPost(f: Field, window: List[StopEvent]): (Int32, Post) =
         match window {
-            case Nil                => bug!("a window holds a stop: `groupStops` opens one only for a stop")
-            case first :: _         =>
-                let (place, _, elapsed, _) = first;
-                let stops = window |> List.map(stop -> {
-                    let (_, car, at, eventLap) = stop;
-                    (car, at, stopBetween(f, car, eventLap))
-                });
+            case Nil        => bug!("a window holds a stop: `groupStops` opens one only for a stop")
+            case first :: _ =>
+                let stops = window |> List.map(stop ->
+                    { carNumber = stop#carNumber, enteredAt = stop#enteredAt, laps = stopBetween(f, stop#carNumber, stop#lap) });
                 (
-                    place,
+                    first#place,
                     {
-                        elapsed = elapsed,
+                        elapsed = first#enteredAt,
                         headline = "Pit Stop",
                         car = None,
                         body = Some(Node.PitWindow(stops))
@@ -376,7 +449,7 @@ pub mod Round.TimelineFeed {
             case Some(n) =>
                 let (out, lane) = outLapOf(f, carNumber, n);
                 match drivenBy(f, carNumber, out) {
-                    case Some(driver) => (out - 1, lane, drivenBy(f, carNumber, out - 1), driver)
+                    case Some(driver) => { lap = out - 1, laneTime = lane, cameIn = drivenBy(f, carNumber, out - 1), driver = driver }
                     case None         => bug!("car ${carNumber}'s out-lap ${out} names no driver: the feed names the driver of every lap")
                 }
         }
@@ -392,13 +465,13 @@ pub mod Round.TimelineFeed {
             case (None, None)    => bug!("car ${carNumber}'s stop at lap ${lap} has no lane time on either lap: the round times every stop")
         }
 
-    def post(beat: Option[Duration], lifted: Option[Duration], item: Detailed): Post =
+    def post(aside: Option[Aside], item: Detailed): Post =
         let event = item#event;
         {
             elapsed  = event#elapsed,
             headline = describe(event#eventType),
             car      = carOf(event#eventType),
-            body     = detail(beat, lifted, item)
+            body     = detail(aside, item)
         }
 
     /// Which car the event names. The field's own events -- a flag, the start -- name none.
@@ -409,15 +482,27 @@ pub mod Round.TimelineFeed {
         }
 
     /// What the event holds beyond its name. An event that is its name alone holds nothing.
-    /// `beat` is the record a fastest lap beat, and `lifted` when a flag that neutralised the
-    /// race was lifted. The green flag lifts one, and is its name alone.
-    def detail(beat: Option[Duration], lifted: Option[Duration], item: Detailed): Option[Node] =
+    /// The green flag lifts a neutralisation, and is its name alone. An aside is read for the
+    /// event it is about, so a fastest lap holding a flag's or a flag holding a record is a bug.
+    def detail(aside: Option[Aside], item: Detailed): Option[Node] =
         match (item#event#eventType, item#detail) {
             case (EventType.Flag(Flag.GreenFlag), _)               => None
-            case (EventType.Flag(_), _)                            => Some(Node.Neutralisation(item#event#elapsed, lifted))
-            case (EventType.Of(_, CarEvent.FastestLap), Some(d))   => Some(fastestLap(beat, lapOf(item), d))
+            case (EventType.Flag(_), _)                            =>
+                let lifted = match aside {
+                    case None                    => None
+                    case Some(Aside.Lifted(t))   => Some(t)
+                    case Some(Aside.Beat(_))     => bug!("a flag holds a record beaten: a record is a fastest lap's")
+                };
+                Some(Node.Neutralisation({ since = item#event#elapsed, lifted = lifted }))
+            case (EventType.Of(_, CarEvent.FastestLap), Some(d))   =>
+                let beat = match aside {
+                    case None                    => None
+                    case Some(Aside.Beat(t))     => Some(t)
+                    case Some(Aside.Lifted(_))   => bug!("a fastest lap holds a lifting: a lifting is a flag's")
+                };
+                Some(fastestLap(beat, lapOf(item), d))
             case (EventType.Of(_, CarEvent.Retired), _)            => Some(Node.Lap(lapOf(item)))
-            case (EventType.Of(_, CarEvent.OvertakeForLead(lostBy)), _) => Some(Node.LeadTaken(lostBy, lapOf(item)))
+            case (EventType.Of(_, CarEvent.OvertakeForLead(lostBy)), _) => Some(Node.LeadTaken({ lostBy = lostBy, lap = lapOf(item) }))
             case _ => None
         }
 
@@ -443,7 +528,7 @@ pub mod Round.TimelineFeed {
                 Segments.Sectors(d#sectors |> List.map(match (sector, rated) -> (sectorName(sector), rate(rated))))
         };
         match d#lap#time {
-            case Some(time) => Node.FastestLap(d#driver, time, lap, beat, segments)
+            case Some(time) => Node.FastestLap({ driver = d#driver, time = time, lap = lap, beat = beat, segments = segments })
             case None       => bug!("a fastest lap with no time: `Round.Timeline.fastestLaps` counts only timed laps")
         }
 
@@ -509,61 +594,68 @@ pub mod Round.TimelineFeed {
         post :: nodeComponent("${id}.headline", Node.Text(p#headline)) :: bodyComponent
 
     def nodeComponent(id: String, node: Node): Component =
+        let (name, properties) = nodeParts(node);
+        component(id, name, properties)
+
+    /// A node as it is written: the component it is and its properties. Two nodes are the
+    /// same where they write the same.
+    pub def nodeJson(node: Node): Json =
+        let (name, properties) = nodeParts(node);
+        JObject(("component", JString(name)) :: properties)
+
+    def nodeParts(node: Node): (String, List[(String, Json)]) =
         match node {
-            case Node.Text(s)               => component(id, "Text", ("text", JString(s)) :: Nil)
-            case Node.Lap(n)                => component(id, "Lap", ("lap", lapJson(n)) :: Nil)
-            case Node.LeadTaken(lostBy, n)  => component(id, "LeadTaken", ("from", JString(lostBy)) :: ("lap", lapJson(n)) :: Nil)
-            case Node.Neutralisation(since, lifted) =>
-                let until = match lifted {
+            case Node.Text(s)               => ("Text", ("text", JString(s)) :: Nil)
+            case Node.Lap(n)                => ("Lap", ("lap", lapJson(n)) :: Nil)
+            case Node.LeadTaken(taken)      => ("LeadTaken", ("from", JString(taken#lostBy)) :: ("lap", lapJson(taken#lap)) :: Nil)
+            case Node.Neutralisation(n)     =>
+                let until = match n#lifted {
                     case Some(t) => ("until", ms(t)) :: Nil
                     case None    => Nil
                 };
-                component(id, "Neutralisation", ("since", ms(since)) :: until)
-            case Node.PitWindow(stops)      => component(id, "PitWindow", ("stops", stopsJson(stops)) :: Nil)
-            case Node.Finish(finishers)     => component(id, "Finish", ("finishers", finishersJson(finishers)) :: Nil)
-            case Node.Battle(chases)        => component(id, "Battle", ("chases", chasesJson(chases)) :: Nil)
-            case Node.FastestLap(driver, time, lap, beat, segments) =>
-                let beaten = match beat {
+                ("Neutralisation", ("since", ms(n#since)) :: until)
+            case Node.PitWindow(stops)      => ("PitWindow", ("stops", stopsJson(stops)) :: Nil)
+            case Node.Finish(finishers)     => ("Finish", ("finishers", finishersJson(finishers)) :: Nil)
+            case Node.Battle(chases)        => ("Battle", ("chases", chasesJson(chases)) :: Nil)
+            case Node.FastestLap(lap)       =>
+                let beaten = match lap#beat {
                     case Some(record) => ("beat", ms(record)) :: Nil
                     case None         => Nil
                 };
-                component(id, "FastestLap", ("driver", JString(driver)) :: ("time", ms(time)) :: ("lap", lapJson(lap)) :: beaten ::: segmentsJson(segments))
+                ("FastestLap", ("driver", JString(lap#driver)) :: ("time", ms(lap#time)) :: ("lap", lapJson(lap#lap)) :: beaten ::: segmentsJson(lap#segments))
         }
 
     /// The window's stops, each with the instant its car turned down the lane, which the
     /// app reads its clock against, and what the stop says beside its car.
     def stopsJson(stops: List[Stop]): Json =
-        JArray(stops |> List.map(s -> {
-            let (car, at, laps) = s;
-            JObject(("carNumber", JString(car)) :: ("enteredAt", ms(at)) :: stopJson(laps))
-        }) |> List.toVector)
+        JArray(stops |> List.map(s ->
+            JObject(("carNumber", JString(s#carNumber)) :: ("enteredAt", ms(s#enteredAt)) :: stopJson(s#laps))
+        ) |> List.toVector)
 
     /// A train's chases, front first, each with the chasing car's crossing that opened it,
     /// which the app reads its clock against.
     def chasesJson(chases: List[Chase]): Json =
-        JArray(chases |> List.map(match (chasing, ahead, rate, at, driver, aheadDriver) ->
-            JObject(("carNumber", JString(chasing)) :: ("driver", JString(driver)) ::
-                ("ahead", JString(ahead)) :: ("aheadDriver", JString(aheadDriver)) ::
-                ("msPerLap", JNumber(Int32.toBigDecimal(rate))) :: ("crossedAt", ms(at)) :: Nil)) |> List.toVector)
+        JArray(chases |> List.map(c ->
+            JObject(("carNumber", JString(c#carNumber)) :: ("driver", JString(c#driver)) ::
+                ("ahead", JString(c#ahead)) :: ("aheadDriver", JString(c#aheadDriver)) ::
+                ("msPerLap", JNumber(Int32.toBigDecimal(c#msPerLap))) :: ("crossedAt", ms(c#crossedAt)) :: Nil)) |> List.toVector)
 
     /// The cars that took the flag, each with the crossing that did it, which the app reads
     /// its clock against.
     def finishersJson(finishers: List[Finisher]): Json =
-        JArray(finishers |> List.map(match (car, at) ->
-            JObject(("carNumber", JString(car)) :: ("crossedAt", ms(at)) :: Nil)) |> List.toVector)
+        JArray(finishers |> List.map(f ->
+            JObject(("carNumber", JString(f#carNumber)) :: ("crossedAt", ms(f#crossedAt)) :: Nil)) |> List.toVector)
 
     /// What a stop says beside its car: the lap it came in on, how long the lane took, and whom the post stands
     /// under -- the driver the car goes back out under, and the driver it came in under where
     /// that was someone else.
     def stopJson(laps: StopLaps): List[(String, Json)] =
-        let (lap, lane, cameIn, driver) = laps;
-        let time = ("lap", lapJson(lap)) :: ("laneTime", ms(lane)) :: Nil;
-        let handed = match cameIn {
-            case Some(before) if (before != driver) => ("handedOver", JString(before)) :: Nil
-            case _                                   => Nil
+        let time = ("lap", lapJson(laps#lap)) :: ("laneTime", ms(laps#laneTime)) :: Nil;
+        let handed = match laps#cameIn {
+            case Some(before) if (before != laps#driver) => ("handedOver", JString(before)) :: Nil
+            case _                                       => Nil
         };
-        time ::: handed ::: ("driver", JString(driver)) :: Nil
-
+        time ::: handed ::: ("driver", JString(laps#driver)) :: Nil
 
     def segmentsJson(segments: Segments): List[(String, Json)] =
         match segments {
