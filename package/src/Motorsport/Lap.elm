@@ -332,13 +332,12 @@ compareAt clock =
         ]
 
 
-{-| The sector the car is driving at the given moment, where the lap's own
-times say which: a sector is placed when both its boundaries are known, each
-read from whichever end of the lap can say it -- the times ahead of it added
-up from where the lap started, or the times behind it counted back from the
-line the lap ends at. A blank therefore erases the boundaries it borders and
-moves nothing else, which is what [`currentSegment`](#currentSegment), reading
-only from the start, gets wrong.
+{-| The sector the car is driving at the given moment, when both of its
+boundaries are known -- each read from whichever end of the lap can say it:
+the times ahead of it added up from where the lap started, or the times
+behind it counted back from the line the lap ends at. A blank therefore
+erases the boundaries it borders and moves nothing else, which is what
+[`currentSegment`](#currentSegment) gets wrong by reading only from the start.
 -}
 placedSector : Clock -> Lap -> Maybe ( Sector, Segment )
 placedSector clock lap =

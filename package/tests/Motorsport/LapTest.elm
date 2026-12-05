@@ -343,7 +343,7 @@ tests =
                     -- 7.500, so at 6.500 nothing places it and the moments the
                     -- laps started decide: `lap` is in its S2 and ahead, the
                     -- blanked car behind -- where reading its S3 from the lap
-                    -- start would have put it in front of everything.
+                    -- start would put it in front of everything.
                     Lap.compareAt { elapsed = instant 6500 } (blankingS1AndS2 lapStartingHalfLate) lap
                         |> Expect.equal GT
             , test "two cars running the same lap identically are level" <|
@@ -382,9 +382,9 @@ blankingS1AndS2 blanked =
     }
 
 
-{-| The lap of a car that blanked S1 and S2 and started its lap at 6.100,
-keeping an S3 of 4.000: that S3 occupies 8.100 to 12.100, which is where the
-line the lap ends at puts it whatever the blanks say.
+{-| S1 and S2 blanked, the lap started at 6.100: its S3 of 4.000 occupies
+8.100 to 12.100, which is where the line the lap ends at puts it whatever
+the blanks say.
 -}
 blankedLate : Lap
 blankedLate =
