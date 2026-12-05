@@ -15,8 +15,7 @@ import Motorsport.Race.Car as Car exposing (Car)
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
 import Motorsport.TestHelpers.Driver exposing (driverNamed)
 import Motorsport.TestHelpers.Lap as TestLap
-import Motorsport.Wec.Class as WecClass
-import Motorsport.Wec.Era as Era
+import Fixture.Class as FixtureClass
 import Test exposing (Test, describe, test)
 
 
@@ -166,7 +165,7 @@ metadataOf : String -> Car.Metadata
 metadataOf carNumber =
     { carNumber = carNumber
     , drivers = [ driverNamed ("Driver " ++ carNumber) ]
-    , class = Class.fromString (WecClass.grid Era.Gt3AsThirdClass) "HYPERCAR"
+    , class = Class.fromString FixtureClass.wec2025 "HYPERCAR"
     , group = "H"
     , team = "Team " ++ carNumber
     , manufacturer = Manufacturer.unknown

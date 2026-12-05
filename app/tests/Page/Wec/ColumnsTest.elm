@@ -16,8 +16,7 @@ import Motorsport.Race as Race
 import Motorsport.Race.Car as Car
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
 import Motorsport.Sector as Sector
-import Motorsport.Wec.Class as WecClass
-import Motorsport.Wec.Era as Era
+import TestTable
 import Page.Wec.Columns as Columns exposing (Msg(..), Placement(..), StripKey(..))
 import TestDriver exposing (named)
 import Test exposing (Test, describe, test)
@@ -27,7 +26,7 @@ suite : Test
 suite =
     describe "Page.Wec.Columns"
         [ describe "the opening strip"
-            [ test "one column per class, in the order the grid lists them, the tracker and the timeline column behind them" <|
+            [ test "one column per class, in the order the table lists them, the tracker and the timeline column behind them" <|
                 \_ ->
                     Columns.init
                         |> keysOf
@@ -285,7 +284,7 @@ keysOf model =
 
 
 {-| The columns the strip opens with: one for each class the fixture's field has
-cars out in, in the order the grid lists the classes, the tracker's column and
+cars out in, in the order the table lists the classes, the tracker's column and
 the timeline column behind them -- which is why both are filtered out here.
 -}
 classColumns : List StripKey
@@ -386,7 +385,7 @@ noIndex =
 
 classOf : String -> Class
 classOf =
-    Class.fromString (WecClass.grid Era.Gt3AsThirdClass)
+    Class.fromString TestTable.wec2025
 
 
 metadataOf : String -> Class -> Car.Metadata

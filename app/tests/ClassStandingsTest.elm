@@ -18,20 +18,14 @@ import Motorsport.Analysis.ClassStandings as ClassStandings
 import Motorsport.Class as Class exposing (Class)
 import Motorsport.Duration as Duration
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
-import Motorsport.Wec.Class as WecClass
-import Motorsport.Wec.Era as Era
 import ServedRace exposing (Round)
 import Test exposing (Test, describe, test)
-
-
-era : Era.Era
-era =
-    Era.Gt3AsThirdClass
+import TestTable
 
 
 class : String -> Class
 class =
-    Class.fromString (WecClass.grid era)
+    Class.fromString TestTable.wec2025
 
 
 {-| The class's cars in running order, leader first.

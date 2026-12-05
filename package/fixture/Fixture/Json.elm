@@ -9,21 +9,21 @@ measures nothing and still returns a time.
 
 import Data.Wec as Wec
 import Data.Wec.Laps as Laps
+import Fixture.Class as FixtureClass
 import Generated.Manufacturer.Wec
 import Json.Decode as Decode
 import Motorsport.Chart.Tracker.Config exposing (MiniSectorShares(..))
 import Motorsport.MiniSector as MiniSector
 import Motorsport.Race as Race exposing (Race)
 import Motorsport.Race.Car as Car
-import Motorsport.Wec.Era as Era
 
 
-{-| The summary, with the era its season belongs to, the manufacturer table the
-app compiles, and no photograph for any car.
+{-| The summary, with the class grid its season runs on, the manufacturer table
+the app compiles, and no photograph for any car.
 -}
 event : String -> Wec.Event
 event summary =
-    case Decode.decodeString (Wec.eventDecoder Era.Gt3AsThirdClass Generated.Manufacturer.Wec.table (always Nothing)) summary of
+    case Decode.decodeString (Wec.eventDecoder FixtureClass.wec2025 Generated.Manufacturer.Wec.table (always Nothing)) summary of
         Ok decoded ->
             decoded
 

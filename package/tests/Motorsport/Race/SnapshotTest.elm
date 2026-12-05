@@ -18,8 +18,7 @@ import Motorsport.Sector as Sector exposing (Sector(..))
 import Motorsport.Status as Status exposing (Status)
 import Motorsport.TestHelpers.Driver exposing (driverNamed)
 import Motorsport.TestHelpers.Lap as TestLap
-import Motorsport.Wec.Class as WecClass
-import Motorsport.Wec.Era as Era
+import Fixture.Class as FixtureClass
 import Test exposing (Test, describe, test)
 
 
@@ -767,7 +766,7 @@ carTwo =
 
 classOf : String -> Class
 classOf =
-    Class.fromString (WecClass.grid Era.Gt3AsThirdClass)
+    Class.fromString FixtureClass.wec2025
 
 
 metadataOf : String -> Class -> Car.Metadata

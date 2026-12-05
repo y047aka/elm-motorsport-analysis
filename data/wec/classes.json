@@ -1,0 +1,47 @@
+{
+  "colors": {
+    "first": "oklch(50% 0.25 29)",
+    "second": "oklch(50% 0.25 264)",
+    "third": "oklch(50% 0.25 142)",
+    "fourth": "oklch(70% 0.2 43)"
+  },
+  "classTables": [
+    {
+      "from": 2021,
+      "to": 2022,
+      "classes": [
+        { "name": "HYPERCAR", "color": "first" },
+        { "name": "LMP2", "color": "second" },
+        { "name": "LMGTE Pro", "color": "third" },
+        { "name": "LMGTE Am", "color": "fourth" }
+      ]
+    },
+    {
+      "from": 2023,
+      "to": 2023,
+      "classes": [
+        { "name": "HYPERCAR", "color": "first" },
+        { "name": "LMP2", "color": "second" },
+        { "name": "LMGTE Am", "color": "fourth" }
+      ]
+    },
+    {
+      "from": 2024,
+      "to": 2024,
+      "classes": [
+        { "name": "HYPERCAR", "color": "first" },
+        { "name": "LMP2", "color": "second" },
+        { "name": "LMGT3", "color": "fourth" }
+      ]
+    },
+    {
+      "from": 2025,
+      "to": null,
+      "classes": [
+        { "name": "HYPERCAR", "color": "first" },
+        { "name": "LMP2", "color": "second" },
+        { "name": "LMGT3", "color": "third" }
+      ]
+    }
+  ]
+}

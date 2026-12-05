@@ -9,7 +9,7 @@ SQLite → HTTP or a JSON export → Elm visualization.
 - **`/package`** — reusable Elm library (motorsport domain models), reached
   through `elm.json`.
 - **`/backend`** — Flix: the CLI that moves CSV through SQLite into JSON/JSONL, and the server that answers `/api` out of the same rows. Read `backend/README.md` before changing anything here.
-- **`/data`** — the timing CSVs and the calendar, `data/wec/<season>/<id>.csv` and `data/wec/calendar.json`, read by the CLI (the calendar also compiled into the app by `app/codegen`), the manufacturer table, `data/wec/manufacturers.json`, which `app/codegen` compiles into the app too, and the timeline column's A2UI catalog, `data/a2ui/`, which both sides are written against. It sits outside `/app` because the build copies all of `app/static` into the bundle.
+- **`/data`** — the timing CSVs and the calendar, `data/wec/<season>/<id>.csv` and `data/wec/calendar.json`, read by the CLI (the calendar also compiled into the app by `app/codegen`), the manufacturer table, `data/wec/manufacturers.json`, which `app/codegen` compiles into the app too, the class table every season ran, `data/wec/classes.json`, compiled into `Generated.Wec.Class` the same way, and the timeline column's A2UI catalog, `data/a2ui/`, which both sides are written against. It sits outside `/app` because the build copies all of `app/static` into the bundle.
 
 There is no manifest at the repository root; the flake is what ties the parts
 together.
@@ -104,7 +104,7 @@ Where a new module goes:
 - `Analysis/` — holds no state and draws nothing. A colour, an emphasis or an axis domain in what it hands back puts it in `Chart/` instead. How many views read it is not a test.
 - `Simulation/` — a model run on figures chosen rather than measured: what it hands back is an assumption fitted to the races, never a reading of one. Models are grouped by what they model (`Pace.ReferenceLap`, `Pace.Neutralisation`).
 - Directly under `Motorsport/` — serves both sides, so neither owns it (`BestTimes`, `Lap.Performance`).
-- `Wec/` — WEC-specific knowledge: the era grids a class is built from, and the circuits. A class itself is a `Motorsport.Class` value, named, placed and colored by the grid it was read against.
+- `Wec/` — WEC-specific knowledge: the circuits. The class table every season ran is data (`data/wec/classes.json`) rather than a module, and a class is a `Motorsport.Class` value, named, placed and colored by the table it was read against.
 - Outside `Motorsport/` — `PersonName` and `NonEmpty` know no sport and publish alone (the import rule is `PersonName.elm`'s header's). `Decode/` holds the read of a domain type out of a feed: a driver's name arrives through `Decode.Driver.decoder`, and `Motorsport/Driver` itself imports no JSON.
 
 There is no view-model layer above `Race.Snapshot`: `Snapshot.at` runs once per frame and every view reads a `CarAt` straight off it. A record per car on top cost under 2% of the frame (`benchmark/PerFrameBenchmark.elm`), so nothing sits above it; colours and geometry are the view's own.

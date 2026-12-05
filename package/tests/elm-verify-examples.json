@@ -23,7 +23,6 @@
     "Motorsport.Simulation.Pace.Neutralisation",
     "Motorsport.Simulation.Pace.ReferenceLap",
     "Motorsport.Status",
-    "Motorsport.Wec.Era",
     "NonEmpty",
     "PersonName",
     "PersonName.Format",

@@ -1,5 +1,5 @@
 # What writes the sources nobody edits: the manufacturer table, the calendar of
-# rounds, the geometry fixtures the package's tests read, the two kept rounds'
+# rounds, the class table every season ran, the geometry fixtures the package's tests read, the two kept rounds'
 # timeline files as the app's tests read them, the race one of those tests reads at
 # a lap, the benchmark fixtures, and the copy of the pinned circuit bytes the app
 # serves. A line belongs here rather than in `flake.nix` when it is about a file the
@@ -119,6 +119,7 @@ rec {
     rm -rf app/generated
     (cd app && pnpm exec elm-codegen run --flags-from ../data/wec/manufacturers.json --output generated)
     (cd app && pnpm exec elm-codegen run codegen/Calendar.elm --flags-from ../data/wec/calendar.json --output generated)
+    (cd app && pnpm exec elm-codegen run codegen/Classes.elm --flags-from ../data/wec/classes.json --output generated)
   '';
 
   # The fixtures are read by `.#test` alone: `app/elm.json`'s source directories are `src`, `../package/src` and `generated`, so no build reaches them, and `generateElm` reading a kept round's `_timeline.jsonl` would fail `.#build` over a round a checkout does not keep.

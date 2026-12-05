@@ -22,8 +22,6 @@ import Motorsport.MiniSector as MiniSector exposing (MiniSectors)
 import Motorsport.Race as Race
 import Motorsport.Race.Car as Car
 import Motorsport.Sector exposing (BySector)
-import Motorsport.Wec.Class as WecClass
-import Motorsport.Wec.Era exposing (Era)
 import Set
 
 
@@ -36,7 +34,7 @@ the one and the regulations are measured against the other.
 The `race` object also states the lap the leader finished on; the app works that
 out for itself from the laps it goes on to load, and having it arrive twice would
 only give the two answers a chance to disagree. `startedAt` has nothing showing a
-time of day to read it yet. `season` is what picks the `Era` this decoder is
+time of day to read it yet. `season` is what picks the class table this decoder is
 built with, so it has to be known before the request goes out.
 
 `name` and `date` say which round this is, which the calendar had already
@@ -108,13 +106,13 @@ type alias StartingGridEntry =
 -- DECODER
 
 
-eventDecoder : Era -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder Event
-eventDecoder era manufacturers carImageUrl =
+eventDecoder : Class.Table -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder Event
+eventDecoder classTable manufacturers carImageUrl =
     Decode.map5 Event
         (field "race" (field "timeLimit" Instant.decoder))
         (field "race" (field "duration" Instant.decoder))
         (field "track" trackDecoder)
-        (field "startingGrid" (startingGridDecoder era manufacturers carImageUrl))
+        (field "startingGrid" (startingGridDecoder classTable manufacturers carImageUrl))
         (field "index" Race.indexDecoder)
 
 
@@ -222,11 +220,11 @@ namedShareDecoder =
         shareDecoder
 
 
-startingGridDecoder : Era -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder StartingGrid
-startingGridDecoder era manufacturers carImageUrl =
+startingGridDecoder : Class.Table -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder StartingGrid
+startingGridDecoder classTable manufacturers carImageUrl =
     Decode.map2 StartingGrid
         (field "basis" basisDecoder)
-        (field "entries" (list (startingGridEntryDecoder era manufacturers carImageUrl)))
+        (field "entries" (list (startingGridEntryDecoder classTable manufacturers carImageUrl)))
 
 
 basisDecoder : Decoder Basis
@@ -249,15 +247,15 @@ basisDecoder =
             )
 
 
-startingGridEntryDecoder : Era -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder StartingGridEntry
-startingGridEntryDecoder era manufacturers carImageUrl =
+startingGridEntryDecoder : Class.Table -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder StartingGridEntry
+startingGridEntryDecoder classTable manufacturers carImageUrl =
     Decode.map2 StartingGridEntry
         (field "position" int)
-        (field "car" (carMetadataDecoder era manufacturers carImageUrl))
+        (field "car" (carMetadataDecoder classTable manufacturers carImageUrl))
 
 
-carMetadataDecoder : Era -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder Car.Metadata
-carMetadataDecoder era manufacturers carImageUrl =
+carMetadataDecoder : Class.Table -> Manufacturers -> (Car.CarNumber -> Maybe String) -> Decoder Car.Metadata
+carMetadataDecoder classTable manufacturers carImageUrl =
     Decode.succeed
         (\carNumber drivers class group team manufacturer ->
             { carNumber = carNumber
@@ -271,7 +269,7 @@ carMetadataDecoder era manufacturers carImageUrl =
         )
         |> required "carNumber" string
         |> required "drivers" (Decode.list (field "name" Driver.decoder))
-        |> required "class" (string |> Decode.map (Class.fromString (WecClass.grid era)))
+        |> required "class" (string |> Decode.map (Class.fromString classTable))
         |> required "group" string
         |> required "team" string
         |> required "manufacturer" string

@@ -12,8 +12,7 @@ import Motorsport.Race as Race exposing (Race)
 import Motorsport.Race.Car exposing (Car)
 import Motorsport.TestHelpers.Driver exposing (driverNamed)
 import Motorsport.TestHelpers.Lap as TestLap
-import Motorsport.Wec.Class as WecClass
-import Motorsport.Wec.Era as Era
+import Fixture.Class as FixtureClass
 import Test exposing (Test, describe, test)
 
 
@@ -206,7 +205,7 @@ inAnotherClass laps =
         metadata =
             car.metadata
     in
-    { car | metadata = { metadata | carNumber = "92", class = Class.fromString (WecClass.grid Era.Gt3AsThirdClass) "LMGT3" } }
+    { car | metadata = { metadata | carNumber = "92", class = Class.fromString FixtureClass.wec2025 "LMGT3" } }
 
 
 clock : Int -> { elapsed : Instant }

@@ -10,14 +10,14 @@ tests : Test
 tests =
     describe "Motorsport.Class"
         [ describe "compare"
-            [ test "orders each grid the way it lists its classes" <|
+            [ test "orders each table the way it lists its classes" <|
                 \_ ->
-                    grids
+                    tables
                         |> List.map
-                            (\grid ->
-                                List.sortWith Class.compare (List.reverse (Class.classesOf grid))
+                            (\table ->
+                                List.sortWith Class.compare (List.reverse (Class.classesOf table))
                             )
-                        |> Expect.equalLists (List.map Class.classesOf grids)
+                        |> Expect.equalLists (List.map Class.classesOf tables)
             , test "is reflexive" <|
                 \_ ->
                     everyClass
@@ -30,32 +30,32 @@ tests =
                         |> List.map (\( a, b ) -> ( Class.compare a b, Class.compare b a ))
                         |> List.filter (\( ab, ba ) -> ab /= flip ba)
                         |> Expect.equalLists []
-            , test "sorts `none` after every class a grid lists" <|
+            , test "sorts `none` after every class a table lists" <|
                 \_ ->
                     everyRacingClass
                         |> List.map (\class -> Class.compare class Class.none)
                         |> List.filter ((/=) LT)
                         |> Expect.equalLists []
-            , test "calls two classes of one grid equal when they came the same place" <|
+            , test "calls two classes of one table equal when they came the same place" <|
                 \_ ->
                     -- Beta is second on `alphaFirst`; Gamma is second on
                     -- `alphaSecond`. Place is all compare looks at.
                     Class.compare beta gamma
                         |> Expect.equal EQ
-            , test "never calls two classes of one grid equal" <|
+            , test "never calls two classes of one table equal" <|
                 \_ ->
-                    grids
+                    tables
                         |> List.concatMap
-                            (\grid ->
-                                pairs (Class.classesOf grid)
+                            (\table ->
+                                pairs (Class.classesOf table)
                                     |> List.filter (\( a, b ) -> a /= b && Class.compare a b == EQ)
                             )
                         |> Expect.equalLists []
             ]
         , describe "classesOf"
-            [ test "is the grid, in the order it lists its classes" <|
+            [ test "is the table, in the order it lists its classes" <|
                 \_ ->
-                    grids
+                    tables
                         |> List.map (Class.classesOf >> List.map Class.toString)
                         |> Expect.equalLists
                             [ [ "Alpha", "Beta", "Gamma" ]
@@ -63,39 +63,39 @@ tests =
                             ]
             , test "never lists `none`, which no series lists a car under" <|
                 \_ ->
-                    grids
-                        |> List.filter (\grid -> List.member Class.none (Class.classesOf grid))
+                    tables
+                        |> List.filter (\table -> List.member Class.none (Class.classesOf table))
                         |> Expect.equalLists []
             ]
         , describe "fromString"
-            [ test "reads back every name `toString` prints for the grid's own classes" <|
+            [ test "reads back every name `toString` prints for the table's own classes" <|
                 \_ ->
-                    grids
+                    tables
                         |> List.map
-                            (\grid ->
-                                Class.classesOf grid
-                                    |> List.map (Class.toString >> Class.fromString grid)
+                            (\table ->
+                                Class.classesOf table
+                                    |> List.map (Class.toString >> Class.fromString table)
                             )
-                        |> Expect.equalLists (List.map Class.classesOf grids)
-            , test "reads a name another grid lists as `none`" <|
+                        |> Expect.equalLists (List.map Class.classesOf tables)
+            , test "reads a name another table lists as `none`" <|
                 \_ ->
                     -- Beta races under `alphaFirst`; a file read against
                     -- `alphaSecond` has no Beta to settle an order and a color on.
                     Class.fromString alphaSecond "Beta"
                         |> Expect.equal Class.none
-            , test "reads that same name as a class in the grid that lists it" <|
+            , test "reads that same name as a class in the table that lists it" <|
                 \_ ->
                     Class.fromString alphaFirst "Beta"
                         |> Expect.notEqual Class.none
-            , test "settles order and color, so the same name reads differently in two grids" <|
+            , test "settles order and color, so the same name reads differently in two tables" <|
                 \_ ->
                     -- Gamma is third on `alphaFirst` and second on `alphaSecond`.
                     Class.fromString alphaFirst "Gamma"
                         |> Expect.notEqual (Class.fromString alphaSecond "Gamma")
             , test "reads the name of `none` back as `none`" <|
                 \_ ->
-                    grids
-                        |> List.map (\grid -> Class.fromString grid (Class.toString Class.none))
+                    tables
+                        |> List.map (\table -> Class.fromString table (Class.toString Class.none))
                         |> List.filter ((/=) Class.none)
                         |> Expect.equalLists []
             , test "reads a name no class goes by as `none`" <|
@@ -115,7 +115,7 @@ tests =
                         |> Expect.equal "None"
             ]
         , describe "toColor"
-            [ test "draws a class in the color its own grid gives it" <|
+            [ test "draws a class in the color its own table gives it" <|
                 \_ ->
                     [ Class.toColor beta, Class.toColor gamma ]
                         |> Expect.equalLists [ blue, orange ]
@@ -123,7 +123,7 @@ tests =
                 \_ ->
                     Class.toColor Class.none
                         |> Expect.equal "oklch(0% 0 0)"
-            , test "gives each class on a grid a color of its own" <|
+            , test "gives each class on a table a color of its own" <|
                 \_ ->
                     let
                         colors =
@@ -136,14 +136,14 @@ tests =
         ]
 
 
-{-| Two grids, so every law is checked in more than one arrangement.
+{-| Two tables, so every law is checked in more than one arrangement.
 -}
-grids : List Class.Grid
-grids =
+tables : List Class.Table
+tables =
     [ alphaFirst, alphaSecond ]
 
 
-alphaFirst : Class.Grid
+alphaFirst : Class.Table
 alphaFirst =
     [ { name = "Alpha", color = red }
     , { name = "Beta", color = blue }
@@ -151,24 +151,24 @@ alphaFirst =
     ]
 
 
-alphaSecond : Class.Grid
+alphaSecond : Class.Table
 alphaSecond =
     [ { name = "Alpha", color = red }
     , { name = "Gamma", color = orange }
     ]
 
 
-{-| Every class any grid here lists. A class that moved or was recolored
-appears once per grid it appeared on, since that is what makes two `Class`
+{-| Every class any table here lists. A class that moved or was recolored
+appears once per table it appeared on, since that is what makes two `Class`
 values differ.
 -}
 everyRacingClass : List Class
 everyRacingClass =
-    List.Extra.unique (List.concatMap Class.classesOf grids)
+    List.Extra.unique (List.concatMap Class.classesOf tables)
 
 
 {-| The racing classes plus `none` -- ordering has to hold for the placeholder
-too, and no grid lists it.
+too, and no table lists it.
 -}
 everyClass : List Class
 everyClass =

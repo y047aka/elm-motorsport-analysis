@@ -65,6 +65,7 @@ standing in the lane.
 
 Nothing is measured between two cars that are not both on the road; the rule above
 the ones that stopped is what says as much.
+
 -}
 interval : Snapshot -> Maybe CarAt -> CarAt -> String
 interval snapshot ahead chasing =
