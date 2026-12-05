@@ -67,6 +67,17 @@ suite =
                                     == Gap.toString car.standing.gapToLeader
                             )
                         |> Expect.equal (Just True)
+            , test "a car blanking the sectors ahead of it does not lead the lap it is on" <|
+                \_ ->
+                    -- At 7.000 car 1 is 1.000 into its second lap and car 2,
+                    -- which blanked S1 and S2 of that lap, is 0.500 into the
+                    -- same lap -- behind. The blanks would read car 2 as
+                    -- being in the last sector, which outranks every car in
+                    -- the earlier ones.
+                    blankedChaserAt 7000
+                        |> Snapshot.toList
+                        |> List.map (\car -> ( car.standing.position, car.metadata.carNumber ))
+                        |> Expect.equal [ ( 1, "1" ), ( 2, "2" ) ]
             ]
         , describe "cars are placed within their class as well as within the field"
             [ test "a class of two numbers its cars 1 and 2, whatever they stand overall" <|
@@ -749,6 +760,46 @@ carOne =
             [ lapOf "1" 1 6000 6000 { s1 = 1000, s2 = 2000, s3 = 3000 }
             , lapOf "1" 2 6000 12000 { s1 = 1000, s2 = 2000, s3 = 3000 }
             ]
+    }
+
+
+{-| Car 1's classmate: its first lap ends at 6.500, half a second after car
+1's, and the source data blanks S1 and S2 of the second lap it is on, which
+car 1 is half a second further round.
+-}
+carBlanking : Car
+carBlanking =
+    { metadata = metadataOf "2" (classOf "HYPERCAR")
+    , startPosition = 2
+    , laps =
+        withRunningBests
+            [ lapOf "2" 1 6500 6500 { s1 = 1000, s2 = 2500, s3 = 3000 }
+            , lapOf "2" 2 6000 12500 { s1 = 1000, s2 = 2500, s3 = 3000 }
+                |> withoutSectorTime S1
+                |> withoutSectorTime S2
+            ]
+    }
+
+
+blankedChaserAt : Duration -> Snapshot
+blankedChaserAt elapsed =
+    Race.fromCars { timeLimit = Instant.raceStart, index = blankedChaserIndex } [ carOne, carBlanking ]
+        |> Snapshot.at { elapsed = Instant.fromDuration elapsed }
+
+
+blankedChaserIndex : Race.Index
+blankedChaserIndex =
+    { lapCompletions = ChangePoints.fromList [ ( Instant.fromDuration 6000, 1 ), ( Instant.fromDuration 6500, 2 ) ]
+    , bestTimeChanges =
+        { fastestLapTime = changes [ { at = 6000, car = "1", lap = 1, time = 6000 }, { at = 6500, car = "2", lap = 1, time = 6500 } ]
+        , fastestSectors =
+            { s1 = changes [ { at = 6000, car = "1", lap = 1, time = 1000 } ]
+            , s2 = changes [ { at = 6000, car = "1", lap = 1, time = 2000 } ]
+            , s3 = changes [ { at = 6000, car = "1", lap = 1, time = 3000 } ]
+            }
+        , fastestMiniSectors = []
+        }
+    , flagChanges = ChangePoints.empty
     }
 
 
