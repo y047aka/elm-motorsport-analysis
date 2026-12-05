@@ -1,7 +1,8 @@
 module Fixture.Class exposing (wec2025)
 
 {-| The class grid the 2025 season runs on, read off the compiled table rather
-than repeated, so a class a fixture carries is one the served grid lists.
+than repeated. `ClassGridTest` is what says the season has a grid at all: read
+this with none, every class here is `none`.
 
 @docs wec2025
 

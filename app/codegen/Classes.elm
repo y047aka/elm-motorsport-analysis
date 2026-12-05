@@ -8,7 +8,6 @@ Only the table is written; the lookup is `Motorsport.Class`'s `gridForSeason`, w
 
 -}
 
-import Char
 import Dict exposing (Dict)
 import Elm exposing (Expression)
 import Elm.Annotation as Type

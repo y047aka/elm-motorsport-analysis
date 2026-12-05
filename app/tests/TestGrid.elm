@@ -1,7 +1,8 @@
 module TestGrid exposing (wec2025)
 
 {-| The class grid the 2025 season runs on, read off the compiled table rather
-than repeated, so a class a test carries is one the served grid lists.
+than repeated. Read this with the season covered by no grid and every class here
+is `none`, which is what the app's standings and column tests then fail on.
 
 @docs wec2025
 

@@ -41,6 +41,8 @@ pub mod Motorsport.ClassFile {
         }
 
     /// The classes the season ran, and `None` when no grid is authored over it.
+    /// Two grids covering one season are refused by `app/codegen/Classes.elm`, so
+    /// the first match here is the only match.
     pub def classesForSeason(grids: List[Grid], season: Int32): Option[List[String]] =
         List.find(g -> covers(g, season), grids) |> Option.map(g -> g#classes)
 
