@@ -175,6 +175,32 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(stopsOf(
             TimelineFeed.posts(drivenLapping(3 * 60 * 1000), stops)) == 3 :: Nil)
 
+    /// A stop the lane kept longer than the field took a lap is the car's own delay: it stands
+    /// as a post of its own, headed as what it was, and the wave closes over it.
+    @Test
+    def aStopTheLaneKeepsStandsApartFromTheWave(): Unit \ Assert =
+        let f = {
+            drivers = Map.insert(("5", 13), "Driver 5",
+                Map.insert(("6", 13), "Driver 6",
+                    Map.insert(("8", 13), "Driver 8", Map.empty()))),
+            lanes   = Map.insert(("5", 13), Util.Duration.fromMillis(30000),
+                Map.insert(("6", 13), Util.Duration.fromMillis(90000),
+                    Map.insert(("8", 13), Util.Duration.fromMillis(30000), Map.empty()))),
+            classes = Map.empty(),
+            raceLaps = lapsRunning(60 * 1000)
+        };
+        let posts = TimelineFeed.posts(f,
+            stopAt(600000, "5", 12) :: stopAt(615000, "6", 12) :: stopAt(625000, "8", 12) :: Nil);
+        Assert.assertTrue(List.map(p -> p#elapsed, posts) ==
+            Util.Duration.fromMillis(600000) :: Util.Duration.fromMillis(615000) :: Nil);
+        Assert.assertTrue(List.map(p -> p#headline, posts) == "Pit Stop" :: "Long Stop" :: Nil);
+        Assert.assertTrue(stopsOf(posts) == 2 :: 1 :: Nil);
+        Assert.assertTrue(writtenAll(List.map(p -> p#body, posts)) == writtenAll(
+            Some(Node.PitWindow(stop("5", 600000, { lap = 12, laneTime = ms(30000), cameInUnder = None, driver = "Driver 5" }) ::
+                stop("8", 625000, { lap = 12, laneTime = ms(30000), cameInUnder = None, driver = "Driver 8" }) :: Nil)) ::
+            Some(Node.PitWindow(stop("6", 615000, { lap = 12, laneTime = ms(90000), cameInUnder = None, driver = "Driver 6" }) :: Nil)) ::
+            Nil))
+
     /// A window closes when the lane falls quiet, or when it has run a lap and a half --
     /// and a lap and a half of a field that laps in three minutes holds the five stops a
     /// stint end arrives over.

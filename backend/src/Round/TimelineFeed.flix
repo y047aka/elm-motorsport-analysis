@@ -194,7 +194,8 @@ pub mod Round.TimelineFeed {
     ///
     /// The field's stops, its battles and its finishes are the exceptions. The stops are posted
     /// a window at a time: a window's post stands at its first stop's crossing and holds every
-    /// stop of the wave, a lone stop being a window of one. The battles are posted a train at a
+    /// stop of the wave, a lone stop being a window of one, and a stop the lane kept longer than
+    /// the field took a lap standing as a post of its own. The battles are posted a train at a
     /// time, the same way. The finishes are one post, the chequered flag's, standing at the
     /// first car's crossing and holding every car that took the flag. Which of them the app
     /// shows, its race clock decides.
@@ -206,15 +207,17 @@ pub mod Round.TimelineFeed {
             List.filterMap(windowPost(f), groupStops(f, List.filterMap(inWindow, postings))) :::
             List.filterMap(trainPost, groupChases(List.filterMap(inTrain, postings))) :::
             Option.toList(flagPost(List.filterMap(atFlag, postings))) :::
-            List.filterMap(alonePost(asides), postings);
+            List.filterMap(alonePost(f, asides), postings);
         List.map(snd, List.sortBy(fst, posted))
 
     /// Which post an event is part of, decided once for every event: a stop is its window's,
-    /// a battle its train's and a finish the chequered flag's, and every other event is a post
-    /// of its own. Each is read off the event here, beside its `seq`, the order it holds in the timeline.
+    /// unless the lane kept it, a battle its train's and a finish the chequered flag's, and
+    /// every other event is a post of its own. Each is read off the event here, beside its
+    /// `seq`, the order it holds in the timeline.
     enum Posting {
         case Alone(Int32, Detailed)
         case InWindow(SeqStop)
+        case Delayed(SeqStop)
         case InTrain(SeqChase)
         case AtFlag(Int32, Finisher)
     }
@@ -224,7 +227,8 @@ pub mod Round.TimelineFeed {
         let event = detailed#event;
         match event#eventType {
             case EventType.Of(carNumber, CarEvent.PitStop) =>
-                Posting.InWindow({ seq = seq, carNumber = carNumber, enteredAt = event#elapsed, lap = event#lap })
+                let stop = { seq = seq, carNumber = carNumber, enteredAt = event#elapsed, lap = event#lap };
+                if (isDelay(f, stop)) Posting.Delayed(stop) else Posting.InWindow(stop)
             case EventType.Of(chasing, CarEvent.Battle(ahead, ms)) =>
                 Posting.InTrain({ seq = seq, chase = {
                     carNumber   = chasing,
@@ -257,10 +261,22 @@ pub mod Round.TimelineFeed {
             case _                            => None
         }
 
-    def alonePost(asides: Map[Int32, Aside], posting: Posting): Option[(Int32, Post)] =
+    def alonePost(f: LapFacts, asides: Map[Int32, Aside], posting: Posting): Option[(Int32, Post)] =
         match posting {
-            case Posting.Alone(seq, item) => Some((seq, post(Map.get(seq, asides), item)))
-            case _                     => None
+            case Posting.Alone(seq, item)  => Some((seq, post(Map.get(seq, asides), item)))
+            case Posting.Delayed(stop)     => Some((stop#seq, delayPost(f, stop)))
+            case _                         => None
+        }
+
+    /// The post a stop the lane kept is: headed as what it was rather than as a stop the field
+    /// made, and holding the one stop, so the app draws the car's class and the lane's time the
+    /// way it draws a window of one.
+    def delayPost(f: LapFacts, stop: SeqStop): Post =
+        {
+            elapsed  = stop#enteredAt,
+            headline = "Long Stop",
+            car      = None,
+            body     = Some(Node.PitWindow(stopOf(f, stop) :: Nil))
         }
 
     /// What an event posted on its own reads off the events around it, which its own row does
@@ -422,6 +438,16 @@ pub mod Round.TimelineFeed {
 
     // ----------------------------------------------------------- pit windows
 
+    /// A stop the lane kept longer than the field took a lap is the car's own delay, not a stop
+    /// the field made: it stands as a post of its own, and the wave closes over it.
+    ///
+    /// The field's lap is what the lane's time is measured against, and no fixed number. A
+    /// field boxing under a safety car queues in the lane, where twenty-odd ordinary stops run
+    /// past three minutes; the field's lap doubles with them.
+    def isDelay(f: LapFacts, stop: SeqStop): Bool =
+        let lane = Util.Duration.millis((stopBetween(f, stop#carNumber, stop#lap))#laneTime);
+        lane > fieldLapMillis(f, Util.Duration.millis(stop#enteredAt))
+
     /// The stops gathered into windows, oldest window first.
     def groupStops(f: LapFacts, stops: List[SeqStop]): List[List[SeqStop]] =
         // The windows so far: newest window first, and within it newest stop first.
@@ -455,13 +481,16 @@ pub mod Round.TimelineFeed {
             case _                           => false
         }
 
+    /// One stop of a window, as the post writes it.
+    def stopOf(f: LapFacts, stop: SeqStop): Stop =
+        { carNumber = stop#carNumber, enteredAt = stop#enteredAt, laps = stopBetween(f, stop#carNumber, stop#lap) }
+
     /// The post a window is: its first stop's instant, and the whole wave. Every window is
     /// headed alike, however many stops it holds: the app reveals the stops one by one, and a
     /// headline that said how many were coming would say it before they came.
     def windowPost(f: LapFacts, window: List[SeqStop]): Option[(Int32, Post)] =
         groupPost("Pit Stop", stop -> stop#seq, stop -> stop#enteredAt,
-            stops -> Node.PitWindow(List.map(stop ->
-                { carNumber = stop#carNumber, enteredAt = stop#enteredAt, laps = stopBetween(f, stop#carNumber, stop#lap) }, stops)),
+            stops -> Node.PitWindow(List.map(stopOf(f), stops)),
             window)
 
     /// The two laps a stop ran between, and what they say. The event stands at the crossing

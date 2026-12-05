@@ -273,14 +273,14 @@ shapes f =
 
 leMans : Shapes
 leMans =
-    { posts = 411
+    { posts = 434
     , carPosts = 53
     , headlinesAlone = 13
     , laps = 13
     , leadsTaken = 10
     , neutralisations = 12
     , neutralisationsLifted = 12
-    , windows = 271
+    , windows = 294
     , windowStops = 1896
     , windowStopsHandedOver = 611
     , finishes = 1
@@ -296,14 +296,14 @@ leMans =
 
 cota : Shapes
 cota =
-    { posts = 207
+    { posts = 209
     , carPosts = 131
     , headlinesAlone = 8
     , laps = 7
     , leadsTaken = 4
     , neutralisations = 9
     , neutralisationsLifted = 9
-    , windows = 51
+    , windows = 53
     , windowStops = 179
     , windowStopsHandedOver = 67
     , finishes = 1
