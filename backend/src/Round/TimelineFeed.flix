@@ -118,11 +118,13 @@ pub mod Round.TimelineFeed {
     }
 
     /// What a post reads off the round beside its event: who drove each of a car's laps,
-    /// how long the lane took on each of a car's out-laps, and which class each car runs in.
+    /// how long the lane took on each of a car's out-laps, which class each car runs in,
+    /// and how long a lap of the field took.
     pub type alias LapFacts = {
-        drivers = Map[(String, Int32), String],
-        lanes   = Map[(String, Int32), Duration],
-        classes = Map[String, String]
+        drivers  = Map[(String, Int32), String],
+        lanes    = Map[(String, Int32), Duration],
+        classes  = Map[String, String],
+        raceLaps = List[(Duration, Duration)]
     }
 
     pub def lapFacts(laps: List[Placed]): LapFacts =
@@ -138,13 +140,55 @@ pub mod Round.TimelineFeed {
                     }, Map.empty()),
             classes = laps
                 |> List.foldLeft((acc, placed) ->
-                    Map.insert(placed#lap#car#carNumber, placed#lap#car#class, acc), Map.empty())
+                    Map.insert(placed#lap#car#carNumber, placed#lap#car#class, acc), Map.empty()),
+            raceLaps = raceLaps(laps)
         }
 
-    /// How far behind the stop before it a stop may stand and still be the same window.
-    /// The field stops in waves.
-    def gapMillis(): Int32 =
-        30 * 1000
+    /// The race lap counter: each lap's first crossing beside how long that lap took.
+    /// The counter reads the leading car's laps, so a step is how long a lap of the field
+    /// takes where it stands. A step is held to twice the round's median step, as
+    /// `Round.Timeline.cars` holds a last lap to twice its car's quickest; the last lap
+    /// takes the median, its next crossing never having come.
+    def raceLaps(laps: List[Placed]): List[(Duration, Duration)] =
+        let begins =
+            List.foldLeft((acc, placed) ->
+                let at = Util.Duration.millis(placed#lap#elapsed);
+                match Map.get(placed#lap#lapNumber, acc) {
+                    case Some(earlier) => Map.insert(placed#lap#lapNumber, Int32.min(earlier, at), acc)
+                    case None          => Map.insert(placed#lap#lapNumber, at, acc)
+                }, Map.empty(), laps)
+            |> Map.toList
+            |> List.map(snd);
+        let steps = List.zip(begins, List.drop(1, begins)) |> List.map(match (a, b) -> b - a);
+        let middle = median(steps);
+        let held = List.map(step -> Int32.min(step, 2 * middle), steps);
+        List.zip(
+            List.map(Util.Duration.fromMillis, begins),
+            List.map(Util.Duration.fromMillis, held ::: middle :: Nil))
+
+    /// The middle of the sorted readings, either middle of an even list counting as one.
+    def median(steps: List[Int32]): Int32 =
+        let sorted = List.sortBy(x -> x, steps);
+        List.nth(List.length(sorted) / 2, sorted) |> Option.getWithDefault(0)
+
+    /// How long a lap of the field took at `at`: the step of the race lap the moment falls
+    /// on. A moment before the counter opens takes the first lap's step.
+    def fieldLapMillis(f: LapFacts, at: Int32): Int32 =
+        let reached = List.takeWhile(each -> Util.Duration.millis(fst(each)) <= at, f#raceLaps);
+        let step = match (List.last(reached), List.head(f#raceLaps)) {
+            case (Some((_, d)), _)    => d
+            case (None, Some((_, d))) => d
+            case (None, None)         => bug!("no race lap reaches ${at}: the round's laps open the counter")
+        };
+        Util.Duration.millis(step)
+
+    /// How long the lane may stay quiet and still be the same wave, and how wide a wave
+    /// may get -- both off the lap the field was running where the stop falls.
+    def gapMillis(lap: Int32): Int32 =
+        lap / 2
+
+    def spanMillis(lap: Int32): Int32 =
+        lap + lap / 2
 
     /// One post per thing that happened, in the timeline's order.
     ///
@@ -159,7 +203,7 @@ pub mod Round.TimelineFeed {
         let postings = List.map(postingOf(f), items);
         let asides = asidesOf(f, items);
         let posted =
-            List.filterMap(windowPost(f), groupStops(List.filterMap(inWindow, postings))) :::
+            List.filterMap(windowPost(f), groupStops(f, List.filterMap(inWindow, postings))) :::
             List.filterMap(trainPost, groupChases(List.filterMap(inTrain, postings))) :::
             Option.toList(flagPost(List.filterMap(atFlag, postings))) :::
             List.filterMap(alonePost(asides), postings);
@@ -379,9 +423,9 @@ pub mod Round.TimelineFeed {
     // ----------------------------------------------------------- pit windows
 
     /// The stops gathered into windows, oldest window first.
-    def groupStops(stops: List[SeqStop]): List[List[SeqStop]] =
+    def groupStops(f: LapFacts, stops: List[SeqStop]): List[List[SeqStop]] =
         // The windows so far: newest window first, and within it newest stop first.
-        List.foldLeft(gatherStop, Nil, stops) |> List.map(List.reverse) |> List.reverse
+        List.foldLeft(gatherStop(f), Nil, stops) |> List.map(List.reverse) |> List.reverse
 
     /// A stop's event as the windows are gathered: its `seq`, the order it holds in the timeline,
     /// which car, its crossing into the lane, and the lap the event names.
@@ -392,21 +436,23 @@ pub mod Round.TimelineFeed {
         lap       = Option[Int32]
     }
 
-    def gatherStop(events: List[List[SeqStop]], stop: SeqStop): List[List[SeqStop]] =
-        match events {
+    def gatherStop(f: LapFacts): (List[List[SeqStop]], SeqStop) -> List[List[SeqStop]] =
+        (events, stop) -> match events {
             case Nil        => (stop :: Nil) :: Nil
             case open :: up =>
-                if (joins(stop, open)) (stop :: open) :: up else (stop :: Nil) :: open :: up
+                if (joins(f, stop, open)) (stop :: open) :: up else (stop :: Nil) :: open :: up
         }
 
-    /// The stops arrive in the timeline's order, so the open window's newest stop is the stop
-    /// nearest the one being placed.
-    def joins(stop: SeqStop, open: List[SeqStop]): Bool =
-        match List.head(open) {
-            case Some(before) =>
+    /// The stops arrive in the timeline's order, so the open window's newest stop is the
+    /// stop nearest the one being placed.
+    def joins(f: LapFacts, stop: SeqStop, open: List[SeqStop]): Bool =
+        match (List.head(open), List.last(open)) {
+            case (Some(before), Some(since)) =>
                 let at = Util.Duration.millis(stop#enteredAt);
-                at - Util.Duration.millis(before#enteredAt) <= gapMillis()
-            case None         => false
+                let lap = fieldLapMillis(f, at);
+                at - Util.Duration.millis(before#enteredAt) <= gapMillis(lap)
+                    and at - Util.Duration.millis(since#enteredAt) <= spanMillis(lap)
+            case _                           => false
         }
 
     /// The post a window is: its first stop's instant, and the whole wave. Every window is

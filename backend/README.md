@@ -88,7 +88,7 @@ It also fixes the order events sharing an instant come back in: `List.sortBy` is
 
 `Round.Laps` reads where the car stood in the field as it crossed the line with a window beside the lap.
 
-`Round.TimelineFeed` says the timeline again as an A2UI surface for the app's timeline column, arranged out of the components of `data/a2ui/timeline.catalog.json`; its header says what has to move with that catalog. The field's stops are folded there into pit windows, so the file holds one post per wave rather than one per stop: Le Mans 2025's 1,896 stops become 815 windows, 395 of them a lone stop, and the round's 2,091 events 955 posts.
+`Round.TimelineFeed` says the timeline again as an A2UI surface for the app's timeline column, arranged out of the components of `data/a2ui/timeline.catalog.json`; its header says what has to move with that catalog. The field's stops are folded there into pit windows, so the file holds one post per wave rather than one per stop: Le Mans 2025's 1,896 stops become 271 windows, 42 of them a lone stop, and the round's 2,091 events 411 posts.
 The field's finishes are folded the same way into one post, the chequered flag's, which stands at the first car's crossing and holds every car that took the flag.
 `Round.Cars` and `Round.Drivers` say when a round is loaded by halves: a car with laps and no `cars` row, or a seat with none in `car_drivers`, is reported rather than written out as a car with no name.
 

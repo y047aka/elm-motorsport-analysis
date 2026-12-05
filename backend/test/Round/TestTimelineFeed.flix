@@ -17,7 +17,15 @@ pub mod Round.TestTimelineFeed {
     use Round.TimelineDetail
     use Util.Duration.Duration
 
-    def noField(): TimelineFeed.LapFacts = { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty() }
+    /// The race lap counter of a field running `lapMillis` a lap from the start, far
+    /// enough to reach every moment the tests post at. The window thresholds are read
+    /// off it, so a test's seconds mean what they mean against a lap.
+    def lapsRunning(lapMillis: Int32): List[(Duration, Duration)] =
+        List.map(n -> (Util.Duration.fromMillis(n * lapMillis), Util.Duration.fromMillis(lapMillis)),
+            List.range(0, 120))
+
+    def noField(): TimelineFeed.LapFacts =
+        { drivers = Map.empty(), lanes = Map.empty(), classes = Map.empty(), raceLaps = lapsRunning(60 * 1000) }
 
     /// A post's body as it is written, which is what two bodies are compared by: see `Node`.
     def written(body: Option[Node]): Option[Json] =
@@ -99,7 +107,8 @@ pub mod Round.TestTimelineFeed {
         let f = {
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty())),
             lanes   = Map.insert(("7", 2), Util.Duration.fromMillis(30000), Map.empty()),
-            classes = Map.empty()
+            classes = Map.empty(),
+            raceLaps = lapsRunning(60 * 1000)
         };
         match TimelineFeed.posts(f, stopAt(0, "7", 1) :: Nil) {
             case p :: Nil => Assert.assertTrue(written(p#body) == written(Some(Node.PitWindow(
@@ -117,14 +126,18 @@ pub mod Round.TestTimelineFeed {
 
     /// A field whose cars 5 to 9 name a driver and a lane's time on every lap up to the
     /// twentieth, as the feed names the driver of every lap and the round times every stop: a
-    /// stop reads its out-lap.
-    def driven(): TimelineFeed.LapFacts =
+    /// stop reads its out-lap. The field runs `lapMillis` a lap.
+    def drivenLapping(lapMillis: Int32): TimelineFeed.LapFacts =
         let laps = List.range(5, 10) |> List.flatMap(car -> List.range(1, 21) |> List.map(lap -> ("${car}", lap)));
         {
             drivers = laps |> List.map(at -> (at, "Driver ${fst(at)}")) |> List.toMap,
             lanes   = laps |> List.map(at -> (at, Util.Duration.fromMillis(30000))) |> List.toMap,
-            classes = Map.empty()
+            classes = Map.empty(),
+            raceLaps = lapsRunning(lapMillis)
         }
+
+    def driven(): TimelineFeed.LapFacts =
+        drivenLapping(60 * 1000)
 
     def stopsOf(posts: List[TimelineFeed.Post]): List[Int32] =
         posts |> List.map(p -> match p#body {
@@ -153,11 +166,21 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
             ("Pit Stop", None) :: ("Pit Stop", None) :: Nil)
 
-    /// A window closes only when the lane falls quiet: a stop within the gap of the one before
-    /// joins the wave however long that wave has already run.
+    /// The same stops are two waves where the field laps in a minute -- half a lap of
+    /// quiet is then thirty seconds -- and one wave where it laps in three.
+    @Test
+    def theGapIsTheLapTheFieldIsRunning(): Unit \ Assert =
+        let stops = stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil;
+        Assert.assertTrue(stopsOf(TimelineFeed.posts(driven(), stops)) == 2 :: 1 :: Nil);
+        Assert.assertTrue(stopsOf(
+            TimelineFeed.posts(drivenLapping(3 * 60 * 1000), stops)) == 3 :: Nil)
+
+    /// A window closes when the lane falls quiet, or when it has run a lap and a half --
+    /// and a lap and a half of a field that laps in three minutes holds the five stops a
+    /// stint end arrives over.
     @Test
     def aWaveTheFieldKeepsJoiningStaysOneWindow(): Unit \ Assert =
-        let posts = TimelineFeed.posts(driven(),
+        let posts = TimelineFeed.posts(drivenLapping(3 * 60 * 1000),
             stopAt(0, "5", 3) :: stopAt(29000, "6", 3) :: stopAt(58000, "7", 4) ::
             stopAt(87000, "8", 4) :: stopAt(95000, "9", 4) :: Nil);
         Assert.assertTrue(stopsOf(posts) == 5 :: Nil)
@@ -168,7 +191,8 @@ pub mod Round.TestTimelineFeed {
         let f = {
             drivers = Map.insert(("8", 13), "Antonio FUOCO", Map.empty()),
             lanes   = Map.insert(("8", 13), Util.Duration.fromMillis(41121), Map.empty()),
-            classes = Map.empty()
+            classes = Map.empty(),
+            raceLaps = lapsRunning(60 * 1000)
         };
         let posts = TimelineFeed.posts(f, stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(writtenAll(List.map(p -> p#body, posts)) == writtenAll(Some(Node.PitWindow(
@@ -182,7 +206,8 @@ pub mod Round.TestTimelineFeed {
             drivers = Map.insert(("12", 1), "Will STEVENS",
                 Map.insert(("12", 2), "Robin FRIJNS", Map.empty())),
             lanes   = Map.insert(("12", 2), Util.Duration.fromMillis(63000), Map.empty()),
-            classes = Map.empty()
+            classes = Map.empty(),
+            raceLaps = lapsRunning(60 * 1000)
         };
         let posts = TimelineFeed.posts(f, stopAt(95365, "12", 2) :: Nil);
         Assert.assertTrue(writtenAll(List.map(p -> p#body, posts)) == writtenAll(Some(Node.PitWindow(
@@ -198,7 +223,8 @@ pub mod Round.TestTimelineFeed {
                 Map.insert(("5", 13), "Rui ANDRADE",
                     Map.insert(("6", 12), "Norman NATO", Map.insert(("6", 13), "Norman NATO", Map.empty())))),
             lanes   = Map.insert(("5", 13), Util.Duration.fromMillis(41000), Map.insert(("6", 13), Util.Duration.fromMillis(42000), Map.empty())),
-            classes = Map.empty()
+            classes = Map.empty(),
+            raceLaps = lapsRunning(60 * 1000)
         };
         let stops = TimelineFeed.posts(f, stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: Nil)
             |> List.flatMap(p -> match p#body {
@@ -241,7 +267,7 @@ pub mod Round.TestTimelineFeed {
     /// The battles' cars, each with a driver on lap 1, the lap every battle here falls on.
     def racing(): TimelineFeed.LapFacts =
         let cars = "7" :: "8" :: "9" :: "46" :: "50" :: "51" :: "54" :: "81" :: Nil;
-        { drivers = cars |> List.map(c -> ((c, 1), driverOf(c))) |> List.toMap, lanes = Map.empty(), classes = Map.empty() }
+        { drivers = cars |> List.map(c -> ((c, 1), driverOf(c))) |> List.toMap, lanes = Map.empty(), classes = Map.empty(), raceLaps = lapsRunning(60 * 1000) }
 
     def bodies(events: List[TimelineDetail.Detailed]): List[Option[Json]] =
         TimelineFeed.posts(racing(), events) |> List.map(p -> written(p#body))
@@ -289,7 +315,8 @@ pub mod Round.TestTimelineFeed {
         let f = {
             drivers = Map.empty(),
             lanes   = Map.empty(),
-            classes = List.toMap(("7", "HYPERCAR") :: ("8", "HYPERCAR") :: ("92", "LMGT3") :: Nil)
+            classes = List.toMap(("7", "HYPERCAR") :: ("8", "HYPERCAR") :: ("92", "LMGT3") :: Nil),
+            raceLaps = lapsRunning(60 * 1000)
         };
         let beats = TimelineFeed.posts(f,
             timedFastestLap(1000, "7", 90000) ::

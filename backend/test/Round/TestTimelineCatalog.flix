@@ -13,6 +13,7 @@ pub mod Round.TestTimelineCatalog {
     use Round.Render
     use Round.TimelineDetail.{Detail, Detailed, Rated}
     use Round.TimelineFeed
+    use Util.Duration.Duration
     use Util.Files
     use Util.Json.Json
 
@@ -289,6 +290,12 @@ pub mod Round.TestTimelineCatalog {
     def at(ms: Int32, eventType: EventType, lap: Option[Int32]): Detailed =
         { event = { elapsed = Util.Duration.fromMillis(ms), eventType = eventType, lap = lap }, detail = None }
 
+    /// The race lap counter of a field running a minute a lap, so the window's gap is
+    /// the thirty seconds the stops below are written against.
+    def lapsRunning(): List[(Duration, Duration)] =
+        List.map(n -> (Util.Duration.fromMillis(n * 60 * 1000), Util.Duration.fromMillis(60 * 1000)),
+            List.range(0, 120))
+
     /// One of every component the feed can write: the start, its name alone, a safety car the green flag lifted and a full course yellow the race ended under, a car on the grid and one off it, a car retiring and one taking the lead, a fastest lap timed to the sector and to the mini-sector, a battle three cars long, a pit window whose stop changed driver standing beside one that kept its driver, and windows of a lone stop, one that changed driver too and one that kept its driver.
     def everyKindOfPost(): List[TimelineFeed.Post] =
         let f = {
@@ -304,7 +311,8 @@ pub mod Round.TestTimelineCatalog {
             lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000),
                 Map.insert(("8", 4), Util.Duration.fromMillis(22000),
                     Map.insert(("7", 21), Util.Duration.fromMillis(23000), Map.empty()))),
-            classes = Map.insert("7", "HYPERCAR", Map.empty())
+            classes = Map.insert("7", "HYPERCAR", Map.empty()),
+            raceLaps = lapsRunning()
         };
         TimelineFeed.posts(f,
             at(0, EventType.RaceStart, None) ::
