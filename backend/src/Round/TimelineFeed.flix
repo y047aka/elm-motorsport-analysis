@@ -441,9 +441,10 @@ pub mod Round.TimelineFeed {
     /// A stop the lane kept longer than the field took a lap is the car's own delay, not a stop
     /// the field made: it stands as a post of its own, and the wave closes over it.
     ///
-    /// The field's lap is what the lane's time is measured against, and no fixed number. A
-    /// field boxing under a safety car queues in the lane, where twenty-odd ordinary stops run
-    /// past three minutes; the field's lap doubles with them.
+    /// `pitTime` is no measure of how long a car sat: over Le Mans 2025's 1,896 stops it and the pit lap's excess over that car's clean laps agree within nine seconds, r 0.99, so whatever slowed the lap is charged to the lane.
+    /// A field pitting under a safety car slows its lap by half, and twenty-odd ordinary stops there read 181 to 232 seconds.
+    /// `PITREF_time`, the one column near the service itself, never passes 27 seconds, not even on the stop that ran eighty minutes.
+    /// The field's lap is read off the same laps, so it doubles when the lane's time does -- a like-for-like escape, not a mechanism.
     def isDelay(f: LapFacts, stop: SeqStop): Bool =
         let lane = Util.Duration.millis((stopBetween(f, stop#carNumber, stop#lap))#laneTime);
         lane > fieldLapMillis(f, Util.Duration.millis(stop#enteredAt))
