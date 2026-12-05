@@ -155,20 +155,20 @@ pub mod Round.TestTimelineFeed {
             case _                           => 0
         })
 
-    /// A stop within the gap of the one before joins its window, and the window stands at
-    /// the first of them: when the wave began is the news.
+    /// A stop turning in while a car is still down the lane joins its window, and the window
+    /// stands at the first of them: when the wave began is the news.
     @Test
-    def stopsWithinAGapAreOneWindowAtTheirFirstTurn(): Unit \ Assert =
+    def stopsWhileTheLaneIsHeldAreOneWindowAtTheirFirstTurn(): Unit \ Assert =
         let posts = TimelineFeed.posts(driven(("5", 12, 600000, 30000) :: ("6", 12, 620000, 30000) :: ("8", 12, 645000, 30000) :: Nil),
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(645000, "8", 12) :: Nil);
         Assert.assertTrue(List.length(posts) == 1);
         Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(600000) :: Nil);
         Assert.assertTrue(stopsOf(posts) == 3 :: Nil)
 
-    /// A stop beyond the gap opens its own window. A window is headed alike however many
-    /// stops it holds, so its headline says nothing of the stops still to come.
+    /// A stop turning in after the lane is free opens its own window. A window is headed alike
+    /// however many stops it holds, so its headline says nothing of the stops still to come.
     @Test
-    def aStopBeyondTheGapOpensAWindowHeadedAlike(): Unit \ Assert =
+    def aStopAfterTheLaneIsFreeOpensAWindowHeadedAlike(): Unit \ Assert =
         let posts = TimelineFeed.posts(driven(("5", 12, 600000, 30000) :: ("6", 12, 620000, 30000) :: ("8", 12, 680000, 30000) :: Nil),
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(600000) :: Util.Duration.fromMillis(680000) :: Nil);
@@ -176,15 +176,20 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
             ("Pit Stop", None) :: ("Pit Stop", None) :: Nil)
 
-    /// The same stops are two waves where the field laps in a minute -- half a lap of
-    /// quiet is then thirty seconds -- and one wave where it laps in three.
+    /// It is the lane that gathers the wave, and no reading of how fast the field laps: the same
+    /// three stops are two waves however long the field's lap is, and the third joins as soon as
+    /// a car is still down the lane when it turns in.
     @Test
-    def theGapIsTheLapTheFieldIsRunning(): Unit \ Assert =
+    def theLaneIsWhatGathersTheWave(): Unit \ Assert =
         let stops = stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil;
-        let turns = ("5", 12, 600000, 30000) :: ("6", 12, 620000, 30000) :: ("8", 12, 680000, 30000) :: Nil;
-        Assert.assertTrue(stopsOf(TimelineFeed.posts(driven(turns), stops)) == 2 :: 1 :: Nil);
+        let quiet = ("5", 12, 600000, 30000) :: ("6", 12, 620000, 30000) :: ("8", 12, 680000, 30000) :: Nil;
+        Assert.assertTrue(stopsOf(TimelineFeed.posts(driven(quiet), stops)) == 2 :: 1 :: Nil);
         Assert.assertTrue(stopsOf(
-            TimelineFeed.posts(drivenLapping(3 * 60 * 1000, turns), stops)) == 3 :: Nil)
+            TimelineFeed.posts(drivenLapping(3 * 60 * 1000, quiet), stops)) == 2 :: 1 :: Nil);
+        // Car 6 keeps the lane until 11:20, so car 8 turns into a lane still held.
+        let held = ("5", 12, 600000, 30000) :: ("6", 12, 620000, 80000) :: ("8", 12, 680000, 30000) :: Nil;
+        Assert.assertTrue(stopsOf(
+            TimelineFeed.posts(drivenLapping(2 * 60 * 1000, held), stops)) == 3 :: Nil)
 
     /// The lane gathers the wave, not the crossing that opened the pit lap: two cars a lap of
     /// crossings apart turn in together and are one wave, standing at the turn they share, while

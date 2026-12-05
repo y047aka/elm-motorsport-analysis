@@ -191,14 +191,6 @@ pub mod Round.TimelineFeed {
         };
         Util.Duration.millis(step)
 
-    /// How long the lane may stay quiet and still be the same wave, and how wide a wave
-    /// may get -- both off the lap the field was running where the stop falls.
-    def gapMillis(lap: Int32): Int32 =
-        lap / 2
-
-    def spanMillis(lap: Int32): Int32 =
-        lap + lap / 2
-
     /// One post per thing that happened, in the timeline's order.
     ///
     /// The field's stops, its battles and its finishes are the exceptions. The stops are posted
@@ -214,7 +206,7 @@ pub mod Round.TimelineFeed {
         let asides = asidesOf(f, items);
         let stops = List.filterMap(inWindow, postings) |> List.sortBy(inTurn);
         let posted =
-            List.filterMap(windowPost(f), groupStops(f, stops)) :::
+            List.filterMap(windowPost(f), groupStops(stops)) :::
             List.filterMap(trainPost, groupChases(List.filterMap(inTrain, postings))) :::
             Option.toList(flagPost(List.filterMap(atFlag, postings))) :::
             List.filterMap(alonePost(f, asides), postings);
@@ -468,9 +460,9 @@ pub mod Round.TimelineFeed {
         kept > fieldLapMillis(f, Util.Duration.millis(stop#laneFrom))
 
     /// The stops gathered into windows, oldest window first.
-    def groupStops(f: LapFacts, stops: List[SeqStop]): List[List[SeqStop]] =
+    def groupStops(stops: List[SeqStop]): List[List[SeqStop]] =
         // The windows so far: newest window first, and within it newest stop first.
-        List.foldLeft(gatherStop(f), Nil, stops) |> List.map(List.reverse) |> List.reverse
+        List.foldLeft(gatherStop, Nil, stops) |> List.map(List.reverse) |> List.reverse
 
     /// A stop's event as the windows are gathered: its `seq`, the order it holds in the timeline,
     /// which car, the lap the event names, and the lane it occupies. The event stands at the
@@ -499,28 +491,23 @@ pub mod Round.TimelineFeed {
                 }
         }
 
-    def gatherStop(f: LapFacts): (List[List[SeqStop]], SeqStop) -> List[List[SeqStop]] =
-        (events, stop) -> match events {
+    def gatherStop(events: List[List[SeqStop]], stop: SeqStop): List[List[SeqStop]] =
+        match events {
             case Nil        => (stop :: Nil) :: Nil
             case open :: up =>
-                if (joins(f, stop, open)) (stop :: open) :: up else (stop :: Nil) :: open :: up
+                if (joins(stop, open)) (stop :: open) :: up else (stop :: Nil) :: open :: up
         }
 
     def inTurn(stop: SeqStop): (Duration, Int32) =
         (stop#laneFrom, stop#seq)
 
-    /// The stops arrive in the order of their turn into the lane -- a car whose event came first
-    /// can turn in last -- so the open window's newest stop is the stop nearest the one being
-    /// placed.
-    def joins(f: LapFacts, stop: SeqStop, open: List[SeqStop]): Bool =
-        match (List.head(open), List.last(open)) {
-            case (Some(before), Some(since)) =>
-                let at = Util.Duration.millis(stop#laneFrom);
-                let lap = fieldLapMillis(f, at);
-                at - Util.Duration.millis(before#laneFrom) <= gapMillis(lap)
-                    and at - Util.Duration.millis(since#laneFrom) <= spanMillis(lap)
-            case _                           => false
-        }
+    /// The lane is what gathers the wave: a stop joins the one in progress while a car is still
+    /// down it -- it turns in before the last car there came back over the line. The stops arrive
+    /// in the order of their turn in, and the lane a stop occupies may end after those of the
+    /// stops behind it, so the lane still held is the latest crossing of the window.
+    def joins(stop: SeqStop, open: List[SeqStop]): Bool =
+        Util.Duration.millis(stop#laneFrom)
+            <= List.foldLeft((b, s) -> Int32.max(b, Util.Duration.millis(s#laneTo)), 0, open)
 
     /// One stop of a window, as the post writes it.
     def stopOf(f: LapFacts, stop: SeqStop): Stop =
