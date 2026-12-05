@@ -141,13 +141,10 @@ pub mod Round.TimelineFeed {
                     Map.insert(placed#lap#car#carNumber, placed#lap#car#class, acc), Map.empty())
         }
 
-    /// How far behind the stop before it a stop may stand and still be the same window,
-    /// and how wide a window may get. The field stops in waves.
+    /// How far behind the stop before it a stop may stand and still be the same window.
+    /// The field stops in waves.
     def gapMillis(): Int32 =
         30 * 1000
-
-    def spanMillis(): Int32 =
-        90 * 1000
 
     /// One post per thing that happened, in the timeline's order.
     ///
@@ -402,14 +399,14 @@ pub mod Round.TimelineFeed {
                 if (joins(stop, open)) (stop :: open) :: up else (stop :: Nil) :: open :: up
         }
 
-    /// A stop joins the window open before it, not the window of the stop nearest it.
+    /// The stops arrive in the timeline's order, so the open window's newest stop is the stop
+    /// nearest the one being placed.
     def joins(stop: SeqStop, open: List[SeqStop]): Bool =
-        match (List.head(open), List.last(open)) {
-            case (Some(before), Some(since)) =>
+        match List.head(open) {
+            case Some(before) =>
                 let at = Util.Duration.millis(stop#enteredAt);
                 at - Util.Duration.millis(before#enteredAt) <= gapMillis()
-                    and at - Util.Duration.millis(since#enteredAt) <= spanMillis()
-            case _                           => false
+            case None         => false
         }
 
     /// The post a window is: its first stop's instant, and the whole wave. Every window is

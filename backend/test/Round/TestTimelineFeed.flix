@@ -153,14 +153,14 @@ pub mod Round.TestTimelineFeed {
         Assert.assertTrue(List.map(p -> (p#headline, p#car), posts) ==
             ("Pit Stop", None) :: ("Pit Stop", None) :: Nil)
 
-    /// A window closes ninety seconds after it opened, however steadily the stops keep
-    /// arriving: past that the reader is watching the next wave.
+    /// A window closes only when the lane falls quiet: a stop within the gap of the one before
+    /// joins the wave however long that wave has already run.
     @Test
-    def aWindowClosesNinetySecondsAfterItOpens(): Unit \ Assert =
+    def aWaveTheFieldKeepsJoiningStaysOneWindow(): Unit \ Assert =
         let posts = TimelineFeed.posts(driven(),
             stopAt(0, "5", 3) :: stopAt(29000, "6", 3) :: stopAt(58000, "7", 4) ::
             stopAt(87000, "8", 4) :: stopAt(95000, "9", 4) :: Nil);
-        Assert.assertTrue(stopsOf(posts) == 4 :: 1 :: Nil)
+        Assert.assertTrue(stopsOf(posts) == 5 :: Nil)
 
     /// A lone stop carries the lane's time as any window's stop does.
     @Test
