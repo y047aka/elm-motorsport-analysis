@@ -26,7 +26,7 @@ The feed is `;`-separated with a BOM'd header row — compare against a kept fil
 ## 2. Register the round in the calendar
 
 - `data/wec/calendar.json` — add the round to its season's `rounds`, **in the order the season ran them**; a new year is a new season at the front of `seasons` (newest first is the whole of what makes a season current). A season opens when it has data. The keys are `id`, `date` (`YYYY-MM-DD` — validated by the read), `name` (the prose name, `"6 Hours of Fuji"`) and `circuit` (the circuit's word, which must be a case of `Motorsport.Circuit` — an unknown word fails the read), and a duplicate id fails it too.
-- A genuinely new class grid (a category added, dropped, or moved in order) is a row of `data/wec/classes.json`, which `app/codegen` compiles into `Motorsport.Wec.Class`; a new era is that row plus an `Era` case, and a case the file gives no grid for fails the app's compile. A new season is nothing at all. A class name the era's grid does not list is not an error: the car reads as `none`.
+- A genuinely new class grid (a category added, dropped, or moved in order) is a row of `data/wec/classes.json`, which `app/codegen` compiles into `Generated.Wec.Class`. A grid covers a stretch of seasons (`from`, and `to` null up to the current season), so a new season is nothing at all. A class name the season's grid does not list is not an error: the car reads as `none`.
 
 ## 3. Load and export
 
@@ -52,7 +52,7 @@ SELECT DISTINCT manufacturer FROM entries;  -- against data/wec/manufacturers.js
 ```
 
 - **A manufacturer the hand-written table has no row for stops nothing** — the car keeps the feed's name and takes a colour from its number, and no build fails. Add a row to `data/wec/manufacturers.json`.
-- **A class no era ran is said by the load**, one line per car: `imola_6h: [car 10] class: 'LMGT3' is on no era's grid`. It reads `data/wec/classes.json`, the same file the app's grid is compiled from, and it names every era's classes rather than the round's own — which seasons an era covers is `Motorsport.Wec.Era`'s. A class that belongs to another era passes here and still reads as `none` app-side.
+- **A class the round's own season did not run is said by the load**, one line per car: `imola_6h: [car 10] class: 'LMGT3' is not on the 2026 grid`, and a season no grid covers is said once for the round: `cota_6h: class: no grid is authored over 2025`. It reads `data/wec/classes.json`, the same file the app's grid is compiled from, and checks against the grid of the round's own season.
 - **A Le Mans feed split other than fifteen mini-sectors** reads as `NoMiniSectors` (the load parses only the columns `Motorsport.MiniSector` names, so a split it does not name measures nothing) — check the mini-sector columns of a new-season Le Mans CSV before believing a round drawn without them.
 - **Whether the circuit's timing lines still stand** in a new season's map is what the geometry upstream is re-laid against; a map that moved its lines takes a geometry re-lay, and a moved geometry takes every tracker baseline it draws.
 
@@ -77,7 +77,7 @@ If a change grew the summary with a key the drawing chooses by, re-export the ke
 | `nix run .#flix-build && nix run .#flix-test` | the calendar file reads cleanly: `TestCalendarFile` fails a date that is no date, a circuit word nobody knows, and a duplicate id |
 | `nix run .#cli-run` | the round loads and exports with the rest; the integrity checks answer out of the rows |
 | `nix run .#serve-api` + `curl localhost:8080/api/wec/<season>/<id>.json` | the round is served, `track.circuit` names the word |
-| `nix run .#test` | the app decodes the new feed — classes, eras, mini-sectors |
+| `nix run .#test` | the app decodes the new feed — classes, mini-sectors |
 | `nix run .#test-vrt` | the top page lists the new round, so `top-page.png` needs a re-baseline on `nix run .#update-snapshots-ci` for any registered round — and for promoted or re-exported ones |
 
 ## Hazards

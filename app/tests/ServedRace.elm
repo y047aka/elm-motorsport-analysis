@@ -22,7 +22,7 @@ import Motorsport.Race as Race
 import Motorsport.Race.Car as Car
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
 import Motorsport.Replay as Replay
-import Motorsport.Wec.Era as Era
+import TestGrid
 import TestHelpers.ServedRound.LeMans24h as LeMans24h
 
 
@@ -41,16 +41,8 @@ are attached with, so the round is decoded whole rather than field by field.
 leMans24h : Round
 leMans24h =
     let
-        era =
-            case Era.fromSeason 2025 of
-                Just one ->
-                    one
-
-                Nothing ->
-                    Debug.todo "2025 is no era the grids are authored over"
-
         event =
-            case Decode.decodeString (Wec.eventDecoder era Generated.Manufacturer.Wec.table (always Nothing)) LeMans24h.summary of
+            case Decode.decodeString (Wec.eventDecoder TestGrid.wec2025 Generated.Manufacturer.Wec.table (always Nothing)) LeMans24h.summary of
                 Ok one ->
                     one
 

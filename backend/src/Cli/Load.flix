@@ -97,9 +97,9 @@ pub mod Cli.Load {
     /// left alone.
     def convertRounds(calendar: Motorsport.Calendar.Calendar, root: String, rounds: List[RoundRow]): Int32 \ {IO, Console, Sqlitefx.Db, SqlSavepoint, RawSql} =
         let tasks = FileTask.inputs(calendar, root);
-        let classes = classGrid();
+        let grids = classGrids();
         let summary = List.foldLeft(
-            (acc, task) -> match processFile(rounds, acc#numbered, task, classes) {
+            (acc, task) -> match processFile(rounds, acc#numbered, task, grids) {
                 case (Ok(loaded), numbered) =>
                     Console.println("${FileTask.label(task)}: Rows -> ${loaded#laps} laps,"
                         + " ${loaded#cars} cars, ${loaded#seats} seats,"
@@ -133,12 +133,12 @@ pub mod Cli.Load {
 
     /// The class table is read once, and a run that cannot read it says so once
     /// and checks nothing.
-    def classGrid(): Option[List[String]] \ {IO, Console} =
+    def classGrids(): Option[List[ClassFile.Grid]] \ {IO, Console} =
         match ClassFile.read(ClassFile.defaultPath()) {
-            case Err(e)   =>
+            case Err(e)     =>
                 Console.eprintln("Classes: could not check the class column (${e})");
                 None
-            case Ok(eras) => Some(ClassFile.allClasses(eras))
+            case Ok(grids)  => Some(grids)
         }
 
     /// The round's rows land together or not at all, and the numbering
@@ -152,13 +152,13 @@ pub mod Cli.Load {
         rounds: List[RoundRow],
         numbering: Numbered,
         task: FileTask.Input,
-        classes: Option[List[String]]
+        grids: Option[List[ClassFile.Grid]]
     ): (Result[CliError, Loaded], Numbered) \ {IO, Console, Sqlitefx.Db, SqlSavepoint, RawSql} =
         match CsvInput.read(task#inputPath) |> Result.flatMap(decode(task)) {
             case Err(e) => (Err(e), numbering)
             case Ok(rawLaps) =>
                 reportDisagreements(task, rawLaps);
-                reportUnknownClasses(task, rawLaps, classes);
+                reportUnknownClasses(task, rawLaps, grids);
                 let seats = CarDrivers.seats(rawLaps);
                 let (drivers, newDrivers) =
                     Drivers.add(numbering#drivers, seats |> List.map(s -> s#name));
@@ -236,21 +236,29 @@ pub mod Cli.Load {
             Round.Timeline.fromLaps(entry, Round.Summary.particulars(entry)#timeLimit)
         ))
 
-    /// A class the table lists on no era reaches the app as `none` and draws as
-    /// a car with no class, so it is said here, where the rows are still the
-    /// file's.
+    /// A class the season's own grid does not list reaches the app as `none` and
+    /// draws as a car with no class, so it is said here, where the rows are
+    /// still the file's.
     def reportUnknownClasses(
         task: FileTask.Input,
         rawLaps: List[RawLap],
-        known: Option[List[String]]
+        grids: Option[List[ClassFile.Grid]]
     ): Unit \ Console =
-        match known {
+        match grids {
             case None   => ()
-            case Some(names) =>
-                CarRow.firstMentions(rawLaps)
-                    |> List.filter(car -> not List.memberOf(car#class, names))
-                    |> List.forEach(car -> Console.eprintln(
-                        "${task#entry#id}: [car ${car#carNumber}] class: '${car#class}' is on no era's grid"))
+            case Some(gs) =>
+                match ClassFile.classesForSeason(gs, task#entry#season) {
+                    case None   =>
+                        Console.eprintln(
+                            "${task#entry#id}: class: no grid is authored over ${task#entry#season}")
+
+                    case Some(names) =>
+                        CarRow.firstMentions(rawLaps)
+                            |> List.filter(car -> not List.memberOf(car#class, names))
+                            |> List.forEach(car -> Console.eprintln(
+                                "${task#entry#id}: [car ${car#carNumber}] class: "
+                                    + "'${car#class}' is not on the ${task#entry#season} grid"))
+                }
         }
 
     /// As `reportDisagreements`, across the rounds of one season rather than

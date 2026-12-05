@@ -8,8 +8,7 @@ import Motorsport.Lap as Lap exposing (Lap)
 import Motorsport.Manufacturer as Manufacturer
 import Motorsport.Race.Car exposing (Car)
 import Motorsport.TestHelpers.Lap as TestLap
-import Motorsport.Wec.Class as WecClass
-import Motorsport.Wec.Era as Era
+import Fixture.Class as FixtureClass
 import Test exposing (Test, describe, test)
 
 
@@ -560,12 +559,12 @@ fractionOf reading =
 
 hypercar : Class
 hypercar =
-    Class.fromString (WecClass.grid Era.Gt3AsThirdClass) "HYPERCAR"
+    Class.fromString FixtureClass.wec2025 "HYPERCAR"
 
 
 lmp2 : Class
 lmp2 =
-    Class.fromString (WecClass.grid Era.Gt3AsThirdClass) "LMP2"
+    Class.fromString FixtureClass.wec2025 "LMP2"
 
 
 {-| Five cars of another class in the same race: enough to race, fewer than a class needs to

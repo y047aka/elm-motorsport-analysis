@@ -4,6 +4,7 @@ module Motorsport.Class exposing
     , classesOf
     , compare
     , fromString, toString
+    , gridForSeason
     , none
     , toColor
     )
@@ -15,6 +16,7 @@ module Motorsport.Class exposing
 @docs classesOf
 @docs compare
 @docs fromString, toString
+@docs gridForSeason
 @docs none
 @docs toColor
 
@@ -40,8 +42,8 @@ type Class
 lists them, each with the color it is drawn in.
 
 Which names and colors belong to which season is the series' own knowledge --
-[`Wec.Class`](Motorsport-Wec-Class#grid) supplies WEC's, and a class is only
-ever built off a grid.
+`data/wec/classes.json` supplies WEC's, [`gridForSeason`](#gridForSeason) picks
+the one a season runs on, and a class is only ever built off a grid.
 
 -}
 type alias Grid =
@@ -54,6 +56,33 @@ drawn black and sorts after every class that is.
 none : Class
 none =
     None
+
+
+{-| Which grid a season runs on, out of the grids a series has run: each covers
+the seasons `from` through `to`, and the newest one's `to` is `Nothing`, so a
+season the calendar has not reached yet still resolves.
+
+    gridForSeason [ { from = 2025, to = Nothing, grid = [ { name = "HYPERCAR", color = "red" } ] } ] 2030
+        --> Just [ { name = "HYPERCAR", color = "red" } ]
+
+A season no grid covers is `Nothing`, which is a season whose cars have no
+classes to be put in -- not a grid of its own to be invented at the read.
+
+    gridForSeason [ { from = 2025, to = Nothing, grid = [ { name = "HYPERCAR", color = "red" } ] } ] 2020
+        --> Nothing
+
+-}
+gridForSeason : List { from : Int, to : Maybe Int, grid : Grid } -> Int -> Maybe Grid
+gridForSeason grids season =
+    grids
+        |> List.filter (\entry -> covers entry.from entry.to season)
+        |> List.head
+        |> Maybe.map .grid
+
+
+covers : Int -> Maybe Int -> Int -> Bool
+covers from to season =
+    season >= from && Maybe.withDefault True (Maybe.map (\top -> season <= top) to)
 
 
 {-| Every class a grid lists, in the order it lists them. Never

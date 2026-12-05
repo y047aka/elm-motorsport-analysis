@@ -1,12 +1,10 @@
 module Classes exposing (main)
 
-{-| Writes `data/wec/classes.json` out as `Generated.Wec.Class`, the class grid every era ran, keyed by the era constructor `Motorsport.Wec.Era` names.
+{-| Writes `data/wec/classes.json` out as `Generated.Wec.Class`: every class grid, and the stretch of seasons each one covers.
 
 The file arrives as the flags: `elm-codegen run --flags-from`.
 
-The `grid` the module writes matches on every era, so an era the enum has and the
-file has no grid for fails the app's compile, and a grid the file names for no era
-fails it too.
+Only the table is written; the lookup is `Motorsport.Class`'s `gridForSeason`, written by hand. What this generator guarantees is the shape -- the seasons two grids cover never touch, and only the newest grid is open at its end, so a season resolves to one grid or to nothing.
 
 -}
 
@@ -14,20 +12,19 @@ import Char
 import Dict exposing (Dict)
 import Elm exposing (Expression)
 import Elm.Annotation as Type
-import Elm.Arg as Arg
-import Elm.Case as Case
 import Gen.CodeGen.Generate as Generate exposing (Error)
 import Json.Decode as Decode exposing (Decoder)
 
 
 type alias Flags =
     { colors : Dict String String
-    , eras : List Era
+    , grids : List Grid
     }
 
 
-type alias Era =
-    { era : String
+type alias Grid =
+    { from : Int
+    , to : Maybe Int
     , classes : List Class
     }
 
@@ -59,13 +56,14 @@ decoder : Decoder Flags
 decoder =
     Decode.map2 Flags
         (Decode.field "colors" (Decode.dict Decode.string))
-        (Decode.field "eras" (Decode.list eraDecoder))
+        (Decode.field "grids" (Decode.list gridDecoder))
 
 
-eraDecoder : Decoder Era
-eraDecoder =
-    Decode.map2 Era
-        (Decode.field "era" Decode.string)
+gridDecoder : Decoder Grid
+gridDecoder =
+    Decode.map3 Grid
+        (Decode.field "from" Decode.int)
+        (Decode.field "to" (Decode.nullable Decode.int))
         (Decode.field "classes" (Decode.list classDecoder))
 
 
@@ -86,41 +84,58 @@ failure title description =
 
 
 {-| Everything wrong with the table, so one run reports all of it.
-
-The era's word is the Elm constructor `Motorsport.Wec.Era` names, and the
-generator has no way to ask that enum what it holds: a word that is no
-constructor comes out as a module that does not compile, which is the same
-refusal the other direction gets from `grid`'s missing pattern.
-
 -}
 problems : Flags -> List Error
 problems flags =
-    List.concatMap (eraProblems flags) flags.eras ++ duplicateEras flags.eras
-
-
-eraProblems : Flags -> Era -> List Error
-eraProblems flags era =
     List.concat
-        [ if isConstructor era.era then
-            []
-
-          else
-            [ failure "era" ("`" ++ era.era ++ "` is no `Motorsport.Wec.Era` constructor: an era's word is the Elm constructor's own, upper case first and letters and digits only.") ]
-        , if List.isEmpty era.classes then
-            [ failure era.era "lists no classes" ]
+        [ if Dict.isEmpty flags.colors then
+            [ failure "colors" "lists no place" ]
 
           else
             []
-        , List.concatMap (classProblems flags era) era.classes
-        , duplicateClasses era
+        , if List.isEmpty flags.grids then
+            [ failure "grids" "lists no grid" ]
+
+          else
+            []
+        , List.concatMap (gridProblems flags) flags.grids
+        , seasonProblems flags.grids
         ]
 
 
-classProblems : Flags -> Era -> Class -> List Error
-classProblems flags era class =
+gridProblems : Flags -> Grid -> List Error
+gridProblems flags grid =
+    List.concat
+        [ if grid.from <= 0 then
+            [ failure (seasons grid) "from: is no year" ]
+
+          else
+            []
+        , case grid.to of
+            Just top ->
+                if top < grid.from then
+                    [ failure (seasons grid) ("to: " ++ String.fromInt top ++ " is before its own `from`") ]
+
+                else
+                    []
+
+            Nothing ->
+                []
+        , if List.isEmpty grid.classes then
+            [ failure (seasons grid) "lists no classes" ]
+
+          else
+            []
+        , List.concatMap (classProblems flags grid) grid.classes
+        , duplicateClasses grid
+        ]
+
+
+classProblems : Flags -> Grid -> Class -> List Error
+classProblems flags grid class =
     List.concat
         [ if String.isEmpty (String.trim class.name) then
-            [ failure era.era "names a class by the empty string" ]
+            [ failure (seasons grid) "names a class by the empty string" ]
 
           else
             []
@@ -128,24 +143,40 @@ classProblems flags era class =
             []
 
           else
-            [ failure era.era ("`" ++ class.name ++ "` is drawn `" ++ class.color ++ "`, which `colors` has no place of.") ]
+            [ failure (seasons grid) ("`" ++ class.name ++ "` is drawn `" ++ class.color ++ "`, which `colors` has no place of.") ]
         ]
 
 
-duplicateClasses : Era -> List Error
-duplicateClasses era =
-    era.classes
+duplicateClasses : Grid -> List Error
+duplicateClasses grid =
+    grid.classes
         |> List.map .name
         |> duplicates
-        |> List.map (\name -> failure era.era ("lists `" ++ name ++ "` twice, which `Class.fromString` has no way to answer"))
+        |> List.map (\name -> failure (seasons grid) ("lists `" ++ name ++ "` twice, which `Class.fromString` has no way to answer"))
 
 
-duplicateEras : List Era -> List Error
-duplicateEras eras =
-    eras
-        |> List.map .era
-        |> duplicates
-        |> List.map (\era -> failure "eras" ("names `" ++ era ++ "` twice"))
+{-| The seasons the grids cover: ascending, never touching, and open at the end
+only at the newest. An open-ended grid in the middle would swallow every season
+above it, and two grids covering one season would settle which colors the cars
+are drawn in by the order of the file.
+-}
+seasonProblems : List Grid -> List Error
+seasonProblems grids =
+    let
+        newer a b =
+            case a.to of
+                Nothing ->
+                    [ failure (seasons b) "is on or after a grid open at its end, which is the newest one's own" ]
+
+                Just top ->
+                    if b.from <= top then
+                        [ failure (seasons b) ("starts at " ++ String.fromInt b.from ++ ", inside " ++ seasons a) ]
+
+                    else
+                        []
+    in
+    List.map2 newer (List.take (List.length grids - 1) grids) (List.drop 1 grids)
+        |> List.concatMap identity
 
 
 duplicates : List String -> List String
@@ -162,25 +193,19 @@ duplicates names =
             ( [], [] )
         |> Tuple.second
         |> List.foldr
-            (\name seen ->
-                if List.member name seen then
-                    seen
+            (\name kept ->
+                if List.member name kept then
+                    kept
 
                 else
-                    name :: seen
+                    name :: kept
             )
             []
 
 
-isConstructor : String -> Bool
-isConstructor word =
-    case String.uncons word of
-        Nothing ->
-            False
-
-        Just ( first, rest ) ->
-            Char.isUpper first
-                && String.all (\c -> Char.isLower c || Char.isUpper c || Char.isDigit c) rest
+seasons : Grid -> String
+seasons grid =
+    String.fromInt grid.from ++ "-" ++ Maybe.withDefault "…" (Maybe.map String.fromInt grid.to)
 
 
 
@@ -192,43 +217,43 @@ file flags =
     Elm.fileWith [ "Generated", "Wec", "Class" ]
         { docs =
             "Generated by `app/codegen/Classes.elm` from `data/wec/classes.json`. Do not edit: every command that builds the app writes it again from that file."
-        , aliases = [ ( [ "Motorsport", "Wec", "Era" ], "Era" ) ]
+        , aliases = []
         }
-        [ Elm.declaration "grid" (grid flags) |> Elm.expose ]
+        [ Elm.declaration "grids" (table flags) |> Elm.expose ]
 
 
-grid : Flags -> Expression
-grid flags =
-    Elm.fn (Arg.varWith "era" eraType) <|
-        \era ->
-            Case.custom era eraType (List.map (branch flags.colors) flags.eras)
-                |> Elm.withType gridType
+table : Flags -> Expression
+table flags =
+    Elm.list (List.map (entry flags.colors) flags.grids)
+        |> Elm.withType gridListType
 
 
-branch : Dict String String -> Era -> Case.Branch
-branch colors era =
-    Case.branch (Arg.customTypeWith { importFrom = [ "Motorsport", "Wec", "Era" ], typeName = "Era", variantName = era.era } ()) <|
-        \_ ->
-            classes colors era.classes
+entry : Dict String String -> Grid -> Expression
+entry colors grid =
+    Elm.record
+        [ ( "from", Elm.int grid.from )
+        , ( "to", Elm.maybe (Maybe.map Elm.int grid.to) )
+        , ( "grid", classes colors grid.classes )
+        ]
 
 
 classes : Dict String String -> List Class -> Expression
 classes colors classList =
-    Elm.list (List.map (entry colors) classList)
+    Elm.list (List.map (classEntry colors) classList)
         |> Elm.withType gridType
 
 
-entry : Dict String String -> Class -> Expression
-entry colors class =
+classEntry : Dict String String -> Class -> Expression
+classEntry colors class =
     Elm.record
         [ ( "name", Elm.string class.name )
         , ( "color", Elm.string (Dict.get class.color colors |> Maybe.withDefault class.color) )
         ]
 
 
-eraType : Type.Annotation
-eraType =
-    Type.named [ "Motorsport", "Wec", "Era" ] "Era"
+gridListType : Type.Annotation
+gridListType =
+    Type.list (Type.record [ ( "from", Type.int ), ( "to", Type.maybe Type.int ), ( "grid", gridType ) ])
 
 
 gridType : Type.Annotation

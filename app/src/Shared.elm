@@ -22,6 +22,7 @@ import Dict exposing (Dict)
 import Effect exposing (Effect)
 import Generated.Calendar.Wec
 import Generated.Manufacturer.Wec
+import Generated.Wec.Class
 import Http
 import Internal.Jsonl as Jsonl
 import Motorsport.Analysis.Energy as Energy
@@ -35,7 +36,6 @@ import Motorsport.Race as Race
 import Motorsport.Race.Car as Car
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
 import Motorsport.Replay as Replay
-import Motorsport.Wec.Era as Era
 import Shared.Msg exposing (Msg(..))
 import Task exposing (Task)
 import TimelineFeed
@@ -325,11 +325,11 @@ photographIn carImages id carNumber =
 
 askFor : { season : String, event : String } -> (Car.CarNumber -> Maybe String) -> RoundId -> Calendar.Round -> Model -> ( Model, Effect Msg )
 askFor params carImageUrl id round m =
-    case Era.fromSeason id.season of
+    case Class.gridForSeason Generated.Wec.Class.grids id.season of
         Nothing ->
             ( { m | round = Unavailable params NoClassGrid }, Effect.none )
 
-        Just era ->
+        Just grid ->
             let
                 files =
                     Calendar.files m.series id.season round
@@ -339,7 +339,7 @@ askFor params carImageUrl id round m =
                 Cmd.batch
                     [ Http.get
                         { url = files.summary
-                        , expect = Http.expectJson (JsonLoaded_Wec (keyOf id)) (Wec.eventDecoder era Generated.Manufacturer.Wec.table carImageUrl)
+                        , expect = Http.expectJson (JsonLoaded_Wec (keyOf id)) (Wec.eventDecoder grid Generated.Manufacturer.Wec.table carImageUrl)
                         }
                     , Http.get
                         { url = files.laps

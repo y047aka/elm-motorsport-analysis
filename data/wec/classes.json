@@ -5,9 +5,10 @@
     "third": "oklch(50% 0.25 142)",
     "fourth": "oklch(70% 0.2 43)"
   },
-  "eras": [
+  "grids": [
     {
-      "era": "GteProAndAm",
+      "from": 2021,
+      "to": 2022,
       "classes": [
         { "name": "HYPERCAR", "color": "first" },
         { "name": "LMP2", "color": "second" },
@@ -16,7 +17,8 @@
       ]
     },
     {
-      "era": "GteAmAsFourthClass",
+      "from": 2023,
+      "to": 2023,
       "classes": [
         { "name": "HYPERCAR", "color": "first" },
         { "name": "LMP2", "color": "second" },
@@ -24,7 +26,8 @@
       ]
     },
     {
-      "era": "Gt3AsFourthClass",
+      "from": 2024,
+      "to": 2024,
       "classes": [
         { "name": "HYPERCAR", "color": "first" },
         { "name": "LMP2", "color": "second" },
@@ -32,7 +35,8 @@
       ]
     },
     {
-      "era": "Gt3AsThirdClass",
+      "from": 2025,
+      "to": null,
       "classes": [
         { "name": "HYPERCAR", "color": "first" },
         { "name": "LMP2", "color": "second" },

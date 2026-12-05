@@ -20,7 +20,7 @@ import Json.Decode as Decode
 import Motorsport.Chart.Tracker.Config as Config exposing (MiniSectorShares(..))
 import Motorsport.MiniSector as MiniSector
 import Motorsport.Replay as Replay
-import Motorsport.Wec.Era as Era
+import Fixture.Class as FixtureClass
 import Shared
 import Shared.Msg exposing (Msg(..))
 import Test exposing (Test, describe, test)
@@ -132,14 +132,10 @@ summary =
 
 eventAt : String -> Maybe Wec.Event
 eventAt round =
-    Era.fromSeason 2025
-        |> Maybe.andThen
-            (\era ->
-                Decode.decodeString
-                    (Wec.eventDecoder era manufacturers (photographAt round))
-                    summaryJson
-                    |> Result.toMaybe
-            )
+    Decode.decodeString
+        (Wec.eventDecoder FixtureClass.wec2025 manufacturers (photographAt round))
+        summaryJson
+        |> Result.toMaybe
 
 
 photographAt : String -> String -> Maybe String
@@ -270,16 +266,11 @@ refused.
 -}
 miniSectorsOf : String -> Result String (List String)
 miniSectorsOf track =
-    case Era.fromSeason 2025 of
-        Nothing ->
-            Err "no era for the season"
-
-        Just era ->
-            Decode.decodeString
-                (Wec.eventDecoder era manufacturers (photographAt "spa_6h"))
-                (summaryWithTrack track)
-                |> Result.map (.track >> .config >> .miniSectors >> namesOf)
-                |> Result.mapError Decode.errorToString
+    Decode.decodeString
+        (Wec.eventDecoder FixtureClass.wec2025 manufacturers (photographAt "spa_6h"))
+        (summaryWithTrack track)
+        |> Result.map (.track >> .config >> .miniSectors >> namesOf)
+        |> Result.mapError Decode.errorToString
 
 
 namesOf : MiniSectorShares -> List String
