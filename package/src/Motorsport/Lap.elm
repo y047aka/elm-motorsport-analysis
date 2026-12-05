@@ -318,7 +318,10 @@ type alias Clock =
 {-| Which of two laps is ahead on track, read at a moment of the race.
 
 Every step runs backwards from the plain comparison: the car on the higher lap,
-in the later sector, in the later mini-sector is the one in front.
+in the later sector, in the later mini-sector is the one in front. Where a
+blank leaves one of the laps unplaceable, both laps fall back to the moment
+each started the lap, which on the same lap number is the whole of the order:
+the car that started earlier is the further round it.
 
 -}
 compareAt : Clock -> Comparator Lap
@@ -329,21 +332,90 @@ compareAt clock =
         ]
 
 
+{-| The sector the car is driving at the given moment, where the lap's own
+times say which: a sector is placed when both its boundaries are known, each
+read from whichever end of the lap can say it -- the times ahead of it added
+up from where the lap started, or the times behind it counted back from the
+line the lap ends at. A blank therefore erases the boundaries it borders and
+moves nothing else, which is what [`currentSegment`](#currentSegment), reading
+only from the start, gets wrong.
+-}
+placedSector : Clock -> Lap -> Maybe ( Sector, Segment )
+placedSector clock lap =
+    let
+        first =
+            lapStart lap
+
+        last =
+            lap.elapsed
+
+        s1 =
+            (Sector.get S1 lap.sectors).time
+
+        s2 =
+            (Sector.get S2 lap.sectors).time
+
+        s3 =
+            (Sector.get S3 lap.sectors).time
+
+        firstBoundary =
+            case Maybe.map (\one -> Instant.add one first) s1 of
+                Just one ->
+                    Just one
+
+                Nothing ->
+                    Maybe.map3 (\time two three -> Instant.subtract (two + three) last) lap.time s2 s3
+
+        secondBoundary =
+            case Maybe.map2 (\one two -> Instant.add (one + two) first) s1 s2 of
+                Just two ->
+                    Just two
+
+                Nothing ->
+                    Maybe.map (\three -> Instant.subtract three last) s3
+    in
+    case ( firstBoundary, secondBoundary ) of
+        ( Just one, Just two ) ->
+            if Instant.compare clock.elapsed two /= LT then
+                Just ( S3, { start = two, time = Instant.since { from = two, to = last } } )
+
+            else if Instant.compare clock.elapsed one /= LT then
+                Just ( S2, { start = one, time = Instant.since { from = one, to = two } } )
+
+            else
+                Just ( S1, { start = first, time = Instant.since { from = first, to = one } } )
+
+        ( Nothing, Just two ) ->
+            if Instant.compare clock.elapsed two /= LT then
+                Just ( S3, { start = two, time = Instant.since { from = two, to = last } } )
+
+            else
+                Nothing
+
+        ( Just one, Nothing ) ->
+            if Instant.compare clock.elapsed one == LT then
+                Just ( S1, { start = first, time = Instant.since { from = first, to = one } } )
+
+            else
+                Nothing
+
+        ( Nothing, Nothing ) ->
+            Nothing
+
+
 compareLapsInSameLap : Clock -> Comparator Lap
 compareLapsInSameLap clock a b =
-    let
-        ( sector_a, segment_a ) =
-            currentSegment clock a
+    case ( placedSector clock a, placedSector clock b ) of
+        ( Just ( sector_a, segment_a ), Just ( sector_b, segment_b ) ) ->
+            case Compare.reverse Sector.compare sector_a sector_b of
+                EQ ->
+                    compareLapsInSameSector clock a b segment_a segment_b
 
-        ( sector_b, segment_b ) =
-            currentSegment clock b
-    in
-    case Compare.reverse Sector.compare sector_a sector_b of
-        EQ ->
-            compareLapsInSameSector clock a b segment_a segment_b
+                order ->
+                    order
 
-        order ->
-            order
+        _ ->
+            Instant.compare (lapStart a) (lapStart b)
 
 
 compareLapsInSameSector : Clock -> Lap -> Lap -> Segment -> Segment -> Order
@@ -360,10 +432,10 @@ compareLapsInSameSector clock a b segment_a segment_b =
                             order
 
                 ( Just _, Nothing ) ->
-                    LT
+                    Instant.compare (lapStart a) (lapStart b)
 
                 ( Nothing, Just _ ) ->
-                    GT
+                    Instant.compare (lapStart a) (lapStart b)
 
                 ( Nothing, Nothing ) ->
                     compareBySegmentStart segment_a segment_b

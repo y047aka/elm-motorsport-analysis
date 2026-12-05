@@ -305,6 +305,47 @@ tests =
                     -- `lapStartingHalfLate` at 4.500.
                     Lap.compareAt { elapsed = instant 4800 } lap lapStartingHalfLate
                         |> Expect.equal LT
+            , test "a car blanking the sectors ahead of it does not outrank the car ahead" <|
+                \_ ->
+                    -- At 6.500 `lap` is 2.500 into its lap and the blanked
+                    -- `lapStartingHalfLate` 2.000 into the same lap, so `lap`
+                    -- is ahead. The blanks would slide the blanked lap's S3
+                    -- back to its start, which would read that car as being in
+                    -- the last sector of the lap.
+                    Lap.compareAt { elapsed = instant 6500 } lap (blankingS1AndS2 lapStartingHalfLate)
+                        |> Expect.equal LT
+            , test "a car blanking its sectors still keeps the place it started the lap in" <|
+                \_ ->
+                    -- The blanked `lap` started its lap at 4.000 and
+                    -- `lapStartingHalfLate` at 4.500, so at 6.500 the blanked
+                    -- car is the further round the lap and ahead.
+                    Lap.compareAt { elapsed = instant 6500 } (blankingS1AndS2 lap) lapStartingHalfLate
+                        |> Expect.equal LT
+            , test "two cars blanking their sectors are ordered by when they started the lap" <|
+                \_ ->
+                    Lap.compareAt { elapsed = instant 6500 }
+                        (blankingS1AndS2 lap)
+                        (blankingS1AndS2 lapStartingLate)
+                        |> Expect.equal LT
+            , test "the last sector is placed against the line the lap ends at, blanked sectors and all" <|
+                \_ ->
+                    -- `blankedLate` ends its lap at 12.100 and its S3 of 4.000
+                    -- occupies the last 4.000 of it, so it is in S3 from 8.100
+                    -- however blank its S1 and S2 are. `lapStartingLate` entered
+                    -- its S2 at 7.000 and is still in it at 8.500, so the
+                    -- blanked car is the one ahead -- and it started its lap
+                    -- later besides.
+                    Lap.compareAt { elapsed = instant 8500 } blankedLate lapStartingLate
+                        |> Expect.equal LT
+            , test "a blanked car before the line its last sector starts at is placed by the lap it started" <|
+                \_ ->
+                    -- The blanked `lapStartingHalfLate` turns into its S3 at
+                    -- 7.500, so at 6.500 nothing places it and the moments the
+                    -- laps started decide: `lap` is in its S2 and ahead, the
+                    -- blanked car behind -- where reading its S3 from the lap
+                    -- start would have put it in front of everything.
+                    Lap.compareAt { elapsed = instant 6500 } (blankingS1AndS2 lapStartingHalfLate) lap
+                        |> Expect.equal GT
             , test "two cars running the same lap identically are level" <|
                 \_ ->
                     Lap.compareAt { elapsed = instant 6500 } lap lap
@@ -325,3 +366,33 @@ lapStartingLate =
 lapStartingHalfLate : Lap
 lapStartingHalfLate =
     { lap | elapsed = instant 10500 }
+
+
+{-| The same lap with the S1 and S2 times blanked, as the source data
+occasionally leaves them.
+-}
+blankingS1AndS2 : Lap -> Lap
+blankingS1AndS2 blanked =
+    { blanked
+        | sectors =
+            { s1 = { time = Nothing, personalBest = Nothing }
+            , s2 = { time = Nothing, personalBest = Nothing }
+            , s3 = blanked.sectors.s3
+            }
+    }
+
+
+{-| The lap of a car that blanked S1 and S2 and started its lap at 6.100,
+keeping an S3 of 4.000: that S3 occupies 8.100 to 12.100, which is where the
+line the lap ends at puts it whatever the blanks say.
+-}
+blankedLate : Lap
+blankedLate =
+    { lap
+        | elapsed = instant 12100
+        , sectors =
+            { s1 = { time = Nothing, personalBest = Nothing }
+            , s2 = { time = Nothing, personalBest = Nothing }
+            , s3 = { time = Just 4000, personalBest = Nothing }
+            }
+    }
