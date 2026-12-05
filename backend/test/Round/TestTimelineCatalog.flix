@@ -308,9 +308,9 @@ pub mod Round.TestTimelineCatalog {
                                     Map.insert(("8", 4), "Kévin ESTRE",
                                         Map.insert(("8", 1), "Kévin ESTRE",
                                             Map.insert(("9", 1), "Nicklas NIELSEN", Map.empty()))))))))),
-            lanes   = Map.insert(("7", 4), Util.Duration.fromMillis(21000),
-                Map.insert(("8", 4), Util.Duration.fromMillis(22000),
-                    Map.insert(("7", 21), Util.Duration.fromMillis(23000), Map.empty()))),
+            lanes   = Map.insert(("7", 4), { time = Util.Duration.fromMillis(21000), crossedAt = Util.Duration.fromMillis(27000) },
+                Map.insert(("8", 4), { time = Util.Duration.fromMillis(22000), crossedAt = Util.Duration.fromMillis(36000) },
+                    Map.insert(("7", 21), { time = Util.Duration.fromMillis(23000), crossedAt = Util.Duration.fromMillis(83000) }, Map.empty()))),
             classes = Map.insert("7", "HYPERCAR", Map.empty()),
             raceLaps = lapsRunning()
         };

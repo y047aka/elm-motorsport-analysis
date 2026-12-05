@@ -106,7 +106,7 @@ pub mod Round.TestTimelineFeed {
     def aStopThatKeptItsDriverNamesTheDriverItKept(): Unit \ Assert =
         let f = {
             drivers = Map.insert(("7", 1), "Kamui KOBAYASHI", Map.insert(("7", 2), "Kamui KOBAYASHI", Map.empty())),
-            lanes   = Map.insert(("7", 2), Util.Duration.fromMillis(30000), Map.empty()),
+            lanes   = Map.insert(("7", 2), { time = ms(30000), crossedAt = ms(30000) }, Map.empty()),
             classes = Map.empty(),
             raceLaps = lapsRunning(60 * 1000)
         };
@@ -127,17 +127,27 @@ pub mod Round.TestTimelineFeed {
     /// A field whose cars 5 to 9 name a driver and a lane's time on every lap up to the
     /// twentieth, as the feed names the driver of every lap and the round times every stop: a
     /// stop reads its out-lap. The field runs `lapMillis` a lap.
-    def drivenLapping(lapMillis: Int32): TimelineFeed.LapFacts =
+    ///
+    /// Each of `turns` says where a car turns into the lane and how long the lane keeps it --
+    /// the pair the stop's instant is read from, the car coming back over the line at the one
+    /// plus the other. A stop whose car is not listed stands at its own lap's end.
+    def drivenLapping(lapMillis: Int32, turns: List[(String, Int32, Int32, Int32)]): TimelineFeed.LapFacts =
         let laps = List.range(5, 10) |> List.flatMap(car -> List.range(1, 21) |> List.map(lap -> ("${car}", lap)));
         {
             drivers = laps |> List.map(at -> (at, "Driver ${fst(at)}")) |> List.toMap,
-            lanes   = laps |> List.map(at -> (at, Util.Duration.fromMillis(30000))) |> List.toMap,
+            lanes   = List.foldLeft((acc, t) -> match t {
+                          case (car, lap, turnsAt, laneMillis) => Map.insert((car, lap + 1),
+                              { time = ms(laneMillis), crossedAt = ms(turnsAt + laneMillis) }, acc)
+                      },
+                      laps |> List.map(at -> (at, { time = ms(30000), crossedAt = ms(snd(at) * lapMillis) })) |> List.toMap,
+                      turns),
             classes = Map.empty(),
             raceLaps = lapsRunning(lapMillis)
         }
 
-    def driven(): TimelineFeed.LapFacts =
-        drivenLapping(60 * 1000)
+    /// `drivenLapping` at the field's ordinary minute a lap.
+    def driven(turns: List[(String, Int32, Int32, Int32)]): TimelineFeed.LapFacts =
+        drivenLapping(60 * 1000, turns)
 
     def stopsOf(posts: List[TimelineFeed.Post]): List[Int32] =
         posts |> List.map(p -> match p#body {
@@ -148,8 +158,8 @@ pub mod Round.TestTimelineFeed {
     /// A stop within the gap of the one before joins its window, and the window stands at
     /// the first of them: when the wave began is the news.
     @Test
-    def stopsWithinAGapAreOneWindowAtTheirFirstCrossing(): Unit \ Assert =
-        let posts = TimelineFeed.posts(driven(),
+    def stopsWithinAGapAreOneWindowAtTheirFirstTurn(): Unit \ Assert =
+        let posts = TimelineFeed.posts(driven(("5", 12, 600000, 30000) :: ("6", 12, 620000, 30000) :: ("8", 12, 645000, 30000) :: Nil),
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(645000, "8", 12) :: Nil);
         Assert.assertTrue(List.length(posts) == 1);
         Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(600000) :: Nil);
@@ -159,7 +169,7 @@ pub mod Round.TestTimelineFeed {
     /// stops it holds, so its headline says nothing of the stops still to come.
     @Test
     def aStopBeyondTheGapOpensAWindowHeadedAlike(): Unit \ Assert =
-        let posts = TimelineFeed.posts(driven(),
+        let posts = TimelineFeed.posts(driven(("5", 12, 600000, 30000) :: ("6", 12, 620000, 30000) :: ("8", 12, 680000, 30000) :: Nil),
             stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil);
         Assert.assertTrue(List.map(p -> p#elapsed, posts) == Util.Duration.fromMillis(600000) :: Util.Duration.fromMillis(680000) :: Nil);
         Assert.assertTrue(stopsOf(posts) == 2 :: 1 :: Nil);
@@ -171,9 +181,25 @@ pub mod Round.TestTimelineFeed {
     @Test
     def theGapIsTheLapTheFieldIsRunning(): Unit \ Assert =
         let stops = stopAt(600000, "5", 12) :: stopAt(620000, "6", 12) :: stopAt(680000, "8", 12) :: Nil;
-        Assert.assertTrue(stopsOf(TimelineFeed.posts(driven(), stops)) == 2 :: 1 :: Nil);
+        let turns = ("5", 12, 600000, 30000) :: ("6", 12, 620000, 30000) :: ("8", 12, 680000, 30000) :: Nil;
+        Assert.assertTrue(stopsOf(TimelineFeed.posts(driven(turns), stops)) == 2 :: 1 :: Nil);
         Assert.assertTrue(stopsOf(
-            TimelineFeed.posts(drivenLapping(3 * 60 * 1000), stops)) == 3 :: Nil)
+            TimelineFeed.posts(drivenLapping(3 * 60 * 1000, turns), stops)) == 3 :: Nil)
+
+    /// The lane gathers the wave, not the crossing that opened the pit lap: two cars a lap of
+    /// crossings apart turn in together and are one wave, standing at the turn they share, while
+    /// two cars that cross together and turn a gap apart are two waves.
+    @Test
+    def theLaneGathersTheWaveNotTheCrossing(): Unit \ Assert =
+        let together = TimelineFeed.posts(driven(("5", 12, 660000, 30000) :: ("6", 13, 665000, 30000) :: Nil),
+            stopAt(600000, "5", 12) :: stopAt(660000, "6", 13) :: Nil);
+        Assert.assertTrue(List.map(p -> p#elapsed, together) == Util.Duration.fromMillis(660000) :: Nil);
+        Assert.assertTrue(stopsOf(together) == 2 :: Nil);
+        let apart = TimelineFeed.posts(driven(("5", 12, 660000, 30000) :: ("6", 12, 720000, 30000) :: Nil),
+            stopAt(600000, "5", 12) :: stopAt(605000, "6", 12) :: Nil);
+        Assert.assertTrue(List.map(p -> p#elapsed, apart) ==
+            Util.Duration.fromMillis(660000) :: Util.Duration.fromMillis(720000) :: Nil);
+        Assert.assertTrue(stopsOf(apart) == 1 :: 1 :: Nil)
 
     /// A stop the lane kept longer than the field took a lap is the car's own delay: it stands
     /// as a post of its own, headed as what it was, and the wave closes over it.
@@ -183,9 +209,9 @@ pub mod Round.TestTimelineFeed {
             drivers = Map.insert(("5", 13), "Driver 5",
                 Map.insert(("6", 13), "Driver 6",
                     Map.insert(("8", 13), "Driver 8", Map.empty()))),
-            lanes   = Map.insert(("5", 13), Util.Duration.fromMillis(30000),
-                Map.insert(("6", 13), Util.Duration.fromMillis(90000),
-                    Map.insert(("8", 13), Util.Duration.fromMillis(30000), Map.empty()))),
+            lanes   = Map.insert(("5", 13), { time = ms(30000), crossedAt = ms(630000) },
+                Map.insert(("6", 13), { time = ms(90000), crossedAt = ms(705000) },
+                    Map.insert(("8", 13), { time = ms(30000), crossedAt = ms(655000) }, Map.empty()))),
             classes = Map.empty(),
             raceLaps = lapsRunning(60 * 1000)
         };
@@ -206,7 +232,9 @@ pub mod Round.TestTimelineFeed {
     /// stint end arrives over.
     @Test
     def aWaveTheFieldKeepsJoiningStaysOneWindow(): Unit \ Assert =
-        let posts = TimelineFeed.posts(drivenLapping(3 * 60 * 1000),
+        let posts = TimelineFeed.posts(drivenLapping(3 * 60 * 1000,
+                ("5", 3, 0, 30000) :: ("6", 3, 29000, 30000) :: ("7", 4, 58000, 30000) ::
+                ("8", 4, 87000, 30000) :: ("9", 4, 95000, 30000) :: Nil),
             stopAt(0, "5", 3) :: stopAt(29000, "6", 3) :: stopAt(58000, "7", 4) ::
             stopAt(87000, "8", 4) :: stopAt(95000, "9", 4) :: Nil);
         Assert.assertTrue(stopsOf(posts) == 5 :: Nil)
@@ -216,7 +244,7 @@ pub mod Round.TestTimelineFeed {
     def aLoneStopCarriesTheLanesTime(): Unit \ Assert =
         let f = {
             drivers = Map.insert(("8", 13), "Antonio FUOCO", Map.empty()),
-            lanes   = Map.insert(("8", 13), Util.Duration.fromMillis(41121), Map.empty()),
+            lanes   = Map.insert(("8", 13), { time = ms(41121), crossedAt = ms(721121) }, Map.empty()),
             classes = Map.empty(),
             raceLaps = lapsRunning(60 * 1000)
         };
@@ -231,7 +259,7 @@ pub mod Round.TestTimelineFeed {
         let f = {
             drivers = Map.insert(("12", 1), "Will STEVENS",
                 Map.insert(("12", 2), "Robin FRIJNS", Map.empty())),
-            lanes   = Map.insert(("12", 2), Util.Duration.fromMillis(63000), Map.empty()),
+            lanes   = Map.insert(("12", 2), { time = ms(63000), crossedAt = ms(158365) }, Map.empty()),
             classes = Map.empty(),
             raceLaps = lapsRunning(60 * 1000)
         };
@@ -248,7 +276,7 @@ pub mod Round.TestTimelineFeed {
             drivers = Map.insert(("5", 12), "Tom VAN ROMPUY",
                 Map.insert(("5", 13), "Rui ANDRADE",
                     Map.insert(("6", 12), "Norman NATO", Map.insert(("6", 13), "Norman NATO", Map.empty())))),
-            lanes   = Map.insert(("5", 13), Util.Duration.fromMillis(41000), Map.insert(("6", 13), Util.Duration.fromMillis(42000), Map.empty())),
+            lanes   = Map.insert(("5", 13), { time = ms(41000), crossedAt = ms(641000) }, Map.insert(("6", 13), { time = ms(42000), crossedAt = ms(662000) }, Map.empty())),
             classes = Map.empty(),
             raceLaps = lapsRunning(60 * 1000)
         };
