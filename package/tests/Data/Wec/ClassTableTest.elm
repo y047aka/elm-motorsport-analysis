@@ -1,7 +1,7 @@
-module Data.Wec.ClassGridTest exposing (suite)
+module Data.Wec.ClassTableTest exposing (suite)
 
-{-| The class grid every season runs on: `data/wec/classes.json`, written out by
-`app/codegen` and resolved by [`gridForSeason`](Motorsport-Class#gridForSeason).
+{-| The class table every season runs on: `data/wec/classes.json`, written out by
+`app/codegen` and resolved by [`tableForSeason`](Motorsport-Class#tableForSeason).
 
 @docs suite
 
@@ -17,9 +17,9 @@ import Test exposing (Test, describe, test)
 
 suite : Test
 suite =
-    describe "the class grids"
+    describe "the class tables"
         [ describe "a season resolves"
-            [ test "to the grid the season actually ran" <|
+            [ test "to the table the season actually ran" <|
                 \_ ->
                     [ 2021, 2022, 2023, 2024, 2025, 2026 ]
                         |> List.map namesOf
@@ -31,24 +31,24 @@ suite =
                             , [ "HYPERCAR", "LMP2", "LMGT3" ]
                             , [ "HYPERCAR", "LMP2", "LMGT3" ]
                             ]
-            , test "on the newest grid's own, above the year it starts" <|
+            , test "on the newest table's own, above the year it starts" <|
                 \_ ->
                     -- The point of an open end: a new season is not a data change.
-                    gridOf 2025
-                        |> Expect.equal (gridOf 2030)
-            , test "to nothing for a season no grid is authored over" <|
+                    tableOf 2025
+                        |> Expect.equal (tableOf 2030)
+            , test "to nothing for a season no table is authored over" <|
                 \_ ->
-                    -- 2020 and earlier ran LMP1, which no grid here covers.
+                    -- 2020 and earlier ran LMP1, which no table here covers.
                     [ 2020, 0, -1 ]
-                        |> List.map gridOf
+                        |> List.map tableOf
                         |> Expect.equalLists [ Nothing, Nothing, Nothing ]
             , test "for every season the calendar lists" <|
                 \_ ->
-                    -- A season registered without a grid covering it draws every
+                    -- A season registered without a table covering it draws every
                     -- car classless, and nothing else notices.
                     Generated.Calendar.Wec.calendar
                         |> List.map .season
-                        |> List.filter (\season -> gridOf season == Nothing)
+                        |> List.filter (\season -> tableOf season == Nothing)
                         |> Expect.equalLists []
             ]
         , describe "colors follow the places and not the categories"
@@ -77,20 +77,20 @@ suite =
                         |> List.length
                         |> Expect.equal 2
             ]
-        , describe "a grid"
+        , describe "a table"
             [ test "lists no class under the name `none` goes by" <|
                 \_ ->
-                    Generated.Wec.Class.grids
-                        |> List.filter (\entry -> List.member (Class.toString Class.none) (List.map .name entry.grid))
+                    Generated.Wec.Class.tables
+                        |> List.filter (\entry -> List.member (Class.toString Class.none) (List.map .name entry.table))
                         |> Expect.equalLists []
             , test "gives each class on it a color of its own" <|
                 \_ ->
-                    Generated.Wec.Class.grids
+                    Generated.Wec.Class.tables
                         |> List.filter
                             (\entry ->
                                 let
                                     colors =
-                                        List.map .color entry.grid
+                                        List.map .color entry.table
                                 in
                                 List.Extra.unique colors /= colors
                             )
@@ -102,10 +102,10 @@ suite =
                         |> List.map Class.toString
                         |> Expect.equalLists [ "LMGT3", "LMGT3" ]
             ]
-        , describe "a season's own grid"
+        , describe "a season's own table"
             [ test "reads a class another season ran as `none`" <|
                 \_ ->
-                    -- An LMGTE Am in a 2025 file is bad data: that grid does not
+                    -- An LMGTE Am in a 2025 file is bad data: that table does not
                     -- list it, so there is nothing to draw it as.
                     classOf 2025 "LMGTE Am"
                         |> Expect.equal Class.none
@@ -122,27 +122,27 @@ suite =
         ]
 
 
-gridOf : Int -> Maybe Class.Grid
-gridOf =
-    Class.gridForSeason Generated.Wec.Class.grids
+tableOf : Int -> Maybe Class.Table
+tableOf =
+    Class.tableForSeason Generated.Wec.Class.tables
 
 
 namesOf : Int -> List String
 namesOf season =
     season
-        |> gridOf
+        |> tableOf
         |> Maybe.map (List.map .name)
         |> Maybe.withDefault []
 
 
 classOf : Int -> String -> Class
 classOf season name =
-    Class.fromString (Maybe.withDefault [] (gridOf season)) name
+    Class.fromString (Maybe.withDefault [] (tableOf season)) name
 
 
 colorOf : Int -> String -> Maybe String
 colorOf season name =
-    Maybe.map (\grid -> Class.toColor (Class.fromString grid name)) (gridOf season)
+    Maybe.map (\table -> Class.toColor (Class.fromString table name)) (tableOf season)
 
 
 green : String

@@ -5,7 +5,7 @@
     "third": "oklch(50% 0.25 142)",
     "fourth": "oklch(70% 0.2 43)"
   },
-  "grids": [
+  "classTables": [
     {
       "from": 2021,
       "to": 2022,

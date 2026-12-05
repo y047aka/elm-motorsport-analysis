@@ -1,10 +1,10 @@
-/// The class grids as a file: which classes each stretch of seasons ran, and the
+/// The class tables as a file: which classes each stretch of seasons ran, and the
 /// place whose color each of them is drawn in. `app/codegen` compiles the same
 /// file into `Generated.Wec.Class`, which the app reads through
-/// `Motorsport.Class.gridForSeason`, so the two sides never hold the list twice.
+/// `Motorsport.Class.tableForSeason`, so the two sides never hold the list twice.
 ///
 /// What this read is for is the load's `class` column: the app turns a name its
-/// grid does not list into `none` without failing, and a name the feed spells
+/// table does not list into `none` without failing, and a name the feed spells
 /// differently from the table is that mistake.
 pub mod Motorsport.ClassFile {
 
@@ -15,38 +15,38 @@ pub mod Motorsport.ClassFile {
     /// The one path every stage reaches for when the run names none.
     pub def defaultPath(): String = "../data/wec/classes.json"
 
-    /// One grid: the stretch of seasons it is the grid of -- the file's `from`
+    /// One table: the stretch of seasons it is the table of -- the file's `from`
     /// and `to` keys, `to` null running up to the current season -- and the
     /// classes it ran in the order a classification lists them.
-    pub type alias Grid = {
+    pub type alias Table = {
         firstSeason = Int32,
         lastSeason  = Option[Int32],
         classes     = List[String]
     }
 
-    pub def read(path: String): Result[String, List[Grid]] \ IO =
+    pub def read(path: String): Result[String, List[Table]] \ IO =
         match Files.readLines(path) {
             case Err(e)    => Err("${e}")
             case Ok(lines) => parse(List.join("\n", lines))
         }
 
-    pub def parse(text: String): Result[String, List[Grid]] =
+    pub def parse(text: String): Result[String, List[Table]] =
         match Util.Json.parse(text) {
             case Err(e)   => Err("not JSON: ${e}")
             case Ok(json) =>
                 match places(json) {
                     case Err(e)     => Err(e)
-                    case Ok(places) => gridsOf(json, places)
+                    case Ok(places) => tablesOf(json, places)
                 }
         }
 
-    /// The classes the season ran, and `None` when no grid is authored over it.
-    /// Two grids covering one season are refused by `app/codegen/Classes.elm`, so
+    /// The classes the season ran, and `None` when no table is authored over it.
+    /// Two tables covering one season are refused by `app/codegen/Classes.elm`, so
     /// the first match here is the only match.
-    pub def classesForSeason(grids: List[Grid], season: Int32): Option[List[String]] =
-        List.find(g -> covers(g, season), grids) |> Option.map(g -> g#classes)
+    pub def classesForSeason(tables: List[Table], season: Int32): Option[List[String]] =
+        List.find(g -> covers(g, season), tables) |> Option.map(g -> g#classes)
 
-    def covers(g: Grid, season: Int32): Bool =
+    def covers(g: Table, season: Int32): Bool =
         season >= g#firstSeason and
             match g#lastSeason {
                 case None      => true
@@ -55,22 +55,22 @@ pub mod Motorsport.ClassFile {
 
     // ------------------------------------------------------------------ reading
 
-    def gridsOf(json: Json, places: List[String]): Result[String, List[Grid]] =
-        match field("grids", json) {
-            case None            => Err("grids: missing")
+    def tablesOf(json: Json, places: List[String]): Result[String, List[Table]] =
+        match field("classTables", json) {
+            case None            => Err("classTables: missing")
             case Some(JArray(v)) =>
-                match walk(Vector.toList(v), "grids", 0, (p -> j -> grid(p, j, places))) {
+                match walk(Vector.toList(v), "classTables", 0, (p -> j -> table(p, j, places))) {
                     case Err(e)     => Err(e)
-                    case Ok(grids)  =>
-                        if (List.isEmpty(grids))
-                            Err("grids: lists no grid")
+                    case Ok(tables) =>
+                        if (List.isEmpty(tables))
+                            Err("classTables: lists no table")
                         else
-                            Ok(grids)
+                            Ok(tables)
                 }
-            case Some(_)         => Err("grids: not an array")
+            case Some(_)         => Err("classTables: not an array")
         }
 
-    def grid(path: String, json: Json, places: List[String]): Result[String, Grid] =
+    def table(path: String, json: Json, places: List[String]): Result[String, Table] =
         match year("from", "${path}.from", json) {
             case Err(e)     => Err(e)
             case Ok(first)  =>
@@ -88,14 +88,14 @@ pub mod Motorsport.ClassFile {
                 }
         }
 
-    /// A grid that ends before it starts covers no season, and the lookup would
+    /// A table that ends before it starts covers no season, and the lookup would
     /// skip it silently.
     def checkEnd(path: String, first: Int32, last: Option[Int32]): Result[String, Unit] =
         match last {
             case None      => Ok(())
             case Some(top) =>
                 if (top < first)
-                    Err("${path}.to: ${top} is before the grid's own `from` ${first}")
+                    Err("${path}.to: ${top} is before the table's own `from` ${first}")
                 else
                     Ok(())
         }

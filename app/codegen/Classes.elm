@@ -1,10 +1,10 @@
 module Classes exposing (main)
 
-{-| Writes `data/wec/classes.json` out as `Generated.Wec.Class`: every class grid, and the stretch of seasons each one covers.
+{-| Writes `data/wec/classes.json` out as `Generated.Wec.Class`: every class table, and the stretch of seasons each one covers.
 
 The file arrives as the flags: `elm-codegen run --flags-from`.
 
-Only the table is written; the lookup is `Motorsport.Class`'s `gridForSeason`, written by hand. What this generator guarantees is the shape -- the seasons two grids cover never touch, and only the newest grid is open at its end, so a season resolves to one grid or to nothing.
+Only the table is written; the lookup is `Motorsport.Class`'s `tableForSeason`, written by hand. What this generator guarantees is the shape -- the seasons two tables cover never touch, and only the newest table is open at its end, so a season resolves to one table or to nothing.
 
 -}
 
@@ -17,11 +17,11 @@ import Json.Decode as Decode exposing (Decoder)
 
 type alias Flags =
     { colors : Dict String String
-    , grids : List Grid
+    , classTables : List Table
     }
 
 
-type alias Grid =
+type alias Table =
     { from : Int
     , to : Maybe Int
     , classes : List Class
@@ -55,12 +55,12 @@ decoder : Decoder Flags
 decoder =
     Decode.map2 Flags
         (Decode.field "colors" (Decode.dict Decode.string))
-        (Decode.field "grids" (Decode.list gridDecoder))
+        (Decode.field "classTables" (Decode.list tableDecoder))
 
 
-gridDecoder : Decoder Grid
-gridDecoder =
-    Decode.map3 Grid
+tableDecoder : Decoder Table
+tableDecoder =
+    Decode.map3 Table
         (Decode.field "from" Decode.int)
         (Decode.field "to" (Decode.nullable Decode.int))
         (Decode.field "classes" (Decode.list classDecoder))
@@ -92,49 +92,49 @@ problems flags =
 
           else
             []
-        , if List.isEmpty flags.grids then
-            [ failure "grids" "lists no grid" ]
+        , if List.isEmpty flags.classTables then
+            [ failure "classTables" "lists no table" ]
 
           else
             []
-        , List.concatMap (gridProblems flags) flags.grids
-        , seasonProblems flags.grids
+        , List.concatMap (tableProblems flags) flags.classTables
+        , seasonProblems flags.classTables
         ]
 
 
-gridProblems : Flags -> Grid -> List Error
-gridProblems flags grid =
+tableProblems : Flags -> Table -> List Error
+tableProblems flags table =
     List.concat
-        [ if grid.from <= 0 then
-            [ failure (seasons grid) "from: is no year" ]
+        [ if table.from <= 0 then
+            [ failure (seasons table) "from: is no year" ]
 
           else
             []
-        , case grid.to of
+        , case table.to of
             Just top ->
-                if top < grid.from then
-                    [ failure (seasons grid) ("to: " ++ String.fromInt top ++ " is before its own `from`") ]
+                if top < table.from then
+                    [ failure (seasons table) ("to: " ++ String.fromInt top ++ " is before its own `from`") ]
 
                 else
                     []
 
             Nothing ->
                 []
-        , if List.isEmpty grid.classes then
-            [ failure (seasons grid) "lists no classes" ]
+        , if List.isEmpty table.classes then
+            [ failure (seasons table) "lists no classes" ]
 
           else
             []
-        , List.concatMap (classProblems flags grid) grid.classes
-        , duplicateClasses grid
+        , List.concatMap (classProblems flags table) table.classes
+        , duplicateClasses table
         ]
 
 
-classProblems : Flags -> Grid -> Class -> List Error
-classProblems flags grid class =
+classProblems : Flags -> Table -> Class -> List Error
+classProblems flags table class =
     List.concat
         [ if String.isEmpty (String.trim class.name) then
-            [ failure (seasons grid) "names a class by the empty string" ]
+            [ failure (seasons table) "names a class by the empty string" ]
 
           else
             []
@@ -142,30 +142,30 @@ classProblems flags grid class =
             []
 
           else
-            [ failure (seasons grid) ("`" ++ class.name ++ "` is drawn `" ++ class.color ++ "`, which `colors` has no place of.") ]
+            [ failure (seasons table) ("`" ++ class.name ++ "` is drawn `" ++ class.color ++ "`, which `colors` has no place of.") ]
         ]
 
 
-duplicateClasses : Grid -> List Error
-duplicateClasses grid =
-    grid.classes
+duplicateClasses : Table -> List Error
+duplicateClasses table =
+    table.classes
         |> List.map .name
         |> duplicates
-        |> List.map (\name -> failure (seasons grid) ("lists `" ++ name ++ "` twice, which `Class.fromString` has no way to answer"))
+        |> List.map (\name -> failure (seasons table) ("lists `" ++ name ++ "` twice, which `Class.fromString` has no way to answer"))
 
 
-{-| The seasons the grids cover: ascending, never touching, and open at the end
-only at the newest. An open-ended grid in the middle would swallow every season
-above it, and two grids covering one season would settle which colors the cars
+{-| The seasons the tables cover: ascending, never touching, and open at the end
+only at the newest. An open-ended table in the middle would swallow every season
+above it, and two tables covering one season would settle which colors the cars
 are drawn in by the order of the file.
 -}
-seasonProblems : List Grid -> List Error
-seasonProblems grids =
+seasonProblems : List Table -> List Error
+seasonProblems tables =
     let
         newer a b =
             case a.to of
                 Nothing ->
-                    [ failure (seasons b) "is on or after a grid open at its end, which is the newest one's own" ]
+                    [ failure (seasons b) "is on or after a table open at its end, which is the newest one's own" ]
 
                 Just top ->
                     if b.from <= top then
@@ -174,7 +174,7 @@ seasonProblems grids =
                     else
                         []
     in
-    List.map2 newer (List.take (List.length grids - 1) grids) (List.drop 1 grids)
+    List.map2 newer (List.take (List.length tables - 1) tables) (List.drop 1 tables)
         |> List.concatMap identity
 
 
@@ -202,9 +202,9 @@ duplicates names =
             []
 
 
-seasons : Grid -> String
-seasons grid =
-    String.fromInt grid.from ++ "-" ++ Maybe.withDefault "…" (Maybe.map String.fromInt grid.to)
+seasons : Table -> String
+seasons table =
+    String.fromInt table.from ++ "-" ++ Maybe.withDefault "…" (Maybe.map String.fromInt table.to)
 
 
 
@@ -218,28 +218,28 @@ file flags =
             "Generated by `app/codegen/Classes.elm` from `data/wec/classes.json`. Do not edit: every command that builds the app writes it again from that file."
         , aliases = []
         }
-        [ Elm.declaration "grids" (table flags) |> Elm.expose ]
+        [ Elm.declaration "tables" (write flags) |> Elm.expose ]
 
 
-table : Flags -> Expression
-table flags =
-    Elm.list (List.map (entry flags.colors) flags.grids)
-        |> Elm.withType gridListType
+write : Flags -> Expression
+write flags =
+    Elm.list (List.map (entry flags.colors) flags.classTables)
+        |> Elm.withType tableListType
 
 
-entry : Dict String String -> Grid -> Expression
-entry colors grid =
+entry : Dict String String -> Table -> Expression
+entry colors table =
     Elm.record
-        [ ( "from", Elm.int grid.from )
-        , ( "to", Elm.maybe (Maybe.map Elm.int grid.to) )
-        , ( "grid", classes colors grid.classes )
+        [ ( "from", Elm.int table.from )
+        , ( "to", Elm.maybe (Maybe.map Elm.int table.to) )
+        , ( "table", classes colors table.classes )
         ]
 
 
 classes : Dict String String -> List Class -> Expression
 classes colors classList =
     Elm.list (List.map (classEntry colors) classList)
-        |> Elm.withType gridType
+        |> Elm.withType tableType
 
 
 classEntry : Dict String String -> Class -> Expression
@@ -250,11 +250,11 @@ classEntry colors class =
         ]
 
 
-gridListType : Type.Annotation
-gridListType =
-    Type.list (Type.record [ ( "from", Type.int ), ( "to", Type.maybe Type.int ), ( "grid", gridType ) ])
+tableListType : Type.Annotation
+tableListType =
+    Type.list (Type.record [ ( "from", Type.int ), ( "to", Type.maybe Type.int ), ( "table", tableType ) ])
 
 
-gridType : Type.Annotation
-gridType =
-    Type.named [ "Motorsport", "Class" ] "Grid"
+tableType : Type.Annotation
+tableType =
+    Type.named [ "Motorsport", "Class" ] "Table"

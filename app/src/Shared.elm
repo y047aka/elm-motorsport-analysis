@@ -63,7 +63,7 @@ instead is a page that waits for ever.
 -}
 type Problem
     = NotListed
-    | NoClassGrid
+    | NoClassTable
     | LoadFailed Http.Error
 
 
@@ -325,11 +325,11 @@ photographIn carImages id carNumber =
 
 askFor : { season : String, event : String } -> (Car.CarNumber -> Maybe String) -> RoundId -> Calendar.Round -> Model -> ( Model, Effect Msg )
 askFor params carImageUrl id round m =
-    case Class.gridForSeason Generated.Wec.Class.grids id.season of
+    case Class.tableForSeason Generated.Wec.Class.tables id.season of
         Nothing ->
-            ( { m | round = Unavailable params NoClassGrid }, Effect.none )
+            ( { m | round = Unavailable params NoClassTable }, Effect.none )
 
-        Just grid ->
+        Just classTable ->
             let
                 files =
                     Calendar.files m.series id.season round
@@ -339,7 +339,7 @@ askFor params carImageUrl id round m =
                 Cmd.batch
                     [ Http.get
                         { url = files.summary
-                        , expect = Http.expectJson (JsonLoaded_Wec (keyOf id)) (Wec.eventDecoder grid Generated.Manufacturer.Wec.table carImageUrl)
+                        , expect = Http.expectJson (JsonLoaded_Wec (keyOf id)) (Wec.eventDecoder classTable Generated.Manufacturer.Wec.table carImageUrl)
                         }
                     , Http.get
                         { url = files.laps

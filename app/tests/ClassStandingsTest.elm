@@ -20,12 +20,12 @@ import Motorsport.Duration as Duration
 import Motorsport.Race.Snapshot as Snapshot exposing (CarAt, Snapshot)
 import ServedRace exposing (Round)
 import Test exposing (Test, describe, test)
-import TestGrid
+import TestTable
 
 
 class : String -> Class
 class =
-    Class.fromString TestGrid.wec2025
+    Class.fromString TestTable.wec2025
 
 
 {-| The class's cars in running order, leader first.

@@ -22,7 +22,7 @@ import Motorsport.Race as Race
 import Motorsport.Race.Car as Car
 import Motorsport.Race.Snapshot as Snapshot exposing (Snapshot)
 import Motorsport.Replay as Replay
-import TestGrid
+import TestTable
 import TestHelpers.ServedRound.LeMans24h as LeMans24h
 
 
@@ -42,7 +42,7 @@ leMans24h : Round
 leMans24h =
     let
         event =
-            case Decode.decodeString (Wec.eventDecoder TestGrid.wec2025 Generated.Manufacturer.Wec.table (always Nothing)) LeMans24h.summary of
+            case Decode.decodeString (Wec.eventDecoder TestTable.wec2025 Generated.Manufacturer.Wec.table (always Nothing)) LeMans24h.summary of
                 Ok one ->
                     one
 

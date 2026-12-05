@@ -243,10 +243,10 @@ unavailable shared =
                 , detail = "The calendar does not list this season and event."
                 }
 
-        Just Shared.NoClassGrid ->
+        Just Shared.NoClassTable ->
             Notice.view
                 { headline = "This season cannot be read yet."
-                , detail = "There is no class grid for it, so its cars have no classes to be put in."
+                , detail = "There is no class table for it, so its cars have no classes to be put in."
                 }
 
         Just (Shared.LoadFailed error) ->

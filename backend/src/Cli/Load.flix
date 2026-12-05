@@ -97,9 +97,9 @@ pub mod Cli.Load {
     /// left alone.
     def convertRounds(calendar: Motorsport.Calendar.Calendar, root: String, rounds: List[RoundRow]): Int32 \ {IO, Console, Sqlitefx.Db, SqlSavepoint, RawSql} =
         let tasks = FileTask.inputs(calendar, root);
-        let grids = classGrids();
+        let tables = classTables();
         let summary = List.foldLeft(
-            (acc, task) -> match processFile(rounds, acc#numbered, task, grids) {
+            (acc, task) -> match processFile(rounds, acc#numbered, task, tables) {
                 case (Ok(loaded), numbered) =>
                     Console.println("${FileTask.label(task)}: Rows -> ${loaded#laps} laps,"
                         + " ${loaded#cars} cars, ${loaded#seats} seats,"
@@ -133,12 +133,12 @@ pub mod Cli.Load {
 
     /// The class table is read once, and a run that cannot read it says so once
     /// and checks nothing.
-    def classGrids(): Option[List[ClassFile.Grid]] \ {IO, Console} =
+    def classTables(): Option[List[ClassFile.Table]] \ {IO, Console} =
         match ClassFile.read(ClassFile.defaultPath()) {
             case Err(e)     =>
                 Console.eprintln("Classes: could not check the class column (${e})");
                 None
-            case Ok(grids)  => Some(grids)
+            case Ok(tables) => Some(tables)
         }
 
     /// The round's rows land together or not at all, and the numbering
@@ -152,13 +152,13 @@ pub mod Cli.Load {
         rounds: List[RoundRow],
         numbering: Numbered,
         task: FileTask.Input,
-        grids: Option[List[ClassFile.Grid]]
+        tables: Option[List[ClassFile.Table]]
     ): (Result[CliError, Loaded], Numbered) \ {IO, Console, Sqlitefx.Db, SqlSavepoint, RawSql} =
         match CsvInput.read(task#inputPath) |> Result.flatMap(decode(task)) {
             case Err(e) => (Err(e), numbering)
             case Ok(rawLaps) =>
                 reportDisagreements(task, rawLaps);
-                reportUnknownClasses(task, rawLaps, grids);
+                reportUnknownClasses(task, rawLaps, tables);
                 let seats = CarDrivers.seats(rawLaps);
                 let (drivers, newDrivers) =
                     Drivers.add(numbering#drivers, seats |> List.map(s -> s#name));
@@ -236,28 +236,28 @@ pub mod Cli.Load {
             Round.Timeline.fromLaps(entry, Round.Summary.particulars(entry)#timeLimit)
         ))
 
-    /// A class the season's own grid does not list reaches the app as `none` and
+    /// A class the season's own table does not list reaches the app as `none` and
     /// draws as a car with no class, so it is said here, where the rows are
     /// still the file's.
     def reportUnknownClasses(
         task: FileTask.Input,
         rawLaps: List[RawLap],
-        grids: Option[List[ClassFile.Grid]]
+        tables: Option[List[ClassFile.Table]]
     ): Unit \ Console =
-        match grids {
+        match tables {
             case None   => ()
-            case Some(gs) =>
-                match ClassFile.classesForSeason(gs, task#entry#season) {
+            case Some(allTables) =>
+                match ClassFile.classesForSeason(allTables, task#entry#season) {
                     case None   =>
                         Console.eprintln(
-                            "${task#entry#id}: class: no grid is authored over ${task#entry#season}")
+                            "${task#entry#id}: class: no class table is authored over ${task#entry#season}")
 
                     case Some(names) =>
                         CarRow.firstMentions(rawLaps)
                             |> List.filter(car -> not List.memberOf(car#class, names))
                             |> List.forEach(car -> Console.eprintln(
                                 "${task#entry#id}: [car ${car#carNumber}] class: "
-                                    + "'${car#class}' is not on the ${task#entry#season} grid"))
+                                    + "'${car#class}' is not on the ${task#entry#season} class table"))
                 }
         }
 
